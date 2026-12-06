@@ -68,6 +68,10 @@ export class RefreshToken {
   @Column({ type: 'timestamptz', nullable: true })
   revokedAt: Date | null;
 
+  /** true when revoked because it was exchanged for a new token (not by logout/theft). */
+  @Column({ type: 'boolean', default: false })
+  rotated: boolean;
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   userAgent: string | null;
 

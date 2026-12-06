@@ -1,0 +1,223 @@
+@import '@fontsource-variable/manrope';
+@import 'tailwindcss';
+
+/* Dark mode is class-based (.dark on <html>), toggled in the profile menu. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * S7 Robotics design tokens — see docs/DESIGN.md.
+ * Change the brand in ONE place: the --brand-* scale below.
+ */
+@theme {
+  --font-sans: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Brand: blue between sky and blue, slightly closer to sky. 500 = #1E9BE6 [replace with the brandbook HEX] */
+  --color-brand-50: #eef8fe;
+  --color-brand-100: #d8effc;
+  --color-brand-200: #b5e0f9;
+  --color-brand-300: #82cbf4;
+  --color-brand-400: #47b1ee;
+  --color-brand-500: #1e9be6;
+  --color-brand-600: #117dc6;
+  --color-brand-700: #0f64a0;
+  --color-brand-800: #125584;
+  --color-brand-900: #14476d;
+  --color-brand-950: #0e2d48;
+
+  /* Semantic surface tokens (values switch with the theme, see :root / .dark) */
+  --color-bg: var(--s7-bg);
+  --color-surface: var(--s7-surface);
+  --color-surface-2: var(--s7-surface-2);
+  --color-elevated: var(--s7-elevated);
+  --color-fg: var(--s7-fg);
+  --color-fg-muted: var(--s7-fg-muted);
+  --color-fg-subtle: var(--s7-fg-subtle);
+  --color-line: var(--s7-line);
+  --color-line-strong: var(--s7-line-strong);
+  --color-primary: var(--s7-primary);
+  --color-primary-hover: var(--s7-primary-hover);
+  --color-primary-fg: var(--s7-primary-fg);
+  --color-primary-soft: var(--s7-primary-soft);
+  --color-primary-soft-fg: var(--s7-primary-soft-fg);
+  --color-ring: var(--s7-ring);
+
+  --color-success: var(--s7-success);
+  --color-success-soft: var(--s7-success-soft);
+  --color-warning: var(--s7-warning);
+  --color-warning-soft: var(--s7-warning-soft);
+  --color-danger: var(--s7-danger);
+  --color-danger-soft: var(--s7-danger-soft);
+  --color-info: var(--s7-info);
+  --color-info-soft: var(--s7-info-soft);
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.05);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px -6px rgb(15 23 42 / 0.08);
+  --shadow-pop: 0 12px 40px -12px rgb(15 23 42 / 0.25), 0 2px 6px rgb(15 23 42 / 0.06);
+  --shadow-brand: 0 8px 24px -10px rgb(17 125 198 / 0.55);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-in: fade-in 200ms var(--ease-out) both;
+  --animate-rise: rise 240ms var(--ease-out) both;
+  --animate-scale-in: scale-in 180ms var(--ease-out) both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes shimmer {
+    from { background-position: -200% 0; }
+    to { background-position: 200% 0; }
+  }
+}
+
+:root {
+  color-scheme: light;
+  --s7-bg: #f6f8fb;
+  --s7-surface: #ffffff;
+  --s7-surface-2: #f1f4f8;
+  --s7-elevated: #ffffff;
+  --s7-fg: #0f172a;
+  --s7-fg-muted: #475569;
+  --s7-fg-subtle: #64748b;
+  --s7-line: #e6eaf0;
+  --s7-line-strong: #d3d9e2;
+  /* white text on brand-600 = 4.6:1 (AA). brand-500 is for accents, charts and focus only. */
+  --s7-primary: var(--color-brand-600);
+  --s7-primary-hover: var(--color-brand-700);
+  --s7-primary-fg: #ffffff;
+  --s7-primary-soft: var(--color-brand-50);
+  --s7-primary-soft-fg: var(--color-brand-700);
+  --s7-ring: var(--color-brand-500);
+
+  --s7-success: #15803d;
+  --s7-success-soft: #ecfdf3;
+  --s7-warning: #b45309;
+  --s7-warning-soft: #fff7e6;
+  --s7-danger: #dc2626;
+  --s7-danger-soft: #fef2f2;
+  --s7-info: var(--color-brand-700);
+  --s7-info-soft: var(--color-brand-50);
+}
+
+.dark {
+  color-scheme: dark;
+  --s7-bg: #0b1220;
+  --s7-surface: #111a2b;
+  --s7-surface-2: #172236;
+  --s7-elevated: #1a263b;
+  --s7-fg: #e8eef7;
+  --s7-fg-muted: #a9b6c8;
+  --s7-fg-subtle: #8494aa;
+  --s7-line: #213048;
+  --s7-line-strong: #2c3d59;
+  --s7-primary: var(--color-brand-400);
+  --s7-primary-hover: var(--color-brand-300);
+  --s7-primary-fg: #04121f;
+  --s7-primary-soft: rgb(30 155 230 / 0.14);
+  --s7-primary-soft-fg: var(--color-brand-300);
+  --s7-ring: var(--color-brand-400);
+
+  --s7-success: #4ade80;
+  --s7-success-soft: rgb(74 222 128 / 0.12);
+  --s7-warning: #fbbf24;
+  --s7-warning-soft: rgb(251 191 36 / 0.12);
+  --s7-danger: #f87171;
+  --s7-danger-soft: rgb(248 113 113 / 0.12);
+  --s7-info: var(--color-brand-300);
+  --s7-info-soft: rgb(30 155 230 / 0.14);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-bg text-fg antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+    min-height: 100dvh;
+  }
+  ::selection {
+    background: var(--color-brand-200);
+    color: var(--color-brand-950);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+  button,
+  [role='button'],
+  a {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .skeleton {
+    background: linear-gradient(90deg, var(--color-surface-2) 25%, var(--color-line) 37%, var(--color-surface-2) 63%);
+    background-size: 400% 100%;
+    animation: var(--animate-shimmer);
+  }
+  /* methodology viewer: no selection, no drag, no long-press menu */
+  .protected {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

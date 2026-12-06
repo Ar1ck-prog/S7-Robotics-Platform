@@ -40,7 +40,10 @@ describe('Auth, invitations, admin limit (e2e)', () => {
     const r2 = await ctx.http().post('/api/auth/refresh').set('Cookie', cookie1).expect(200);
     const cookie2 = r2.headers['set-cookie'][0].split(';')[0];
     expect(cookie2).not.toEqual(cookie1);
-    // reuse old token → 401 and family revoked
+    // a parallel tab may reuse the old token within the grace window
+    await ctx.http().post('/api/auth/refresh').set('Cookie', cookie1).expect(200);
+    // after the grace window, reuse of a rotated token → 401 and the whole family is revoked
+    await ctx.ds.query(`UPDATE refresh_tokens SET revoked_at = now() - interval '5 minutes' WHERE rotated = true`);
     await ctx.http().post('/api/auth/refresh').set('Cookie', cookie1).expect(401);
     await ctx.http().post('/api/auth/refresh').set('Cookie', cookie2).expect(401);
   });

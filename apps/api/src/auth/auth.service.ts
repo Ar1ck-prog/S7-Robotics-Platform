@@ -29,6 +29,7 @@ export interface IssuedSession {
 }
 
 const GENERIC_LOGIN_ERROR = 'Неверный логин или пароль';
+const REFRESH_REUSE_GRACE_MS = 30_000;
 
 @Injectable()
 export class AuthService {
@@ -99,14 +100,18 @@ export class AuthService {
     const row = await this.refreshTokens.findOne({ where: { tokenHash: sha256(rawToken) } });
     if (!row) throw new UnauthorizedException('Сессия недействительна');
     if (row.revokedAt) {
-      // Reuse of a rotated token → possible theft: revoke the whole family.
-      await this.refreshTokens.update({ familyId: row.familyId, revokedAt: IsNull() }, { revokedAt: new Date() });
-      throw new UnauthorizedException('Сессия недействительна');
+      // Two tabs refreshing at the same moment present the same token: tolerate a short grace window.
+      const inGrace = row.rotated && Date.now() - row.revokedAt.getTime() < REFRESH_REUSE_GRACE_MS;
+      if (!inGrace) {
+        // Reuse of a rotated token → possible theft: revoke the whole family.
+        await this.refreshTokens.update({ familyId: row.familyId, revokedAt: IsNull() }, { revokedAt: new Date() });
+        throw new UnauthorizedException('Сессия недействительна');
+      }
     }
     if (row.expiresAt < new Date()) throw new UnauthorizedException('Сессия истекла');
     const user = await this.users.findOne({ where: { id: row.userId } });
     if (!user || user.status !== UserStatus.ACTIVE) throw new UnauthorizedException('Аккаунт недоступен');
-    await this.refreshTokens.update(row.id, { revokedAt: new Date() });
+    if (!row.revokedAt) await this.refreshTokens.update(row.id, { revokedAt: new Date(), rotated: true });
     return this.issueSession(user, meta, row.familyId);
   }
 
