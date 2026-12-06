@@ -76,9 +76,7 @@ function NavList({ collapsed, counters, onNavigate }: { collapsed: boolean; coun
     <nav className="grid gap-5" aria-label="Основное меню">
       {NAV[user.role].map((section, i) => (
         <div key={i} className="grid gap-0.5">
-          {section.title && !collapsed && (
-            <div className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-fg-subtle">{section.title}</div>
-          )}
+          {section.title && !collapsed && <div className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-fg-subtle">{section.title}</div>}
           {section.items.map((item) => (
             <SideLink key={item.to} item={item} collapsed={collapsed} count={item.badge ? counters?.[item.badge] : undefined} onClick={onNavigate} />
           ))}
@@ -187,10 +185,7 @@ function BottomTabs() {
 
   return (
     <>
-      <nav
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-safe backdrop-blur-md lg:hidden no-print"
-        aria-label="Нижнее меню"
-      >
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-safe backdrop-blur-md lg:hidden no-print" aria-label="Нижнее меню">
         <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${tabs.length + (hasMore ? 1 : 0)}, minmax(0, 1fr))` }}>
           {tabs.map((t) => {
             const Icon = t.icon;
@@ -201,7 +196,10 @@ function BottomTabs() {
                 to={t.to}
                 end={t.end}
                 className={({ isActive }) =>
-                  cn('relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors', isActive ? 'text-brand-600 dark:text-brand-300' : 'text-fg-subtle')
+                  cn(
+                    'relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors',
+                    isActive ? 'text-brand-600 dark:text-brand-300' : 'text-fg-subtle',
+                  )
                 }
               >
                 {({ isActive }) => (
@@ -219,7 +217,10 @@ function BottomTabs() {
           {hasMore && (
             <button
               onClick={() => setMoreOpen(true)}
-              className={cn('flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold', moreActive ? 'text-brand-600 dark:text-brand-300' : 'text-fg-subtle')}
+              className={cn(
+                'flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold',
+                moreActive ? 'text-brand-600 dark:text-brand-300' : 'text-fg-subtle',
+              )}
             >
               <span className={cn('grid h-7 w-12 place-items-center rounded-full', moreActive && 'bg-primary-soft')}>
                 <MoreHorizontal className="size-5" />
@@ -256,7 +257,10 @@ export function AppShell() {
 
   return (
     <div className="min-h-dvh">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-pop">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-pop"
+      >
         К содержимому
       </a>
       <aside
@@ -274,7 +278,12 @@ export function AppShell() {
           <NavList collapsed={collapsed} counters={counters} />
         </div>
         <div className="border-t border-line p-3">
-          <Button variant="ghost" className={cn('w-full', collapsed ? 'justify-center px-0' : 'justify-start')} onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? 'Развернуть меню' : 'Свернуть меню'}>
+          <Button
+            variant="ghost"
+            className={cn('w-full', collapsed ? 'justify-center px-0' : 'justify-start')}
+            onClick={() => setCollapsed((c) => !c)}
+            aria-label={collapsed ? 'Развернуть меню' : 'Свернуть меню'}
+          >
             {collapsed ? <ChevronsRight /> : <ChevronsLeft />}
             {!collapsed && 'Свернуть'}
           </Button>

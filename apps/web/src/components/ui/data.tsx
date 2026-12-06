@@ -152,12 +152,7 @@ export const Tabs = TabsPrimitive.Root;
 export const TabsContent = TabsPrimitive.Content;
 
 export function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
-  return (
-    <TabsPrimitive.List
-      className={cn('scrollbar-none mb-4 flex gap-1 overflow-x-auto border-b border-line', className)}
-      {...props}
-    />
-  );
+  return <TabsPrimitive.List className={cn('scrollbar-none mb-4 flex gap-1 overflow-x-auto border-b border-line', className)} {...props} />;
 }
 
 export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
@@ -218,7 +213,10 @@ export function Table({ className, ...props }: React.TableHTMLAttributes<HTMLTab
 export function Th({ className, ...props }: React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
     <th
-      className={cn('whitespace-nowrap border-b border-line bg-surface-2/60 px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-fg-subtle first:pl-5 last:pr-5', className)}
+      className={cn(
+        'whitespace-nowrap border-b border-line bg-surface-2/60 px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-fg-subtle first:pl-5 last:pr-5',
+        className,
+      )}
       {...props}
     />
   );
@@ -227,7 +225,9 @@ export function Td({ className, ...props }: React.TdHTMLAttributes<HTMLTableCell
   return <td className={cn('border-b border-line px-4 py-3 align-middle first:pl-5 last:pr-5', className)} {...props} />;
 }
 export function Tr({ className, onClick, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn('transition-colors last:[&>td]:border-b-0', onClick && 'cursor-pointer hover:bg-surface-2/60', className)} onClick={onClick} {...props} />;
+  return (
+    <tr className={cn('transition-colors last:[&>td]:border-b-0', onClick && 'cursor-pointer hover:bg-surface-2/60', className)} onClick={onClick} {...props} />
+  );
 }
 
 export function Pagination({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (p: number) => void }) {

@@ -1,1 +1,483 @@
-export { default } from '@/pages/Placeholder';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, ArrowRightLeft, CalendarDays, KeyRound, LogOut, MessageSquareText, Pencil, Phone, Plus, School, UserPlus } from 'lucide-react';
+import * as React from 'react';
+import { Link, useParams } from 'react-router';
+import { toast } from 'sonner';
+import { InviteLinksDialog, type InviteItem } from '@/components/shared/InviteLinks';
+import { StudentActivity } from '@/components/shared/StudentActivity';
+import { Button } from '@/components/ui/button';
+import { EmptyState, ErrorState, KeyValue, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/data';
+import { Field, Input, NativeSelect, Textarea } from '@/components/ui/form';
+import { Dialog, DialogContent, Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/overlay';
+import { Avatar, Badge, Card, CardBody, CardHeader, Skeleton } from '@/components/ui/surface';
+import { api } from '@/lib/api';
+import { RELATION, scheduleLabel, STUDENT_STATUS, type InviteLink, type Relation, type Student, type StudentStatus } from '@/lib/domain';
+import { age, date, phone, yearsLabel } from '@/lib/format';
+import { useGroups } from '@/lib/queries';
+import { STATUS_LABEL } from '@/lib/types';
+
+export default function StudentPage() {
+  const { studentId = '' } = useParams();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['student', studentId], queryFn: () => api<Student>(`/students/${studentId}`) });
+  const [editing, setEditing] = React.useState(false);
+  const [enrolling, setEnrolling] = React.useState(false);
+  const [transfer, setTransfer] = React.useState<string | null>(null);
+  const [addParent, setAddParent] = React.useState(false);
+  const [invites, setInvites] = React.useState<InviteItem[]>([]);
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['student', studentId] });
+    qc.invalidateQueries({ queryKey: ['students'] });
+    qc.invalidateQueries({ queryKey: ['groups'] });
+  };
+
+  const unenroll = useMutation({
+    mutationFn: (groupId: string) => api(`/groups/${groupId}/students/${studentId}/unenroll`, { method: 'POST', body: {} }),
+    onSuccess: () => {
+      invalidate();
+      toast.success('Ученик выведен из группы');
+    },
+  });
+  const link = useMutation({
+    mutationFn: ({ parentId, reset }: { parentId: string; reset: boolean }) =>
+      api<InviteLink>(`/users/${parentId}/${reset ? 'reset-password' : 'invite'}`, { method: 'POST' }),
+  });
+
+  if (q.isLoading)
+    return (
+      <div className="grid gap-4">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-40 rounded-2xl" />
+      </div>
+    );
+  if (q.isError || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const s = q.data;
+  const a = age(s.birthDate);
+
+  return (
+    <>
+      <PageHeader
+        back={
+          <Link to="/admin/students" className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-fg-subtle hover:text-fg">
+            <ArrowLeft className="size-4" /> Ученики
+          </Link>
+        }
+        title={
+          <span className="flex items-center gap-3">
+            <Avatar name={s.fullName} size={48} className="hidden sm:inline-flex" />
+            {s.fullName}
+          </span>
+        }
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <Badge tone={STUDENT_STATUS[s.status].tone} dot>
+              {STUDENT_STATUS[s.status].label}
+            </Badge>
+            {a !== null && <span>{yearsLabel(a)}</span>}
+            {s.school && (
+              <span className="inline-flex items-center gap-1">
+                <School className="size-3.5" /> {s.school}
+              </span>
+            )}
+          </span>
+        }
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              <Pencil /> Изменить
+            </Button>
+            <Button onClick={() => setEnrolling(true)}>
+              <Plus /> В группу
+            </Button>
+          </>
+        }
+      />
+
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">Обзор</TabsTrigger>
+          <TabsTrigger value="activity">Посещаемость и фидбэк</TabsTrigger>
+          <TabsTrigger value="history">История групп</TabsTrigger>
+        </TabsList>
+        <TabsContent value="overview">
+          <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
+            <div className="grid content-start gap-5">
+              <Card>
+                <CardHeader title="Группы" icon={<CalendarDays />} />
+                <CardBody className="grid gap-3">
+                  {s.enrollments.length ? (
+                    s.enrollments.map((e) => (
+                      <div key={e.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3.5">
+                        <span className="h-10 w-1.5 rounded-full" style={{ background: e.group.course.color }} />
+                        <div className="min-w-0 flex-1">
+                          <Link to={`/admin/groups/${e.group.id}`} className="font-semibold hover:text-primary">
+                            {e.group.name}
+                          </Link>
+                          <div className="text-[13px] text-fg-subtle">
+                            {scheduleLabel(e.group.schedule)} · ментор {e.group.mentor?.fullName ?? '—'} · с {date(e.startDate, 'd MMM yyyy')}
+                          </div>
+                        </div>
+                        <Menu>
+                          <MenuTrigger asChild>
+                            <Button variant="ghost" size="sm">
+                              Действия
+                            </Button>
+                          </MenuTrigger>
+                          <MenuContent>
+                            <MenuItem onSelect={() => setTransfer(e.group.id)}>
+                              <ArrowRightLeft /> Перевести в другую группу
+                            </MenuItem>
+                            <MenuItem danger onSelect={() => unenroll.mutate(e.group.id)}>
+                              <LogOut /> Вывести из группы
+                            </MenuItem>
+                          </MenuContent>
+                        </Menu>
+                      </div>
+                    ))
+                  ) : (
+                    <EmptyState compact title="Не в группе" description="Добавьте ученика в группу, чтобы он появился в расписании ментора." />
+                  )}
+                </CardBody>
+              </Card>
+              {s.notes && (
+                <Card>
+                  <CardHeader title="Заметки" icon={<MessageSquareText />} />
+                  <CardBody className="whitespace-pre-wrap pt-3 text-sm text-fg-muted">{s.notes}</CardBody>
+                </Card>
+              )}
+            </div>
+            <Card className="content-start">
+              <CardHeader
+                title="Родители"
+                action={
+                  <Button size="sm" variant="ghost" onClick={() => setAddParent(true)}>
+                    <UserPlus /> Добавить
+                  </Button>
+                }
+              />
+              <CardBody className="grid gap-3">
+                {s.parents.map((p) => (
+                  <div key={p.id} className="rounded-xl border border-line p-3.5">
+                    <div className="flex items-center gap-3">
+                      <Avatar name={p.parent.fullName} size={38} />
+                      <div className="min-w-0 flex-1">
+                        <Link to={`/admin/families/${p.parentId}`} className="block truncate font-semibold hover:text-primary">
+                          {p.parent.fullName}
+                        </Link>
+                        <div className="text-[13px] text-fg-subtle">
+                          {RELATION[p.relation]} · {phone(p.parent.phone)}
+                        </div>
+                      </div>
+                      <Button variant="soft" size="icon-sm" asChild aria-label="Позвонить">
+                        <a href={`tel:${p.parent.phone}`}>
+                          <Phone />
+                        </a>
+                      </Button>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <Badge size="sm" tone={p.parent.status === 'active' ? 'success' : p.parent.status === 'invited' ? 'warning' : 'neutral'}>
+                        {p.parent.status ? STATUS_LABEL[p.parent.status] : ''}
+                      </Badge>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        loading={link.isPending && link.variables?.parentId === p.parentId}
+                        onClick={() =>
+                          link.mutate(
+                            { parentId: p.parentId, reset: p.parent.status === 'active' },
+                            {
+                              onSuccess: (r) =>
+                                setInvites([
+                                  {
+                                    fullName: p.parent.fullName,
+                                    phone: p.parent.phone,
+                                    url: r.url,
+                                    expiresAt: r.expiresAt,
+                                    purpose: p.parent.status === 'active' ? 'reset' : 'invite',
+                                  },
+                                ]),
+                            },
+                          )
+                        }
+                      >
+                        <KeyRound /> {p.parent.status === 'active' ? 'Сброс пароля' : 'Ссылка-приглашение'}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+                {!s.parents.length && <EmptyState compact title="Родители не указаны" />}
+              </CardBody>
+            </Card>
+          </div>
+        </TabsContent>
+        <TabsContent value="activity">
+          <StudentActivity studentId={s.id} />
+        </TabsContent>
+        <TabsContent value="history">
+          <Card>
+            <CardBody className="divide-y divide-line">
+              {s.history?.map((h) => (
+                <KeyValue key={h.id} label={`${date(h.startDate, 'd MMM yyyy')} — ${h.endDate ? date(h.endDate, 'd MMM yyyy') : 'сейчас'}`}>
+                  <Link to={`/admin/groups/${h.groupId}`} className="hover:text-primary">
+                    {h.groupName}
+                  </Link>
+                  {h.endReason && <div className="text-xs font-normal text-fg-subtle">{h.endReason}</div>}
+                </KeyValue>
+              ))}
+              {!s.history?.length && <EmptyState compact title="История пуста" />}
+            </CardBody>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      <EditStudentDialog student={s} open={editing} onOpenChange={setEditing} onSaved={invalidate} />
+      <EnrollDialog studentId={s.id} open={enrolling} onOpenChange={setEnrolling} onSaved={invalidate} exclude={s.enrollments.map((e) => e.group.id)} />
+      <TransferDialog studentId={s.id} fromGroupId={transfer} onClose={() => setTransfer(null)} onSaved={invalidate} />
+      <AddParentDialog studentId={s.id} open={addParent} onOpenChange={setAddParent} onSaved={(inv) => (invalidate(), inv && setInvites([inv]))} />
+      <InviteLinksDialog items={invites} onClose={() => setInvites([])} />
+    </>
+  );
+}
+
+function EditStudentDialog({
+  student,
+  open,
+  onOpenChange,
+  onSaved,
+}: {
+  student: Student;
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  onSaved: () => void;
+}) {
+  const [form, setForm] = React.useState({
+    fullName: student.fullName,
+    birthDate: student.birthDate ?? '',
+    school: student.school ?? '',
+    notes: student.notes ?? '',
+    status: student.status,
+  });
+  React.useEffect(() => {
+    if (open)
+      setForm({
+        fullName: student.fullName,
+        birthDate: student.birthDate ?? '',
+        school: student.school ?? '',
+        notes: student.notes ?? '',
+        status: student.status,
+      });
+  }, [open, student]);
+  const save = useMutation({
+    mutationFn: () =>
+      api(`/students/${student.id}`, {
+        method: 'PATCH',
+        body: { ...form, birthDate: form.birthDate || null, school: form.school || null, notes: form.notes || null },
+      }),
+    onSuccess: () => {
+      onSaved();
+      onOpenChange(false);
+      toast.success('Сохранено');
+    },
+  });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title="Данные ученика"
+        footer={
+          <Button loading={save.isPending} onClick={() => save.mutate()}>
+            Сохранить
+          </Button>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="ФИО" className="sm:col-span-2">
+            <Input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
+          </Field>
+          <Field label="Дата рождения">
+            <Input type="date" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />
+          </Field>
+          <Field label="Статус">
+            <NativeSelect value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as StudentStatus })}>
+              {Object.entries(STUDENT_STATUS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label="Школа" className="sm:col-span-2">
+            <Input value={form.school} onChange={(e) => setForm({ ...form, school: e.target.value })} />
+          </Field>
+          <Field label="Заметки" className="sm:col-span-2">
+            <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+          </Field>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function EnrollDialog({
+  studentId,
+  open,
+  onOpenChange,
+  onSaved,
+  exclude,
+}: {
+  studentId: string;
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  onSaved: () => void;
+  exclude: string[];
+}) {
+  const groups = useGroups();
+  const [groupId, setGroupId] = React.useState('');
+  const [startDate, setStartDate] = React.useState('');
+  const save = useMutation({
+    mutationFn: () => api(`/groups/${groupId}/students`, { method: 'POST', body: { studentId, startDate: startDate || undefined } }),
+    onSuccess: () => {
+      onSaved();
+      onOpenChange(false);
+      toast.success('Ученик добавлен в группу');
+    },
+  });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title="Добавить в группу"
+        footer={
+          <Button disabled={!groupId} loading={save.isPending} onClick={() => save.mutate()}>
+            Добавить
+          </Button>
+        }
+      >
+        <div className="grid gap-4">
+          <Field label="Группа">
+            <NativeSelect value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+              <option value="">Выберите группу</option>
+              {groups.data?.items
+                .filter((g) => !exclude.includes(g.id))
+                .map((g) => (
+                  <option key={g.id} value={g.id} disabled={(g.studentsCount ?? 0) >= g.capacity}>
+                    {g.name} · {scheduleLabel(g.schedule)} ({g.studentsCount}/{g.capacity})
+                  </option>
+                ))}
+            </NativeSelect>
+          </Field>
+          <Field label="С какого числа" hint="По умолчанию — сегодня">
+            <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          </Field>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TransferDialog({
+  studentId,
+  fromGroupId,
+  onClose,
+  onSaved,
+}: {
+  studentId: string;
+  fromGroupId: string | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const groups = useGroups();
+  const [toGroupId, setTo] = React.useState('');
+  const [d, setD] = React.useState('');
+  const save = useMutation({
+    mutationFn: () => api(`/groups/${fromGroupId}/transfer`, { method: 'POST', body: { studentId, toGroupId, date: d || undefined } }),
+    onSuccess: () => {
+      onSaved();
+      onClose();
+      toast.success('Ученик переведён. История сохранена.');
+    },
+  });
+  return (
+    <Dialog open={!!fromGroupId} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        title="Перевод в другую группу"
+        description="Старое зачисление закроется накануне даты перевода — история и посещаемость сохранятся."
+        footer={
+          <Button disabled={!toGroupId} loading={save.isPending} onClick={() => save.mutate()}>
+            Перевести
+          </Button>
+        }
+      >
+        <div className="grid gap-4">
+          <Field label="Новая группа">
+            <NativeSelect value={toGroupId} onChange={(e) => setTo(e.target.value)}>
+              <option value="">Выберите группу</option>
+              {groups.data?.items
+                .filter((g) => g.id !== fromGroupId)
+                .map((g) => (
+                  <option key={g.id} value={g.id} disabled={(g.studentsCount ?? 0) >= g.capacity}>
+                    {g.name} ({g.studentsCount}/{g.capacity})
+                  </option>
+                ))}
+            </NativeSelect>
+          </Field>
+          <Field label="Дата перевода" hint="По умолчанию — сегодня">
+            <Input type="date" value={d} onChange={(e) => setD(e.target.value)} />
+          </Field>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AddParentDialog({
+  studentId,
+  open,
+  onOpenChange,
+  onSaved,
+}: {
+  studentId: string;
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  onSaved: (invite: InviteItem | null) => void;
+}) {
+  const [form, setForm] = React.useState({ fullName: '', phone: '', relation: 'father' as Relation });
+  const save = useMutation({
+    mutationFn: () =>
+      api<{ parent: { fullName: string; phone: string }; invite: InviteLink | null }>(`/students/${studentId}/parents`, { method: 'POST', body: form }),
+    onSuccess: (r) => {
+      onSaved(r.invite ? { fullName: r.parent.fullName, phone: r.parent.phone, url: r.invite.url, expiresAt: r.invite.expiresAt } : null);
+      onOpenChange(false);
+      setForm({ fullName: '', phone: '', relation: 'father' });
+      toast.success('Родитель привязан');
+    },
+  });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title="Добавить родителя"
+        footer={
+          <Button loading={save.isPending} disabled={!form.fullName || !form.phone} onClick={() => save.mutate()}>
+            Добавить
+          </Button>
+        }
+      >
+        <div className="grid gap-4">
+          <Field label="ФИО">
+            <Input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
+          </Field>
+          <Field label="Телефон" hint="Если родитель уже есть в системе — ребёнок привяжется к нему">
+            <Input inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+7 701 123 45 67" />
+          </Field>
+          <Field label="Кем приходится">
+            <NativeSelect value={form.relation} onChange={(e) => setForm({ ...form, relation: e.target.value as Relation })}>
+              {Object.entries(RELATION).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -127,7 +127,8 @@ export function InvitePage() {
                 <label className="flex cursor-pointer gap-3 rounded-xl border border-line bg-surface p-3.5 text-sm leading-relaxed">
                   <Checkbox checked={!!consent} onCheckedChange={(v) => setValue('consent', v === true)} className="mt-0.5" />
                   <span className="text-fg-muted">
-                    Даю согласие на сбор и обработку моих персональных данных и данных моего ребёнка в соответствии с Законом РК «О персональных данных и их защите».
+                    Даю согласие на сбор и обработку моих персональных данных и данных моего ребёнка в соответствии с Законом РК «О персональных данных и их
+                    защите».
                   </span>
                 </label>
               )}

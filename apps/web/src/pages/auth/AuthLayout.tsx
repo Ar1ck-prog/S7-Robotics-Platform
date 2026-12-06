@@ -25,9 +25,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
             Всё о занятиях —<br />
             <span className="bg-gradient-to-r from-brand-300 to-brand-100 bg-clip-text text-transparent">в одном месте</span>
           </h2>
-          <p className="mt-4 text-[15px] leading-relaxed text-brand-100/80">
-            Рабочая платформа центра робототехники для администрации, менторов и родителей.
-          </p>
+          <p className="mt-4 text-[15px] leading-relaxed text-brand-100/80">Рабочая платформа центра робототехники для администрации, менторов и родителей.</p>
           <ul className="mt-10 grid gap-5">
             {FEATURES.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex gap-4">

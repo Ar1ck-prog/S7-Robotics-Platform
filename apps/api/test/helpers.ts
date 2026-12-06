@@ -22,7 +22,8 @@ export async function createTestApp(): Promise<TestCtx> {
   return { app, ds, http: () => request(app.getHttpServer()) };
 }
 
-let phoneSeq = 1000000;
+// random start per test file: files run in sequence against one database
+let phoneSeq = 1_000_000 + Math.floor(Math.random() * 8_000_000);
 export function uniquePhone() {
   phoneSeq += 1;
   return `+7705${String(phoneSeq).padStart(7, '0')}`;

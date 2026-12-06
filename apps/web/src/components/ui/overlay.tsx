@@ -201,7 +201,10 @@ export function Tooltip({ content, children }: { content: React.ReactNode; child
       <T.Root>
         <T.Trigger asChild>{children}</T.Trigger>
         <T.Portal>
-          <T.Content sideOffset={6} className="z-50 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-pop data-[state=delayed-open]:animate-fade-in dark:bg-slate-100 dark:text-slate-900">
+          <T.Content
+            sideOffset={6}
+            className="z-50 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-pop data-[state=delayed-open]:animate-fade-in dark:bg-slate-100 dark:text-slate-900"
+          >
             {content}
           </T.Content>
         </T.Portal>

@@ -76,9 +76,7 @@ export function LoginPage() {
           </div>
         )}
       </form>
-      <p className="mt-10 text-center text-xs text-fg-subtle">
-        Регистрации нет: аккаунты создаёт администрация центра и отправляет приглашение.
-      </p>
+      <p className="mt-10 text-center text-xs text-fg-subtle">Регистрации нет: аккаунты создаёт администрация центра и отправляет приглашение.</p>
     </AuthLayout>
   );
 }

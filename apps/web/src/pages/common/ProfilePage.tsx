@@ -112,7 +112,9 @@ export default function ProfilePage() {
           <Card>
             <CardBody className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <span className="grid size-9 place-items-center rounded-xl bg-primary-soft text-primary-soft-fg">{theme === 'dark' ? <Moon className="size-4" /> : <Sun className="size-4" />}</span>
+                <span className="grid size-9 place-items-center rounded-xl bg-primary-soft text-primary-soft-fg">
+                  {theme === 'dark' ? <Moon className="size-4" /> : <Sun className="size-4" />}
+                </span>
                 <div>
                   <div className="font-semibold">Тёмная тема</div>
                   <div className="text-[13px] text-fg-subtle">Сохраняется на этом устройстве</div>

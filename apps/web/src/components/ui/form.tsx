@@ -6,29 +6,27 @@ import { cn } from '@/lib/utils';
 const fieldBase =
   'w-full rounded-lg border border-line-strong bg-surface px-3 text-[15px] text-fg shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-fg-subtle hover:border-fg-subtle/50 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-danger/15 sm:text-sm';
 
-export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
-  ({ className, ...props }, ref) => <input ref={ref} className={cn(fieldBase, 'h-11 sm:h-10', className)} {...props} />,
-);
+export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...props }, ref) => (
+  <input ref={ref} className={cn(fieldBase, 'h-11 sm:h-10', className)} {...props} />
+));
 Input.displayName = 'Input';
 
-export const PasswordInput = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
-  ({ className, ...props }, ref) => {
-    const [show, setShow] = React.useState(false);
-    return (
-      <div className="relative">
-        <input ref={ref} type={show ? 'text' : 'password'} className={cn(fieldBase, 'h-11 pr-11 sm:h-10', className)} {...props} />
-        <button
-          type="button"
-          onClick={() => setShow((s) => !s)}
-          className="absolute inset-y-0 right-0 grid w-11 place-items-center text-fg-subtle hover:text-fg"
-          aria-label={show ? 'Скрыть пароль' : 'Показать пароль'}
-        >
-          {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-        </button>
-      </div>
-    );
-  },
-);
+export const PasswordInput = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...props }, ref) => {
+  const [show, setShow] = React.useState(false);
+  return (
+    <div className="relative">
+      <input ref={ref} type={show ? 'text' : 'password'} className={cn(fieldBase, 'h-11 pr-11 sm:h-10', className)} {...props} />
+      <button
+        type="button"
+        onClick={() => setShow((s) => !s)}
+        className="absolute inset-y-0 right-0 grid w-11 place-items-center text-fg-subtle hover:text-fg"
+        aria-label={show ? 'Скрыть пароль' : 'Показать пароль'}
+      >
+        {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      </button>
+    </div>
+  );
+});
 PasswordInput.displayName = 'PasswordInput';
 
 export function SearchInput({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
@@ -40,26 +38,24 @@ export function SearchInput({ className, ...props }: React.InputHTMLAttributes<H
   );
 }
 
-export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
-  ({ className, ...props }, ref) => <textarea ref={ref} className={cn(fieldBase, 'min-h-24 py-2.5 leading-relaxed', className)} {...props} />,
-);
+export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(({ className, ...props }, ref) => (
+  <textarea ref={ref} className={cn(fieldBase, 'min-h-24 py-2.5 leading-relaxed', className)} {...props} />
+));
 Textarea.displayName = 'Textarea';
 
-export const NativeSelect = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(
-  ({ className, children, ...props }, ref) => (
-    <select
-      ref={ref}
-      className={cn(
-        fieldBase,
-        "h-11 appearance-none bg-[url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")] bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-9 sm:h-10",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </select>
-  ),
-);
+export const NativeSelect = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(({ className, children, ...props }, ref) => (
+  <select
+    ref={ref}
+    className={cn(
+      fieldBase,
+      "h-11 appearance-none bg-[url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")] bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-9 sm:h-10",
+      className,
+    )}
+    {...props}
+  >
+    {children}
+  </select>
+));
 NativeSelect.displayName = 'NativeSelect';
 
 export function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimitive.Root>) {

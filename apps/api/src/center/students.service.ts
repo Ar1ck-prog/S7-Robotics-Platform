@@ -1,0 +1,179 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { AccessService } from '../access/access.service';
+import { AuditService } from '../audit/audit.service';
+import { Actor } from '../common/actor';
+import { likeTerm, pageArgs } from '../common/pagination';
+import { normalizePhone } from '../common/phone';
+import { Role, toPublicUser, User } from '../users/user.entity';
+import { UsersService } from '../users/users.service';
+import { CreateStudentDto, NewParentDto, StudentQuery, UpdateStudentDto } from './center.dto';
+import { ParentStudent, Relation, Student } from './center.entities';
+import { GroupsService } from './groups.service';
+
+@Injectable()
+export class StudentsService {
+  constructor(
+    private readonly ds: DataSource,
+    @InjectRepository(Student) private readonly students: Repository<Student>,
+    @InjectRepository(ParentStudent) private readonly links: Repository<ParentStudent>,
+    private readonly access: AccessService,
+    private readonly audit: AuditService,
+    private readonly users: UsersService,
+    private readonly groups: GroupsService,
+  ) {}
+
+  private withRelations() {
+    return this.students
+      .createQueryBuilder('s')
+      .leftJoinAndSelect('s.parents', 'ps')
+      .leftJoin('ps.parent', 'p')
+      .addSelect(['p.id', 'p.fullName', 'p.phone', 'p.email', 'p.status'])
+      .leftJoinAndSelect('s.enrollments', 'e', 'e.end_date IS NULL')
+      .leftJoin('e.group', 'g')
+      .addSelect(['g.id', 'g.name', 'g.mentorId', 'g.schedule'])
+      .leftJoin('g.course', 'c')
+      .addSelect(['c.id', 'c.name', 'c.color', 'c.direction'])
+      .leftJoin('g.mentor', 'gm')
+      .addSelect(['gm.id', 'gm.fullName']);
+  }
+
+  async list(q: StudentQuery) {
+    const { skip, take, page, pageSize } = pageArgs(q);
+    const qb = this.withRelations().orderBy('s.fullName', 'ASC').skip(skip).take(take);
+    if (q.status) qb.andWhere('s.status = :status', { status: q.status });
+    if (q.groupId) qb.andWhere('EXISTS (SELECT 1 FROM group_enrollments x WHERE x.student_id = s.id AND x.group_id = :gid AND x.end_date IS NULL AND x.deleted_at IS NULL)', { gid: q.groupId });
+    if (q.courseId)
+      qb.andWhere(
+        'EXISTS (SELECT 1 FROM group_enrollments x JOIN groups xg ON xg.id = x.group_id WHERE x.student_id = s.id AND xg.course_id = :cid AND x.end_date IS NULL AND x.deleted_at IS NULL)',
+        { cid: q.courseId },
+      );
+    if (q.parentId) qb.andWhere('EXISTS (SELECT 1 FROM parent_students x WHERE x.student_id = s.id AND x.parent_id = :pid AND x.deleted_at IS NULL)', { pid: q.parentId });
+    const term = likeTerm(q.q);
+    if (term) {
+      const digits = q.q!.replace(/\D/g, '');
+      qb.andWhere(
+        `(s.full_name ILIKE :term OR EXISTS (
+            SELECT 1 FROM parent_students x JOIN users u ON u.id = x.parent_id
+             WHERE x.student_id = s.id AND x.deleted_at IS NULL AND (u.full_name ILIKE :term ${digits.length >= 4 ? 'OR u.phone LIKE :digits' : ''})))`,
+        { term, digits: `%${digits}%` },
+      );
+    }
+    const [items, total] = await qb.getManyAndCount();
+    return { items, total, page, pageSize };
+  }
+
+  async get(actor: Actor, id: string) {
+    await this.access.assertStudent(actor, id);
+    const s = await this.withRelations().where('s.id = :id', { id }).getOne();
+    if (!s) throw new NotFoundException('Ученик не найден');
+    const history = await this.ds.query(
+      `SELECT e.id, e.start_date AS "startDate", e.end_date AS "endDate", e.end_reason AS "endReason", g.id AS "groupId", g.name AS "groupName"
+         FROM group_enrollments e JOIN groups g ON g.id = e.group_id
+        WHERE e.student_id = $1 AND e.deleted_at IS NULL ORDER BY e.start_date DESC`,
+      [id],
+    );
+    if (actor.role !== Role.ADMIN) {
+      // mentors and parents do not see internal notes
+      return { ...s, notes: actor.role === Role.MENTOR ? s.notes : null, history };
+    }
+    return { ...s, history };
+  }
+
+  /** Finds an existing parent by id/phone or creates an invited parent account (returns invite link). */
+  private async resolveParent(p: NewParentDto, actor: Actor) {
+    if (p.parentId) {
+      const u = await this.ds.getRepository(User).findOne({ where: { id: p.parentId } });
+      if (!u || u.role !== Role.PARENT) throw new BadRequestException('Родитель не найден');
+      return { parent: u, invite: null };
+    }
+    const phone = normalizePhone(p.phone);
+    if (!phone || !p.fullName) throw new BadRequestException('Для нового родителя нужны ФИО и телефон');
+    const existing = await this.ds.getRepository(User).findOne({ where: { phone } });
+    if (existing) {
+      if (existing.role !== Role.PARENT) throw new ConflictException('Этот телефон принадлежит сотруднику');
+      return { parent: existing, invite: null };
+    }
+    const created = await this.users.create({ role: Role.PARENT, fullName: p.fullName, phone, email: p.email }, actor);
+    return { parent: created.user as unknown as User, invite: created.invite };
+  }
+
+  async create(dto: CreateStudentDto, actor: Actor) {
+    const student = await this.students.save(
+      this.students.create({
+        fullName: dto.fullName.trim(),
+        birthDate: dto.birthDate ?? null,
+        school: dto.school ?? null,
+        notes: dto.notes ?? null,
+        status: dto.status,
+      }),
+    );
+    await this.audit.log(actor, 'student.create', 'student', student.id, { fullName: student.fullName });
+    const invites: { parentId: string; fullName: string; url: string }[] = [];
+    for (const [i, p] of (dto.parents ?? []).entries()) {
+      const { parent, invite } = await this.resolveParent(p, actor);
+      await this.links.save(this.links.create({ parentId: parent.id, studentId: student.id, relation: p.relation ?? Relation.MOTHER, isPrimary: i === 0 }));
+      if (invite) invites.push({ parentId: parent.id, fullName: parent.fullName, url: invite.url });
+    }
+    if (dto.groupId) await this.groups.enroll(dto.groupId, { studentId: student.id }, actor);
+    return { student: await this.get(actor, student.id), invites };
+  }
+
+  async update(id: string, dto: UpdateStudentDto, actor: Actor) {
+    const before = await this.students.findOne({ where: { id } });
+    if (!before) throw new NotFoundException('Ученик не найден');
+    await this.students.update(id, dto);
+    await this.audit.log(actor, 'student.update', 'student', id, { before, after: dto });
+    return this.get(actor, id);
+  }
+
+  async remove(id: string, actor: Actor) {
+    await this.students.softDelete(id);
+    await this.ds.query(`UPDATE group_enrollments SET end_date = COALESCE(end_date, now()::date) WHERE student_id = $1`, [id]);
+    await this.audit.log(actor, 'student.delete', 'student', id);
+    return { ok: true };
+  }
+
+  async linkParent(studentId: string, dto: NewParentDto, actor: Actor) {
+    const { parent, invite } = await this.resolveParent(dto, actor);
+    const exists = await this.links.findOne({ where: { studentId, parentId: parent.id } });
+    if (exists) throw new ConflictException('Этот родитель уже привязан');
+    const count = await this.links.count({ where: { studentId } });
+    await this.links.save(this.links.create({ studentId, parentId: parent.id, relation: dto.relation ?? Relation.OTHER, isPrimary: count === 0 }));
+    await this.audit.log(actor, 'student.link_parent', 'student', studentId, { parentId: parent.id });
+    return { parent: toPublicUser(parent), invite };
+  }
+
+  async unlinkParent(studentId: string, parentId: string, actor: Actor) {
+    const link = await this.links.findOne({ where: { studentId, parentId } });
+    if (!link) throw new NotFoundException('Связь не найдена');
+    await this.links.softDelete(link.id);
+    await this.audit.log(actor, 'student.unlink_parent', 'student', studentId, { parentId });
+    return { ok: true };
+  }
+
+  /** Parent's own children (parent cabinet switcher). */
+  async myChildren(actor: Actor) {
+    if (actor.role !== Role.PARENT) throw new ForbiddenException();
+    const ids = await this.access.parentStudentIds(actor.id);
+    if (!ids.length) return [];
+    return this.withRelations().where('s.id IN (:...ids)', { ids }).orderBy('s.birthDate', 'ASC', 'NULLS LAST').getMany();
+  }
+
+  /** Family card: parent + children + groups (admin). */
+  async family(parentId: string) {
+    const parent = await this.ds.getRepository(User).findOne({ where: { id: parentId } });
+    if (!parent || parent.role !== Role.PARENT) throw new NotFoundException('Родитель не найден');
+    const ids = await this.access.parentStudentIds(parentId);
+    const children = ids.length ? await this.withRelations().where('s.id IN (:...ids)', { ids }).getMany() : [];
+    const coParents = ids.length
+      ? await this.ds.query(
+          `SELECT DISTINCT u.id, u.full_name AS "fullName", u.phone, u.status FROM parent_students x JOIN users u ON u.id = x.parent_id
+            WHERE x.student_id = ANY($1) AND x.parent_id <> $2 AND x.deleted_at IS NULL AND u.deleted_at IS NULL`,
+          [ids, parentId],
+        )
+      : [];
+    return { parent: toPublicUser(parent), children, coParents };
+  }
+}

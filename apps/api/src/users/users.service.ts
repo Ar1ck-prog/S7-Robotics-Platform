@@ -22,7 +22,7 @@ export class UsersService {
 
   async list(q: UserQuery): Promise<Page<PublicUser>> {
     const { skip, take, page, pageSize } = pageArgs(q);
-    const qb = this.users.createQueryBuilder('u').orderBy('u.full_name', 'ASC').skip(skip).take(take);
+    const qb = this.users.createQueryBuilder('u').orderBy('u.fullName', 'ASC').skip(skip).take(take);
     if (q.role) qb.andWhere('u.role = :role', { role: q.role });
     if (q.status) qb.andWhere('u.status = :status', { status: q.status });
     const term = likeTerm(q.q);

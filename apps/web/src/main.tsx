@@ -30,12 +30,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <App />
-        <Toaster
-          position="top-center"
-          richColors
-          closeButton
-          toastOptions={{ className: 'font-sans', style: { borderRadius: 14 } }}
-        />
+        <Toaster position="top-center" richColors closeButton toastOptions={{ className: 'font-sans', style: { borderRadius: 14 } }} />
       </AuthProvider>
     </QueryClientProvider>
   </React.StrictMode>,

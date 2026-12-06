@@ -1,1 +1,436 @@
-export { default } from '@/pages/Placeholder';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { addMonths, endOfMonth, format, startOfMonth } from 'date-fns';
+import { ru } from 'date-fns/locale';
+import {
+  ArrowLeft,
+  ArrowRightLeft,
+  CalendarCheck2,
+  CalendarDays,
+  CalendarPlus,
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  MoreHorizontal,
+  Phone,
+  Settings2,
+  UserPlus,
+  UsersRound,
+} from 'lucide-react';
+import * as React from 'react';
+import { Link, useParams } from 'react-router';
+import { toast } from 'sonner';
+import { GroupFormDialog } from '@/components/shared/GroupForm';
+import { LessonActions } from '@/components/shared/LessonActions';
+import { CreateStudentDialog } from '@/components/shared/StudentForm';
+import { Button } from '@/components/ui/button';
+import { EmptyState, ErrorState, ListSkeleton, PageHeader, StatTile, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/data';
+import { Checkbox, Field, Input, Label, NativeSelect, SearchInput } from '@/components/ui/form';
+import { Dialog, DialogContent, Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/overlay';
+import { Avatar, Badge, Card, Skeleton } from '@/components/ui/surface';
+import { api, type Page } from '@/lib/api';
+import { GROUP_STATUS, LESSON_STATUS, scheduleLabel, STUDENT_STATUS, type GroupDetails, type Student } from '@/lib/domain';
+import { age, date, phone, time, yearsLabel } from '@/lib/format';
+import { useGroups, useLessons } from '@/lib/queries';
+import { cn } from '@/lib/utils';
+
+export default function GroupPage() {
+  const { groupId = '' } = useParams();
+  const q = useQuery({ queryKey: ['group', groupId], queryFn: () => api<GroupDetails>(`/groups/${groupId}`) });
+  const [settings, setSettings] = React.useState(false);
+  const [generate, setGenerate] = React.useState(false);
+
+  if (q.isLoading)
+    return (
+      <div className="grid gap-4">
+        <Skeleton className="h-10 w-72" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-28 rounded-2xl" />
+          ))}
+        </div>
+      </div>
+    );
+  if (q.isError || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const g = q.data;
+
+  return (
+    <>
+      <PageHeader
+        back={
+          <Link to="/admin/groups" className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-fg-subtle hover:text-fg">
+            <ArrowLeft className="size-4" /> Группы
+          </Link>
+        }
+        title={
+          <span className="flex items-center gap-3">
+            <span className="size-3.5 rounded-full" style={{ background: g.course.color }} aria-hidden />
+            {g.name}
+          </span>
+        }
+        description={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Badge tone={GROUP_STATUS[g.status].tone} dot>
+              {GROUP_STATUS[g.status].label}
+            </Badge>
+            <span>{g.course.name}</span>
+            <span>· {scheduleLabel(g.schedule)}</span>
+            <span>
+              · {g.branch.name}
+              {g.room ? `, каб. ${g.room}` : ''}
+            </span>
+          </span>
+        }
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setGenerate(true)}>
+              <CalendarPlus /> Построить занятия
+            </Button>
+            <Button variant="secondary" onClick={() => setSettings(true)}>
+              <Settings2 /> Настройки
+            </Button>
+          </>
+        }
+      />
+
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <StatTile label="Учеников" value={`${g.students.length}/${g.capacity}`} icon={<UsersRound />} />
+        <StatTile label="Проведено занятий" value={g.stats.done} icon={<CalendarCheck2 />} tone="success" />
+        <StatTile label="Впереди" value={g.stats.planned} icon={<CalendarDays />} hint={g.stats.cancelled ? `отменено: ${g.stats.cancelled}` : undefined} />
+        <StatTile
+          label="Ментор"
+          value={<span className="block truncate text-lg">{g.mentor?.fullName ?? '—'}</span>}
+          hint={g.stats.lastProgramNumber ? `пройдено уроков: ${g.stats.lastProgramNumber}` : 'программа ещё не начата'}
+          tone="neutral"
+        />
+      </div>
+
+      <Tabs defaultValue="students">
+        <TabsList>
+          <TabsTrigger value="students">Ученики · {g.students.length}</TabsTrigger>
+          <TabsTrigger value="lessons">Занятия</TabsTrigger>
+        </TabsList>
+        <TabsContent value="students">
+          <Roster group={g} />
+        </TabsContent>
+        <TabsContent value="lessons">
+          <GroupLessons groupId={g.id} />
+        </TabsContent>
+      </Tabs>
+
+      <GroupFormDialog open={settings} onOpenChange={setSettings} group={g} />
+      <GenerateDialog group={g} open={generate} onOpenChange={setGenerate} />
+    </>
+  );
+}
+
+function Roster({ group }: { group: GroupDetails }) {
+  const qc = useQueryClient();
+  const [adding, setAdding] = React.useState(false);
+  const [creating, setCreating] = React.useState(false);
+  const [transfer, setTransfer] = React.useState<Student | null>(null);
+  const unenroll = useMutation({
+    mutationFn: (studentId: string) => api(`/groups/${group.id}/students/${studentId}/unenroll`, { method: 'POST', body: {} }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['group', group.id] });
+      qc.invalidateQueries({ queryKey: ['groups'] });
+      toast.success('Ученик выведен из группы');
+    },
+  });
+  const full = group.students.length >= group.capacity;
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-4">
+        <span className="text-sm text-fg-subtle">{full ? 'Группа заполнена' : `Свободно мест: ${group.capacity - group.students.length}`}</span>
+        <div className="flex gap-2">
+          <Button size="sm" variant="secondary" disabled={full} onClick={() => setAdding(true)}>
+            <UserPlus /> Из базы
+          </Button>
+          <Button size="sm" disabled={full} onClick={() => setCreating(true)}>
+            <UserPlus /> Новый ученик
+          </Button>
+        </div>
+      </div>
+      {group.students.length ? (
+        <ul className="divide-y divide-line">
+          {group.students.map((s) => {
+            const a = age(s.birthDate);
+            const parent = s.parents?.[0]?.parent;
+            return (
+              <li key={s.id} className="flex items-center gap-3 px-4 py-3">
+                <Avatar name={s.fullName} size={40} />
+                <Link to={`/admin/students/${s.id}`} className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate font-semibold hover:text-primary">{s.fullName}</span>
+                    {s.status !== 'active' && (
+                      <Badge size="sm" tone={STUDENT_STATUS[s.status].tone}>
+                        {STUDENT_STATUS[s.status].label}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="truncate text-[13px] text-fg-subtle">
+                    {a !== null ? `${yearsLabel(a)} · ` : ''}в группе с {date(s.startDate, 'd MMM yyyy')}
+                    {parent && ` · ${parent.fullName}, ${phone(parent.phone)}`}
+                  </div>
+                </Link>
+                {parent?.phone && (
+                  <Button variant="soft" size="icon-sm" asChild aria-label={`Позвонить ${parent.fullName}`}>
+                    <a href={`tel:${parent.phone}`}>
+                      <Phone />
+                    </a>
+                  </Button>
+                )}
+                <Menu>
+                  <MenuTrigger asChild>
+                    <Button variant="ghost" size="icon-sm" aria-label="Действия">
+                      <MoreHorizontal />
+                    </Button>
+                  </MenuTrigger>
+                  <MenuContent>
+                    <MenuItem onSelect={() => setTransfer(s)}>
+                      <ArrowRightLeft /> Перевести в другую группу
+                    </MenuItem>
+                    <MenuItem danger onSelect={() => unenroll.mutate(s.id)}>
+                      <LogOut /> Вывести из группы
+                    </MenuItem>
+                  </MenuContent>
+                </Menu>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <EmptyState icon={<UsersRound />} title="В группе пока нет учеников" description="Добавьте ученика из базы или создайте нового вместе с родителем." />
+      )}
+      <AddExistingDialog group={group} open={adding} onOpenChange={setAdding} />
+      <CreateStudentDialog open={creating} onOpenChange={setCreating} defaultGroupId={group.id} />
+      <TransferFromGroup group={group} student={transfer} onClose={() => setTransfer(null)} />
+    </Card>
+  );
+}
+
+function AddExistingDialog({ group, open, onOpenChange }: { group: GroupDetails; open: boolean; onOpenChange: (v: boolean) => void }) {
+  const qc = useQueryClient();
+  const [q, setQ] = React.useState('');
+  const [startDate, setStartDate] = React.useState('');
+  const search = useQuery({
+    queryKey: ['students', { q, pick: true }],
+    queryFn: () => api<Page<Student>>('/students', { query: { q, pageSize: 20 } }),
+    enabled: open,
+    placeholderData: keepPreviousData,
+  });
+  const inGroup = new Set(group.students.map((s) => s.id));
+  const enroll = useMutation({
+    mutationFn: (studentId: string) => api(`/groups/${group.id}/students`, { method: 'POST', body: { studentId, startDate: startDate || undefined } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['group', group.id] });
+      qc.invalidateQueries({ queryKey: ['groups'] });
+      qc.invalidateQueries({ queryKey: ['students'] });
+      toast.success('Ученик добавлен');
+    },
+  });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent title="Добавить ученика из базы" footer={<Button onClick={() => onOpenChange(false)}>Готово</Button>}>
+        <div className="grid gap-3">
+          <SearchInput placeholder="Имя ребёнка или телефон родителя" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+          <Field label="Дата начала занятий" hint="По умолчанию — сегодня">
+            <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          </Field>
+          <ul className="grid max-h-80 gap-1 overflow-y-auto">
+            {search.data?.items.map((s) => (
+              <li key={s.id} className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-surface-2">
+                <Avatar name={s.fullName} size={34} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold">{s.fullName}</div>
+                  <div className="truncate text-xs text-fg-subtle">{s.enrollments.map((e) => e.group.name).join(', ') || 'без группы'}</div>
+                </div>
+                <Button
+                  size="sm"
+                  variant={inGroup.has(s.id) ? 'ghost' : 'soft'}
+                  disabled={inGroup.has(s.id)}
+                  loading={enroll.isPending && enroll.variables === s.id}
+                  onClick={() => enroll.mutate(s.id)}
+                >
+                  {inGroup.has(s.id) ? 'Уже в группе' : 'Добавить'}
+                </Button>
+              </li>
+            ))}
+            {search.data && !search.data.items.length && <li className="py-6 text-center text-sm text-fg-subtle">Никого не нашли</li>}
+          </ul>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TransferFromGroup({ group, student, onClose }: { group: GroupDetails; student: Student | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const groups = useGroups();
+  const [to, setTo] = React.useState('');
+  const [d, setD] = React.useState('');
+  const m = useMutation({
+    mutationFn: () => api(`/groups/${group.id}/transfer`, { method: 'POST', body: { studentId: student!.id, toGroupId: to, date: d || undefined } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['group'] });
+      qc.invalidateQueries({ queryKey: ['groups'] });
+      toast.success('Ученик переведён');
+      onClose();
+    },
+  });
+  return (
+    <Dialog open={!!student} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        title={`Перевод: ${student?.fullName ?? ''}`}
+        description="История и посещаемость сохранятся."
+        footer={
+          <Button disabled={!to} loading={m.isPending} onClick={() => m.mutate()}>
+            Перевести
+          </Button>
+        }
+      >
+        <div className="grid gap-4">
+          <Field label="Новая группа">
+            <NativeSelect value={to} onChange={(e) => setTo(e.target.value)}>
+              <option value="">Выберите группу</option>
+              {groups.data?.items
+                .filter((x) => x.id !== group.id && x.status !== 'archived')
+                .map((x) => (
+                  <option key={x.id} value={x.id} disabled={(x.studentsCount ?? 0) >= x.capacity}>
+                    {x.name} ({x.studentsCount}/{x.capacity})
+                  </option>
+                ))}
+            </NativeSelect>
+          </Field>
+          <Field label="Дата перевода" hint="По умолчанию — сегодня">
+            <Input type="date" value={d} onChange={(e) => setD(e.target.value)} />
+          </Field>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function GroupLessons({ groupId }: { groupId: string }) {
+  const [month, setMonth] = React.useState(() => startOfMonth(new Date()));
+  const range = { from: format(month, 'yyyy-MM-dd'), to: format(endOfMonth(month), 'yyyy-MM-dd'), groupId };
+  const lessons = useLessons(range);
+  const now = Date.now();
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-line p-3">
+        <Button variant="ghost" size="icon-sm" aria-label="Предыдущий месяц" onClick={() => setMonth((m) => addMonths(m, -1))}>
+          <ChevronLeft />
+        </Button>
+        <div className="text-sm font-bold capitalize">{format(month, 'LLLL yyyy', { locale: ru })}</div>
+        <Button variant="ghost" size="icon-sm" aria-label="Следующий месяц" onClick={() => setMonth((m) => addMonths(m, 1))}>
+          <ChevronRight />
+        </Button>
+      </div>
+      {lessons.isLoading ? (
+        <div className="p-4">
+          <ListSkeleton rows={6} />
+        </div>
+      ) : lessons.isError ? (
+        <ErrorState error={lessons.error} onRetry={() => lessons.refetch()} />
+      ) : !lessons.data?.length ? (
+        <EmptyState compact icon={<CalendarDays />} title="В этом месяце занятий нет" description="Постройте календарь кнопкой «Построить занятия» вверху." />
+      ) : (
+        <ul className="divide-y divide-line">
+          {lessons.data.map((l) => {
+            const past = new Date(l.startsAt).getTime() < now;
+            return (
+              <li key={l.id} className={cn('flex items-center gap-3 px-4 py-3', l.status === 'cancelled' && 'opacity-60')}>
+                <div
+                  className={cn(
+                    'grid w-12 shrink-0 place-items-center rounded-xl py-1.5 text-center',
+                    past ? 'bg-surface-2 text-fg-muted' : 'bg-primary-soft text-primary-soft-fg',
+                  )}
+                >
+                  <span className="text-[11px] font-semibold uppercase leading-none">{date(l.startsAt, 'EEEEEE')}</span>
+                  <span className="tabular text-lg font-extrabold leading-tight">{date(l.startsAt, 'd')}</span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                    {time(l.startsAt)}–{time(l.endsAt)}
+                    {l.programNumber ? <span className="font-normal text-fg-subtle">урок №{l.programNumber}</span> : null}
+                    {l.isSubstitution && (
+                      <Badge size="sm" tone="warning">
+                        замена
+                      </Badge>
+                    )}
+                    {l.originalStartsAt && (
+                      <Badge size="sm" tone="outline">
+                        перенос с {date(l.originalStartsAt, 'd MMM, HH:mm')}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="truncate text-[13px] text-fg-subtle">
+                    {l.mentorName ?? 'ментор не назначен'}
+                    {l.room && ` · каб. ${l.room}`}
+                    {l.cancelReason && ` · ${l.cancelReason}`}
+                  </div>
+                </div>
+                <Badge size="sm" tone={LESSON_STATUS[l.status].tone} className="hidden sm:inline-flex">
+                  {LESSON_STATUS[l.status].label}
+                </Badge>
+                <LessonActions lesson={l} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function GenerateDialog({ group, open, onOpenChange }: { group: GroupDetails; open: boolean; onOpenChange: (v: boolean) => void }) {
+  const qc = useQueryClient();
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Almaty' });
+  const [from, setFrom] = React.useState(today);
+  const [to, setTo] = React.useState(group.endDate ?? format(addMonths(new Date(), 6), 'yyyy-MM-dd'));
+  const [replace, setReplace] = React.useState(false);
+  const m = useMutation({
+    mutationFn: () =>
+      api<{ created: number; removed: number }>(`/groups/${group.id}/lessons/generate`, { method: 'POST', body: { from, to, replaceFuturePlanned: replace } }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['lessons'] });
+      qc.invalidateQueries({ queryKey: ['group', group.id] });
+      toast.success(`Создано занятий: ${r.created}${r.removed ? `, пересоздано: ${r.removed}` : ''}`);
+      onOpenChange(false);
+    },
+  });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title="Построить календарь занятий"
+        description={`По шаблону: ${scheduleLabel(group.schedule)}. Уже существующие занятия не дублируются.`}
+        footer={
+          <Button loading={m.isPending} onClick={() => m.mutate()}>
+            <CalendarPlus /> Построить
+          </Button>
+        }
+      >
+        <div className="grid gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="С">
+              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            </Field>
+            <Field label="По">
+              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            </Field>
+          </div>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3.5">
+            <Checkbox checked={replace} onCheckedChange={(v) => setReplace(v === true)} className="mt-0.5" />
+            <span>
+              <Label className="cursor-pointer">Пересоздать будущие занятия</Label>
+              <span className="block text-[13px] text-fg-subtle">
+                Нужно после смены расписания. Удалятся только будущие запланированные занятия без отметок, проведённые не затрагиваются.
+              </span>
+            </span>
+          </label>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

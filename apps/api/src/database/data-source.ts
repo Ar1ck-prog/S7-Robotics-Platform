@@ -1,7 +1,11 @@
 import 'reflect-metadata';
+import { types } from 'pg';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { loadEnv } from '../config/env';
 import { SnakeNamingStrategy } from './snake-naming.strategy';
+
+// DATE columns stay "YYYY-MM-DD" strings in raw queries too (no local-midnight Date objects).
+types.setTypeParser(1082, (v: string) => v);
 
 /**
  * One builder for the Nest app, the TypeORM CLI (migrations) and the seed script.
@@ -13,7 +17,7 @@ export function buildDataSourceOptions(databaseUrl?: string): DataSourceOptions 
     type: 'postgres',
     url: databaseUrl ?? env.DATABASE_URL,
     ssl: env.DATABASE_SSL ? { rejectUnauthorized: false } : false,
-    entities: [`${__dirname}/../**/*.entity.{ts,js}`],
+    entities: [`${__dirname}/../**/*.entity.{ts,js}`, `${__dirname}/../**/*.entities.{ts,js}`],
     migrations: [`${__dirname}/migrations/*.{ts,js}`],
     migrationsTableName: 'typeorm_migrations',
     namingStrategy: new SnakeNamingStrategy(),

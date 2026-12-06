@@ -66,17 +66,7 @@ export function Badge({
   );
 }
 
-export function Avatar({
-  name,
-  src,
-  size = 40,
-  className,
-}: {
-  name?: string | null;
-  src?: string | null;
-  size?: number;
-  className?: string;
-}) {
+export function Avatar({ name, src, size = 40, className }: { name?: string | null; src?: string | null; size?: number; className?: string }) {
   const hue = avatarHue(name ?? '?');
   return (
     <AvatarPrimitive.Root
