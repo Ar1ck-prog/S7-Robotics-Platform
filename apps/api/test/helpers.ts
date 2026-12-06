@@ -1,0 +1,56 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { AppModule } from '../src/app.module';
+import { AuthService } from '../src/auth/auth.service';
+import { configureApp } from '../src/bootstrap-app';
+import { Role, User, UserStatus } from '../src/users/user.entity';
+
+export interface TestCtx {
+  app: INestApplication;
+  ds: DataSource;
+  http: () => ReturnType<typeof request>;
+}
+
+export async function createTestApp(): Promise<TestCtx> {
+  const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const app = mod.createNestApplication({ logger: ['error'] });
+  configureApp(app);
+  await app.init();
+  const ds = app.get(DataSource);
+  return { app, ds, http: () => request(app.getHttpServer()) };
+}
+
+let phoneSeq = 1000000;
+export function uniquePhone() {
+  phoneSeq += 1;
+  return `+7705${String(phoneSeq).padStart(7, '0')}`;
+}
+
+export async function createUser(ds: DataSource, role: Role, opts: Partial<User> & { password?: string } = {}) {
+  const { password = 'Passw0rd!', ...rest } = opts;
+  const repo = ds.getRepository(User);
+  return repo.save(
+    repo.create({
+      role,
+      fullName: `${role} ${phoneSeq}`,
+      phone: uniquePhone(),
+      status: UserStatus.ACTIVE,
+      consentAt: new Date(),
+      passwordHash: await AuthService.hashPassword(password),
+      ...rest,
+    }),
+  );
+}
+
+export async function login(ctx: TestCtx, user: User, password = 'Passw0rd!') {
+  const res = await ctx.http().post('/api/auth/login').send({ login: user.phone, password }).expect(200);
+  return res.body.accessToken as string;
+}
+
+export async function asRole(ctx: TestCtx, role: Role, opts: Partial<User> = {}) {
+  const user = await createUser(ctx.ds, role, opts);
+  const token = await login(ctx, user);
+  return { user, token, auth: { Authorization: `Bearer ${token}` } };
+}

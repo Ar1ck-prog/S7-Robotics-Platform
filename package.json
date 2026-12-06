@@ -1,19 +1,28 @@
 {
   "name": "s7-robotics-platform",
-  "version": "0.2.0",
+  "version": "1.0.0-alpha",
   "private": true,
+  "description": "Внутренняя платформа центра S7 Robotics: админ, ментор, родитель",
   "workspaces": [
+    "apps/api",
     "apps/web",
-    "apps/api"
+    "apps/worker"
   ],
   "scripts": {
-    "test": "node --test tests/*.test.js",
-    "check": "node --check core.js && node --check app.js",
-    "dev:web": "npm --workspace apps/web run dev",
+    "dev:infra": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis minio",
     "dev:api": "npm --workspace apps/api run start:dev",
-    "build:web": "npm --workspace apps/web run build",
-    "build:api": "npm --workspace apps/api run build",
-    "docker:up": "docker compose up --build",
+    "dev:web": "npm --workspace apps/web run dev",
+    "dev:worker": "npm --workspace apps/worker run dev",
+    "build": "npm --workspace apps/api run build && npm --workspace apps/worker run build && npm --workspace apps/web run build",
+    "db:migrate": "npm --workspace apps/api run db:migrate",
+    "db:seed": "npm --workspace apps/api run db:seed",
+    "test": "npm --workspace apps/api run test && npm --workspace apps/api run test:e2e",
+    "test:ui": "npm --workspace apps/web run test:e2e",
+    "lint": "npm --workspace apps/web run typecheck && npm --workspace apps/api run typecheck",
+    "docker:up": "docker compose up --build -d",
     "docker:down": "docker compose down"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
