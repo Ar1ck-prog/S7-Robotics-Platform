@@ -7,7 +7,8 @@
  * 2. Fills «Партнёры и доли» if it is still empty (--force overwrites it).
  * 3. Invites the administrators listed in center.local.json (gitignored — it holds phone numbers):
  *      { "admins": [ { "fullName": "Батырхан Амантай", "phone": "+7 701 ..." }, ... ] }
- *    Each is created as «приглашён» without a password; then in Пользователи press «Пригласить снова»
+ *    An admin already there with the same name only gets the phone (and keeps the password).
+ *    Others are created as «приглашён» without a password; then in Пользователи press «Пригласить снова»
  *    and send the link, or the person signs in by an SMS/Telegram code.
  */
 import 'reflect-metadata';
@@ -47,10 +48,15 @@ async function main() {
         if (!phone) throw new Error(`bad phone for ${a.fullName}: ${a.phone}`);
         const position = a.position ?? CENTER_PARTNERS.find((p) => p.fullName === a.fullName)?.position ?? null;
         const existing = await users.findOne({ where: { phone } });
+        // an admin already in the database under this name (e.g. from the demo seed) gets the real phone instead of a twin
+        const sameName = existing ? null : await users.findOne({ where: { role: Role.ADMIN, fullName: a.fullName } });
         if (existing) {
           if (existing.role !== Role.ADMIN) throw new Error(`${phone} already belongs to a ${existing.role}, not an admin`);
           await users.save(Object.assign(existing, { fullName: a.fullName, position }));
           console.log(`[center] admin updated: ${a.fullName}`);
+        } else if (sameName) {
+          await users.save(Object.assign(sameName, { phone, position }));
+          console.log(`[center] admin phone set: ${a.fullName} ${phone}`);
         } else {
           await users.save(users.create({ role: Role.ADMIN, fullName: a.fullName, position, phone, status: UserStatus.INVITED }));
           console.log(`[center] admin invited: ${a.fullName} ${phone}`);
