@@ -17,7 +17,7 @@ import { Actor } from '../common/actor';
 import { localDate, localTime, todayLocal } from '../common/time';
 import { SettingsService } from '../settings/settings.service';
 import { Role } from '../users/user.entity';
-import { AiEngine, AiRefusalError, AiUnavailableError } from './ai.engine';
+import { AiEngine, AiRefusalError, AiUnavailableError, type AgentRequest, type AgentResult, type AiPrompt } from './ai.engine';
 
 /** Only the first name leaves the server: no surnames, phones or birth dates go to the model. */
 export const firstName = (full: string | null | undefined) => (full ?? '').trim().split(/\s+/)[0] ?? '';
@@ -33,6 +33,7 @@ const BRIEFING_LINKS = [
   '/admin/tasks',
   '/admin/contracts',
   '/admin/students',
+  '/admin/inventory',
 ] as const;
 
 export const BriefingSchema = z.object({
@@ -114,6 +115,18 @@ export class AiService {
       if (e instanceof Anthropic.APIError) throw new BadGatewayException('ИИ сейчас недоступен, попробуйте через минуту');
       throw e;
     }
+  }
+
+  /** Structured answer for the AI studio (methodology, contracts, digests): checks the switch and maps vendor errors. */
+  async structured<T>(p: AiPrompt, schema: z.ZodType<T>): Promise<T> {
+    await this.ensureEnabled();
+    return this.run(() => this.engine.json(p, schema));
+  }
+
+  /** A tool-using conversation (the assistant). */
+  async converse(r: AgentRequest): Promise<AgentResult> {
+    await this.ensureEnabled();
+    return this.run(() => this.engine.agent(r));
   }
 
   // ---------- report to parents ----------
@@ -227,7 +240,10 @@ export class AiService {
          (SELECT count(*)::int FROM lessons l WHERE l.deleted_at IS NULL AND l.status = 'planned' AND l.starts_at < now() - interval '2 hours' AND l.starts_at > now() - interval '7 days') AS "unmarkedLessons",
          (SELECT count(*)::int FROM lessons l WHERE l.deleted_at IS NULL AND l.status = 'done' AND l.feedback_sent_at IS NULL AND l.starts_at > now() - interval '3 days') AS "noFeedback",
          (SELECT count(*)::int FROM leads WHERE deleted_at IS NULL AND status = 'new' AND created_at < now() - interval '1 day') AS "staleLeads",
-         (SELECT count(*)::int FROM leads WHERE deleted_at IS NULL AND status = 'new') AS "newLeads"`,
+         (SELECT count(*)::int FROM leads WHERE deleted_at IS NULL AND status = 'new') AS "newLeads",
+         (SELECT count(*)::int FROM inventory_items WHERE deleted_at IS NULL AND condition IN ('repair', 'broken')) AS "inventoryRepair",
+         (SELECT count(*)::int FROM inventory_items WHERE deleted_at IS NULL AND condition <> 'written_off' AND min_quantity IS NOT NULL AND quantity <= min_quantity) AS "inventoryLow",
+         (SELECT count(*)::int FROM inventory_moves WHERE deleted_at IS NULL AND kind = 'report' AND NOT resolved) AS "inventoryReports"`,
       [today],
     );
     const prev = d.trend.at(-2);
@@ -246,6 +262,7 @@ export class AiService {
       `Прошедшие занятия без отметки посещаемости (7 дней): ${ops.unmarkedLessons}. Проведённые занятия без отчёта родителям (3 дня): ${ops.noFeedback}.`,
       `Заявки: новых ${ops.newLeads}, из них ждут ответа больше суток ${ops.staleLeads}; в работе ${d.leads.open}; конверсия месяца ${d.leads.conversionPct ?? '—'}%.`,
       `Группы: заполнены меньше чем наполовину ${lowFill}, полностью заполнены ${full}.`,
+      `Инвентарь: в ремонте или сломано ${ops.inventoryRepair} позиций, заканчивается ${ops.inventoryLow}, необработанных сообщений о поломках от менторов ${ops.inventoryReports}.`,
     ]
       .filter(Boolean)
       .join('\n');

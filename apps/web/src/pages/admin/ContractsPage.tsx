@@ -21,6 +21,7 @@ import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { InvoiceDialog } from '@/components/finance/InvoiceDialog';
 import { InvoiceStatusBadge, MoneyInput } from '@/components/finance/shared';
+import { AiContractTools } from '@/components/ai/AiContractTools';
 import { Button } from '@/components/ui/button';
 import {
   EmptyState,
@@ -1102,6 +1103,7 @@ function TemplateDialog({ value, onClose }: { value: ContractTemplate | 'new' | 
             <Field label={tr('Название')} required>
               <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
             </Field>
+            <AiContractTools name={f.name} body={f.body} onApply={(v) => setF((x) => ({ ...x, ...v }))} />
             <Field label={tr('Текст')}>
               <Textarea
                 ref={ref}

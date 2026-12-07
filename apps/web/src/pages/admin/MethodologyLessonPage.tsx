@@ -18,6 +18,7 @@ import {
 import * as React from 'react';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { AiLessonStudio } from '@/components/ai/AiLessonStudio';
 import { ProtectedViewer } from '@/components/methodology/ProtectedViewer';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/data';
@@ -95,6 +96,7 @@ export default function MethodologyLessonPage() {
   if (q.isError || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const l = q.data;
   const totalMin = draft.plan.reduce((s, p) => s + (p.minutes || 0), 0);
+  const isPlaceholder = (!l.topic.trim() || /^Урок \d+$/.test(l.topic.trim())) && !l.goals?.trim(); // i18n-ignore: stored default topic
 
   return (
     <>
@@ -139,6 +141,22 @@ export default function MethodologyLessonPage() {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
+          <AiLessonStudio
+            lessonId={l.id}
+            placeholder={isPlaceholder}
+            dirty={dirty}
+            onDraft={(d) =>
+              setDraft({
+                ...draft,
+                topic: d.topic || draft.topic,
+                goals: d.goals,
+                plan: d.plan,
+                equipment: d.equipment,
+                parentSummary: d.parentSummary,
+                homework: d.homework,
+              })
+            }
+          />
           <Card>
             <CardHeader title={tr('Содержание урока')} description={tr('Это видит ментор вместе с материалами')} />
             <CardBody className="grid gap-4">

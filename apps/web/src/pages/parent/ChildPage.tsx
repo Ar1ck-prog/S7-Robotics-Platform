@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Baby, BookOpenText, Loader2 } from 'lucide-react';
 import * as React from 'react';
 import { useSearchParams } from 'react-router';
+import { AiMonthDigest } from '@/components/parent/AiMonthDigest';
 import { ChildHeader, ChildSwitcher } from '@/components/parent/ChildHeader';
 import { LessonCard } from '@/components/parent/LessonCard';
 import { Button } from '@/components/ui/button';
@@ -49,6 +50,7 @@ export default function ChildPage() {
       <div className="animate-rise">
         <ChildHeader child={child} />
       </div>
+      <AiMonthDigest key={child.id} childId={child.id} childName={child.fullName} />
       <h2 className="mb-3 mt-8 text-lg font-bold">{tr('Лента занятий')}</h2>
       <Feed key={child.id} childId={child.id} childName={child.fullName} lessonId={lessonId} />
     </div>

@@ -195,6 +195,6 @@ export class MethodologyViewController {
   imports: [AccessModule, CenterModule],
   controllers: [MethodologyAdminController, MethodologyViewController],
   providers: [ProgramsService, MaterialsService, MethodologyAccessService, MediaService],
-  exports: [ProgramsService, MethodologyAccessService],
+  exports: [ProgramsService, MethodologyAccessService, MaterialsService],
 })
 export class MethodologyModule {}

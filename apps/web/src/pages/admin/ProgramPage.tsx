@@ -3,6 +3,7 @@ import { ArrowLeft, CheckCircle2, FileText, Film, Image as ImageIcon, Layers, Lo
 import * as React from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { AiProgramOutline } from '@/components/ai/AiProgramOutline';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, PageHeader, StatTile } from '@/components/ui/data';
 import { Checkbox, Field, Input, Label, SearchInput } from '@/components/ui/form';
@@ -86,6 +87,7 @@ export default function ProgramPage() {
         description={p.course ? tr('Курс {0}', p.course.name) : tr('Программа без курса')}
         actions={
           <>
+            <AiProgramOutline programId={p.id} lessons={p.lessons} />
             <Button variant="secondary" onClick={() => setAssign(true)}>
               <Layers /> {tr('Группы')}
             </Button>

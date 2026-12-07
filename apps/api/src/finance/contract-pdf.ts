@@ -23,6 +23,41 @@ function font(list: (string | undefined)[]) {
   return f;
 }
 
+/** Paths of the Cyrillic fonts every generated PDF uses (contracts, AI slides). */
+export const pdfFonts = () => ({ regular: font(REGULAR), bold: font(BOLD) });
+
+/** Placeholders the contract generator fills (ContractsService.values); AI-written templates may use only these. */
+export const CONTRACT_PLACEHOLDERS = [
+  'contract.number',
+  'contract.date',
+  'contract.start',
+  'contract.end',
+  'parent.full_name',
+  'parent.phone',
+  'student.full_name',
+  'student.birth_date',
+  'group.name',
+  'tariff.name',
+  'tariff.price',
+  'tariff.lessons',
+  'discount.name',
+  'discount.value',
+  'price.final',
+  'payment.day',
+  'center.legal_name',
+  'center.bin',
+  'center.bank',
+  'center.iban',
+  'center.address',
+  'center.phone',
+] as const;
+
+/** Placeholders in a template that the generator does not know (they would print as-is). */
+export function unknownPlaceholders(body: string) {
+  const known = new Set<string>(CONTRACT_PLACEHOLDERS);
+  return [...new Set([...body.matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].map((m) => m[1]))].filter((k) => !known.has(k));
+}
+
 /** Replaces {{a.b}} placeholders; unknown ones stay visible so the admin notices them. */
 export function fillTemplate(body: string, values: Record<string, string>) {
   return body.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (m, key: string) => values[key] ?? m);
