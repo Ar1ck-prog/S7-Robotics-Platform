@@ -78,6 +78,7 @@ export const SETTINGS_DEFAULTS = {
     'Помогал(а) другим ребятам — молодец!',
   ] as string[],
   'tasks.dueSoonHours': 24,
+  'expenses.categories': ['Аренда', 'Оборудование и наборы', 'Расходники', 'Реклама', 'Коммунальные', 'Налоги', 'Прочее'] as string[],
 } as const;
 
 export type SettingsKey = keyof typeof SETTINGS_DEFAULTS;

@@ -18,6 +18,7 @@ import { ClassworkModule } from './classwork/classwork.module';
 import { ParentModule } from './parent/parent.module';
 import { ChatModule } from './chat/chat.module';
 import { TasksModule } from './tasks/tasks.module';
+import { FinanceModule } from './finance/finance.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { QueueModule } from './queue/queue.module';
 import { SettingsModule } from './settings/settings.module';
@@ -46,6 +47,7 @@ import { StorageModule } from './storage/storage.module';
     ParentModule,
     ChatModule,
     TasksModule,
+    FinanceModule,
   ],
   controllers: [HealthController, MeController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, { provide: APP_GUARD, useExisting: AuthGuard }, BootstrapAdminService],

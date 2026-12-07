@@ -11,6 +11,8 @@ RUN npm -w @s7/api run build && npm prune -w @s7/api --omit=dev && mkdir -p apps
 
 # ---------- runtime ----------
 FROM node:22-bookworm-slim
+# DejaVu: Cyrillic font for contract PDFs
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production TZ=Asia/Almaty
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
