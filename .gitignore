@@ -19,3 +19,7 @@ apps/web/blob-report/
 .DS_Store
 
 .dev-*.log
+.e2e.log
+.docker-*.log
+test-results/
+playwright-report/

@@ -1,59 +1,78 @@
-# S7 Robotics Platform Architecture
+# Архитектура S7 Robotics Platform
 
-## Target Stack
+## Коротко
 
-- Frontend: React, TypeScript, Vite, Tailwind CSS
-- Backend: NestJS, TypeScript
-- Database: PostgreSQL
-- Cache: Redis
-- Reverse proxy: Nginx
-- Auth: JWT with role-based access
-- API: REST
-- Deployment: Docker Compose
-- Version control: Git and GitHub
-
-## Monorepo Layout
+Монорепозиторий на npm workspaces, три приложения и обычная инфраструктура, которая одинаково работает на своём сервере и с Supabase.
 
 ```text
 apps/
-  web/   React student and mentor LMS interface
-  api/   NestJS REST API, JWT auth, course/project domain
+  api/      NestJS 11 + TypeORM 0.3, REST /api, Socket.IO /socket.io, cron-задачи
+  web/      React 19 + Vite 7 + Tailwind v4 + Radix, TanStack Query, один SPA на три роли
+  worker/   BullMQ: конвертация материалов методики в страницы, доставка уведомлений (Telegram/SMS)
 infra/
-  nginx.conf
-docker-compose.yml
+  nginx.conf          общий вход: /api и /socket.io → api, остальное → web
+docker-compose.yml    postgres, redis, minio, api, worker, web, nginx
 ```
 
-The legacy hackathon MVP remains in the repository root so the demo can still run instantly without dependency installation. The new `apps/web` and `apps/api` folders define the production direction.
+```text
+браузер ──► nginx ──► web (статика)
+              │
+              ├──► api ──► PostgreSQL (данные)
+              │      ├──► S3 / MinIO / Supabase Storage (файлы, приватный бакет)
+              │      └──► Redis ──► worker ──► Telegram / SMS
+              └──► api (Socket.IO: чат, счётчики, уведомления)
+```
 
-## Core Domains
+## Модули API
 
-- Auth: registration, mentor invite code, login, JWT issuing, role guard.
-- Users: student and mentor profiles.
-- Courses: tracks, lessons, components, schema, code samples, challenges.
-- Progress: current lesson, XP, levels, streaks, achievements.
-- Submissions: code/video/description, review state, feedback, XP award.
-- Mentor Workspace: review queue, student health, group analytics, feedback templates.
-- Competition: teams, tasks, schedule, leaderboard.
+| Модуль | Что внутри |
+|---|---|
+| `auth` (identity) | Пользователи, вход по паролю и по одноразовому коду (Telegram или SMS), приглашения по ссылке, refresh-токены с ротацией, лимит 7 админов |
+| `access` | Проверки владения: ментор ↔ свои группы и занятия (включая замены), родитель ↔ свои дети. Используется каждым сервисом |
+| `center` | Филиалы, курсы, группы, зачисления, расписание и занятия, ученики и семьи |
+| `classwork` | Посещаемость, фидбэк по занятию, фото с урока |
+| `methodology` | Курсы → модули → уроки, материалы (PDF, презентации, видео), назначение методики на группу, открытие урока ментору за 12 часов до занятия, водяные знаки |
+| `parent` | Кабинет родителя: дети, расписание, посещаемость, фидбэк |
+| `tasks` | Задачи админа менторам, напоминания о сроках |
+| `chat` | Чаты родитель ↔ ментор (про конкретного ребёнка) и родитель ↔ администрация, вложения, онлайн через Socket.IO |
+| `finance` | Тарифы, скидки, шаблоны и договоры (PDF), начисления и перерасчёты, оплаты, напоминания об оплате, зарплаты менторов, расходы |
+| `analytics` | Дашборд, заявки (воронка и оформление в ученики), выгрузки в Excel/CSV |
+| `notifications` | Уведомления в приложении + очередь доставки во внешние каналы, тихие часы |
+| `settings`, `audit`, `storage`, `queue` | Настройки центра, журнал действий, файлы в S3, очереди BullMQ |
 
-## API Shape
+## Права доступа
 
-- `POST /auth/register`
-- `POST /auth/login`
-- `GET /courses`
-- `GET /courses/:id/lessons/:lessonNumber`
-- `POST /submissions`
-- `POST /compiler/run`
-- `GET /mentor/overview`
-- `PATCH /mentor/submissions/:id/review`
+1. **Роль** проверяется глобальным guard по декоратору `@Roles()` (метод переопределяет класс).
+2. **Владение** проверяет `AccessService` внутри сервиса: ментор видит только свои группы и занятия, родитель — только своих детей и свои счета. На фронтенд в этом не полагаемся.
+3. **Деньги** видит только админ; ментор — только свою зарплату (утверждённые суммы и прогноз), родитель — только свои счета и договоры.
+4. Значимые действия пишутся в `audit_logs` (кто, что, над чем, данные).
 
-## Data Model
+## Деньги
 
-PostgreSQL stores users, courses, lessons, progress and submissions. Redis is reserved for JWT denylist, short-lived mentor dashboard cache, rate limits and future realtime notifications.
+- Все суммы хранятся в **тиынах** целыми числами (`bigint`), наружу отдаются так же; форматирование в тенге — на фронтенде.
+- Цена занятия и скидки округляются до целого тенге.
+- Начисление на месяц строится из договора: тариф, скидка, перерасчёт за прошлый месяц (уважительные пропуски, занятия, отменённые центром). Генерация идемпотентна, запускается 1-го числа в 09:00 по Алматы и при активации договора.
+- Оплаты частичные; статус счёта (к оплате / частично / оплачено / просрочено) пересчитывается от оплат и срока.
+- Прибыль на дашборде — по начислению: начислено − зарплаты − расходы.
 
-## Compiler Sandbox
+## Время
 
-The compiler UI posts to `POST /compiler/run`. The API is designed for Vercel Sandbox execution: every run should use an isolated short-lived environment with no student file access, disabled outbound network by default, timeout and memory limits. The current hackathon MVP also has a local syntax-check fallback so the demo works offline.
+Центр живёт по `Asia/Almaty`. Даты занятий хранятся как `timestamptz`, «день» и «месяц» считаются в часовом поясе центра. Cron-задачи не запускаются при `NODE_ENV=test`.
 
-## Deployment
+## Фронтенд
 
-`docker compose up --build` starts PostgreSQL, Redis, Nest API, Vite web app and Nginx. Nginx exposes the product at `http://localhost` and proxies API requests under `/api`.
+- Один SPA, маршруты разделены по ролям: `/admin/*`, `/mentor/*`, `/parent/*`. Меню и стартовая страница зависят от роли.
+- Данные через TanStack Query, ошибки и пустые состояния у каждого экрана, уведомления — sonner.
+- Дизайн-система: токены цветов в `styles/index.css` (светлая и тёмная тема), компоненты в `components/ui`, шрифт Manrope. Подробнее — `docs/DESIGN.md`.
+- Экран ментора на занятии рассчитан на телефон: отметка в одно касание, крупные кнопки.
+
+## Миграции и данные
+
+- Схема меняется только миграциями TypeORM (`apps/api/src/database/migrations`). В Docker миграции применяются при старте API.
+- Демо-данные: `npm run db:seed` (в Docker — `SEED_DEMO=true`, только если база пустая).
+- E2E-тесты работают с отдельной базой `*_test`; каждый файл тестов начинает с пустых таблиц.
+
+## Куда расти
+
+- Несколько филиалов уже поддержаны в модели (`branches`), фильтр появляется в интерфейсе, когда филиалов больше одного.
+- Онлайн-оплату (Kaspi, CloudPayments) можно добавить как ещё один способ оплаты: счёт и оплата уже отделены.

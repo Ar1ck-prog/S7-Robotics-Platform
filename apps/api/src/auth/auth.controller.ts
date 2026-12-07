@@ -51,7 +51,8 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  // every page load refreshes; the whole centre often shares one Wi-Fi IP. Needs a valid httpOnly cookie anyway.
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   @Post('refresh')
   @HttpCode(200)
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {

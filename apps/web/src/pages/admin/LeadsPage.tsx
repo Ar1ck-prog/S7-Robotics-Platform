@@ -89,14 +89,14 @@ export default function LeadsPage() {
       {list.error ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : (
-        <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0">
+        <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 2xl:grid 2xl:grid-cols-5 2xl:overflow-visible">
           {COLUMNS.map((col) => {
             const items = leads.filter((l) => l.status === col.status);
             return (
               <section
                 key={col.status}
                 className={cn(
-                  'flex w-[280px] shrink-0 snap-start flex-col rounded-2xl border border-transparent bg-surface-2/60 p-2 transition-colors lg:w-auto',
+                  'flex w-[272px] min-w-0 shrink-0 snap-start flex-col rounded-2xl border border-transparent bg-surface-2/60 p-2 transition-colors 2xl:w-auto',
                   drag?.over === col.status && 'border-brand-500/50 bg-primary-soft/50',
                 )}
                 onDragOver={(e) => {
@@ -115,7 +115,7 @@ export default function LeadsPage() {
                   <h2 className="flex-1 text-sm font-bold text-fg">{col.label}</h2>
                   <span className="tabular text-xs font-semibold text-fg-subtle">{items.length}</span>
                 </header>
-                <div className="grid min-h-24 content-start gap-2">
+                <div className="grid min-h-24 grid-cols-1 content-start gap-2">
                   {list.isLoading
                     ? Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)
                     : items.map((l) => (
@@ -177,8 +177,8 @@ function LeadCard({
             {l.courseName ?? 'курс не выбран'}
           </div>
         </div>
-        <Badge size="sm" tone="outline">
-          {l.source}
+        <Badge size="sm" tone="outline" className="max-w-[45%] shrink-0" title={l.source}>
+          <span className="truncate">{l.source}</span>
         </Badge>
       </div>
       <div className="mt-2 flex items-center gap-1.5 text-xs text-fg-muted">
