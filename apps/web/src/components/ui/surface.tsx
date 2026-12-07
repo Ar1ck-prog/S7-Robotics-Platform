@@ -43,6 +43,7 @@ export const badgeVariants = cva('inline-flex items-center gap-1 whitespace-nowr
       brand: 'bg-primary-soft text-primary-soft-fg',
       success: 'bg-success-soft text-success',
       warning: 'bg-warning-soft text-warning',
+      info: 'bg-info-soft text-info',
       danger: 'bg-danger-soft text-danger',
       outline: 'border border-line-strong text-fg-muted',
     },

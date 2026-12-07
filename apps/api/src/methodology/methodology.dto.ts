@@ -32,6 +32,7 @@ export class MethodologyLessonDto {
   @ApiPropertyOptional() @IsOptional() @IsString() equipment?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() parentSummary?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() homework?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() isHidden?: boolean;
 }
 
 export class SkillDto {

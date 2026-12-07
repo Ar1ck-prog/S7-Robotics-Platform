@@ -78,6 +78,10 @@ export class MethodologyLesson extends AppBaseEntity {
   @Column({ type: 'text', nullable: true })
   homework: string | null;
 
+  /** Hidden lessons are not shown to mentors (e.g. being reworked). */
+  @Column({ type: 'boolean', default: false })
+  isHidden: boolean;
+
   @OneToMany(() => Material, (m) => m.lesson)
   materials: Material[];
 }

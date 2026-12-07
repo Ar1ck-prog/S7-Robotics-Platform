@@ -14,6 +14,7 @@ import { BootstrapAdminService } from './database/bootstrap-admin.service';
 import { HealthController } from './health/health.controller';
 import { MeController } from './me/me.controller';
 import { MethodologyModule } from './methodology/methodology.module';
+import { ClassworkModule } from './classwork/classwork.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { QueueModule } from './queue/queue.module';
 import { SettingsModule } from './settings/settings.module';
@@ -38,6 +39,7 @@ import { StorageModule } from './storage/storage.module';
     CenterModule,
     NotificationsModule,
     MethodologyModule,
+    ClassworkModule,
   ],
   controllers: [HealthController, MeController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, { provide: APP_GUARD, useExisting: AuthGuard }, BootstrapAdminService],

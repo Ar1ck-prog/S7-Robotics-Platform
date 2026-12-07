@@ -1,0 +1,184 @@
+import { BookOpen, CircleSlash, Clock, EyeOff, FileQuestion, Home, Lock, Sparkles, Target, Wrench } from 'lucide-react';
+import * as React from 'react';
+import { ProtectedViewer } from '@/components/methodology/ProtectedViewer';
+import { Badge, Card } from '@/components/ui/surface';
+import type { MethodologyState } from '@/lib/domain';
+import { relativeDay, time } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+/** Goals, skills, timed plan, equipment and the protected slides of today's program lesson. */
+export function MethodologySection({ state, lessonId }: { state: MethodologyState; lessonId: string }) {
+  if (state.state !== 'open') return <ClosedState state={state} />;
+  const l = state.lesson;
+  return (
+    <div className="grid gap-4">
+      <Card className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary">
+          <BookOpen className="size-4" /> {l.program.name} · урок {l.number}
+          {l.isHidden && (
+            <Badge tone="warning" size="sm">
+              <EyeOff /> скрыт от менторов
+            </Badge>
+          )}
+        </div>
+        <h2 className="mt-1.5 text-xl font-extrabold tracking-tight">{l.topic}</h2>
+
+        {l.goals && (
+          <Block icon={<Target />} title="Цели урока">
+            <p className="whitespace-pre-line">{l.goals}</p>
+          </Block>
+        )}
+        {l.skills.length > 0 && (
+          <Block icon={<Sparkles />} title="Навыки">
+            <div className="flex flex-wrap gap-1.5">
+              {l.skills.map((s) => (
+                <Badge key={s.id} tone="brand">
+                  {s.name}
+                </Badge>
+              ))}
+            </div>
+          </Block>
+        )}
+        {l.plan.length > 0 && <Plan plan={l.plan} />}
+        {l.equipment && (
+          <Block icon={<Wrench />} title="Оборудование">
+            <p className="whitespace-pre-line">{l.equipment}</p>
+          </Block>
+        )}
+        {l.homework && (
+          <Block icon={<Home />} title="Домашнее задание">
+            <p className="whitespace-pre-line">{l.homework}</p>
+          </Block>
+        )}
+      </Card>
+      <Materials materials={l.materials} lessonId={lessonId} />
+    </div>
+  );
+}
+
+function Block({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-5">
+      <h3 className="mb-2 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wide text-fg-subtle [&_svg]:size-4">
+        {icon} {title}
+      </h3>
+      <div className="text-[15px] leading-relaxed text-fg">{children}</div>
+    </section>
+  );
+}
+
+function Plan({ plan }: { plan: { title: string; minutes: number; description?: string }[] }) {
+  let t = 0;
+  const total = plan.reduce((s, p) => s + p.minutes, 0);
+  return (
+    <Block icon={<Clock />} title={`План · ${total} мин`}>
+      <ol className="relative grid gap-0">
+        {plan.map((p, i) => {
+          const from = t;
+          t += p.minutes;
+          return (
+            <li key={i} className="relative flex gap-3 pb-4 last:pb-0">
+              {i < plan.length - 1 && <span className="absolute left-[15px] top-8 bottom-0 w-px bg-line" aria-hidden />}
+              <span className="tabular z-10 grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-bold text-primary-soft-fg">
+                {i + 1}
+              </span>
+              <div className="min-w-0 flex-1 pt-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span className="font-semibold">{p.title}</span>
+                  <span className="tabular text-xs font-semibold text-fg-subtle">
+                    {from}–{t} мин
+                  </span>
+                </div>
+                {p.description && <p className="mt-0.5 text-sm text-fg-muted">{p.description}</p>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </Block>
+  );
+}
+
+function Materials({
+  materials,
+  lessonId,
+}: {
+  materials: { id: string; title: string; kind: 'document' | 'image' | 'video'; status: string }[];
+  lessonId: string;
+}) {
+  const ready = materials.filter((m) => m.status === 'ready');
+  const [active, setActive] = React.useState(ready[0]?.id);
+  const current = ready.find((m) => m.id === active) ?? ready[0];
+  if (!materials.length) return null;
+  if (!current) return <Card className="p-5 text-sm text-fg-muted">Материалы урока ещё обрабатываются. Обновите страницу через минуту.</Card>;
+  return (
+    <div className="grid gap-2">
+      {ready.length > 1 && (
+        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Материалы урока">
+          {ready.map((m) => (
+            <button
+              key={m.id}
+              role="tab"
+              aria-selected={m.id === current.id}
+              onClick={() => setActive(m.id)}
+              className={cn(
+                'shrink-0 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors',
+                m.id === current.id ? 'border-primary bg-primary text-primary-fg' : 'border-line bg-surface text-fg-muted hover:text-fg',
+              )}
+            >
+              {m.title}
+            </button>
+          ))}
+        </div>
+      )}
+      <ProtectedViewer key={current.id} materialId={current.id} groupLessonId={lessonId} kind={current.kind} title={current.title} />
+    </div>
+  );
+}
+
+function ClosedState({ state }: { state: Exclude<MethodologyState, { state: 'open' }> }) {
+  const [, tick] = React.useReducer((x: number) => x + 1, 0);
+  React.useEffect(() => {
+    if (state.state !== 'locked') return;
+    const t = setInterval(tick, 30_000);
+    return () => clearInterval(t);
+  }, [state.state]);
+
+  const content = (() => {
+    switch (state.state) {
+      case 'locked': {
+        const ms = new Date(state.releaseAt).getTime() - Date.now();
+        const h = Math.max(0, Math.floor(ms / 3600_000));
+        const m = Math.max(0, Math.ceil((ms % 3600_000) / 60_000));
+        return {
+          icon: <Lock />,
+          title: `Методика урока ${state.programNumber ?? ''} откроется ${relativeDay(state.releaseAt).toLowerCase()} в ${time(state.releaseAt)}`,
+          text: ms > 0 ? `Через ${h ? `${h} ч ` : ''}${m} мин. Мы пришлём уведомление.` : 'Обновите страницу.',
+        };
+      }
+      case 'no_program':
+        return {
+          icon: <CircleSlash />,
+          title: 'Группе не назначена программа',
+          text: 'Попросите администратора выбрать программу методики в настройках группы.',
+        };
+      case 'missing':
+        return { icon: <FileQuestion />, title: `Урок ${state.programNumber} ещё не добавлен в программу`, text: 'Администратор пока не загрузил этот урок.' };
+      case 'hidden':
+        return { icon: <EyeOff />, title: 'Урок временно скрыт', text: 'Администратор дорабатывает материалы этого урока.' };
+      case 'cancelled':
+        return { icon: <CircleSlash />, title: 'Занятие отменено', text: 'Методика не нужна — урок программы перейдёт на следующее занятие.' };
+      default:
+        return { icon: <FileQuestion />, title: 'Номер урока не определён', text: 'Обратитесь к администратору.' };
+    }
+  })();
+  return (
+    <Card className="flex items-start gap-4 p-5">
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface-2 text-fg-muted [&_svg]:size-5">{content.icon}</span>
+      <div>
+        <h3 className="font-bold">{content.title}</h3>
+        <p className="mt-1 text-sm text-fg-muted">{content.text}</p>
+      </div>
+    </Card>
+  );
+}

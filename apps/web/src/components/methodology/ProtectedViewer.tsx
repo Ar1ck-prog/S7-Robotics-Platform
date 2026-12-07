@@ -111,14 +111,7 @@ export function ProtectedViewer({
           <ProtectedVideo src={s.hls} />
         ) : s && pages > 0 ? (
           <>
-            <img
-              key={`${materialId}-${page}`}
-              src={s.urls[page - 1]}
-              alt={`Страница ${page} из ${pages}`}
-              draggable={false}
-              onError={() => session.refetch()}
-              className="pointer-events-none max-h-full max-w-full select-none object-contain"
-            />
+            <PageCanvas key={`${materialId}-${page}`} src={s.urls[page - 1]} label={`Страница ${page} из ${pages}`} onError={() => session.refetch()} />
             {/* warm up the next page (one extra logged view) */}
             {page < pages && <link rel="prefetch" href={s.urls[page]} />}
             {/* transparent shield: long-press / right click hit this, not the image */}
@@ -194,6 +187,49 @@ export function ProtectedViewer({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Draws the watermarked page into a <canvas> instead of an <img>: no "Save image as", no drag-out,
+ * and the picture is not kept as a separate file in the page.
+ */
+function PageCanvas({ src, label, onError }: { src: string; label: string; onError: () => void }) {
+  const ref = React.useRef<HTMLCanvasElement>(null);
+  const [loading, setLoading] = React.useState(true);
+  React.useEffect(() => {
+    let alive = true;
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      const c = ref.current;
+      if (!alive || !c) return;
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      c.getContext('2d')?.drawImage(img, 0, 0);
+      img.src = '';
+      setLoading(false);
+    };
+    img.onerror = () => alive && onError();
+    img.src = src;
+    return () => {
+      alive = false;
+      img.onload = null;
+      img.onerror = null;
+    };
+    // a new URL for the same page (token renewal) must not redraw
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <>
+      {loading && <Loader2 className="absolute size-7 animate-spin text-white/60" />}
+      <canvas
+        ref={ref}
+        role="img"
+        aria-label={label}
+        className={cn('pointer-events-none max-h-full max-w-full select-none object-contain', loading && 'opacity-0')}
+      />
+    </>
   );
 }
 

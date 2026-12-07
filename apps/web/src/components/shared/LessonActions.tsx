@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Ban, CalendarClock, MoreHorizontal, RotateCcw, Trash2, UserRoundCog } from 'lucide-react';
+import { Ban, CalendarClock, ClipboardCheck, MoreHorizontal, RotateCcw, Trash2, UserRoundCog } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ function useInvalidate() {
 /** Admin actions on one lesson: reschedule, substitute mentor, cancel/restore, delete. */
 export function LessonActions({ lesson, trigger }: { lesson: LessonView; trigger?: React.ReactNode }) {
   const [mode, setMode] = React.useState<Mode>(null);
+  const navigate = useNavigate();
   const invalidate = useInvalidate();
   const restore = useMutation({
     mutationFn: () => api(`/lessons/${lesson.id}/restore`, { method: 'POST' }),
@@ -52,6 +54,10 @@ export function LessonActions({ lesson, trigger }: { lesson: LessonView; trigger
           )}
         </MenuTrigger>
         <MenuContent>
+          <MenuItem onSelect={() => navigate(`/admin/lessons/${lesson.id}`)}>
+            <ClipboardCheck /> Посещаемость и фидбэк
+          </MenuItem>
+          <MenuSeparator />
           {lesson.status === 'cancelled' ? (
             <MenuItem onSelect={() => restore.mutate()}>
               <RotateCcw /> Вернуть занятие

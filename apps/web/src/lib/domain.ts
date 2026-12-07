@@ -211,6 +211,7 @@ export interface MethodologyLesson {
   equipment: string | null;
   parentSummary: string | null;
   homework: string | null;
+  isHidden?: boolean;
   materials: Material[];
 }
 
@@ -245,7 +246,7 @@ export interface ProgramDetails extends Omit<ProgramSummary, 'groups'> {
 export type MethodologyState =
   | { state: 'open'; releaseAt: string; lesson: MethodologyLesson & { skills: Skill[]; program: { id: string; name: string } } }
   | { state: 'locked'; releaseAt: string; programNumber: number | null }
-  | { state: 'no_program' | 'no_number' | 'missing' | 'cancelled'; programNumber: number | null };
+  | { state: 'no_program' | 'no_number' | 'missing' | 'cancelled' | 'hidden'; programNumber: number | null };
 
 export interface MediaSession {
   materialId: string;

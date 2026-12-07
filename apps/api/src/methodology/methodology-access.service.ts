@@ -15,7 +15,7 @@ import { publicMaterial } from './programs.service';
 export type MethodologyState =
   | { state: 'open'; releaseAt: string; lesson: Record<string, unknown> }
   | { state: 'locked'; releaseAt: string; programNumber: number | null }
-  | { state: 'no_program' | 'no_number' | 'missing' | 'cancelled'; programNumber: number | null };
+  | { state: 'no_program' | 'no_number' | 'missing' | 'cancelled' | 'hidden'; programNumber: number | null };
 
 /**
  * Who may see which methodology and when:
@@ -55,6 +55,7 @@ export class MethodologyAccessService {
       .getRepository(MethodologyLesson)
       .findOne({ where: { programId: lesson.group.programId, number: lesson.programNumber }, relations: { program: true } });
     if (!ml) return { state: 'missing', programNumber: lesson.programNumber };
+    if (ml.isHidden && actor.role !== Role.ADMIN) return { state: 'hidden', programNumber: lesson.programNumber };
     const materials = await this.ds
       .getRepository(Material)
       .find({ where: { lessonId: ml.id, isCurrent: true }, order: { sortOrder: 'ASC', createdAt: 'ASC' } });

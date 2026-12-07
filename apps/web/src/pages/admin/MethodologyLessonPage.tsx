@@ -21,7 +21,7 @@ import { toast } from 'sonner';
 import { ProtectedViewer } from '@/components/methodology/ProtectedViewer';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/data';
-import { Field, Input, Textarea } from '@/components/ui/form';
+import { Field, Input, Switch, Textarea } from '@/components/ui/form';
 import { ConfirmDialog, Dialog, DialogContent, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/overlay';
 import { Badge, Card, CardBody, CardHeader, Progress, Skeleton } from '@/components/ui/surface';
 import { api, download, uploadWithProgress } from '@/lib/api';
@@ -37,6 +37,7 @@ interface Draft {
   equipment: string;
   parentSummary: string;
   homework: string;
+  isHidden: boolean;
 }
 
 const toDraft = (l: MethodologyLessonFull): Draft => ({
@@ -47,6 +48,7 @@ const toDraft = (l: MethodologyLessonFull): Draft => ({
   equipment: l.equipment ?? '',
   parentSummary: l.parentSummary ?? '',
   homework: l.homework ?? '',
+  isHidden: !!l.isHidden,
 });
 
 export default function MethodologyLessonPage() {
@@ -236,6 +238,13 @@ export default function MethodologyLessonPage() {
               <Field label="Домашнее задание">
                 <Textarea rows={2} value={draft.homework} onChange={(e) => setDraft({ ...draft, homework: e.target.value })} />
               </Field>
+              <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-line p-3.5">
+                <span>
+                  <span className="block text-sm font-semibold">Скрыть от менторов</span>
+                  <span className="block text-[13px] text-fg-subtle">Пока урок дорабатывается, ментор увидит «урок временно скрыт».</span>
+                </span>
+                <Switch checked={draft.isHidden} onCheckedChange={(v) => setDraft({ ...draft, isHidden: v })} aria-label="Скрыть от менторов" />
+              </label>
             </CardBody>
           </Card>
         </div>
