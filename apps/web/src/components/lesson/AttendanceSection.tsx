@@ -1,9 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, CheckCheck, Clock3, CloudOff, Loader2, Lock, MessageSquare, ShieldQuestion, X } from 'lucide-react';
 import * as React from 'react';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/form';
 import { Avatar, Badge, Card } from '@/components/ui/surface';
+import { useUser } from '@/lib/auth';
 import { ATTENDANCE, type AttendanceStatus, flushAttendance, queueMarks, useAttendanceSync, type Workspace, type WorkspaceStudent } from '@/lib/classwork';
 import { age, dateTime, yearsLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -129,13 +131,16 @@ function StudentRow({
   const [draft, setDraft] = React.useState(comment ?? '');
   React.useEffect(() => setDraft(comment ?? ''), [comment]);
   const years = age(s.birthDate);
+  const role = useUser().role;
 
   return (
     <li className={cn('px-4 py-3.5 sm:px-5', !s.inRoster && 'opacity-60')}>
       <div className="flex items-center gap-3">
         <Avatar name={s.fullName} size={40} />
         <div className="min-w-0 flex-1">
-          <div className="truncate font-semibold">{s.fullName}</div>
+          <Link to={`${role === 'ADMIN' ? '/admin/students' : '/mentor/students'}/${s.id}`} className="block truncate font-semibold hover:text-primary">
+            {s.fullName}
+          </Link>
           <div className="truncate text-[13px] text-fg-subtle">
             {years !== null ? yearsLabel(years) : ''}
             {!s.inRoster && ' · уже не в группе'}

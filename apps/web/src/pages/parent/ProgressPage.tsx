@@ -41,13 +41,13 @@ export default function ProgressPage() {
       ) : progress.isError || !progress.data ? (
         <ErrorState error={progress.error} onRetry={() => progress.refetch()} />
       ) : (
-        <Body p={progress.data} />
+        <ProgressBody p={progress.data} />
       )}
     </div>
   );
 }
 
-function Body({ p }: { p: Progress }) {
+export function ProgressBody({ p }: { p: Progress }) {
   const s = p.summary;
   const maxTimes = Math.max(1, ...p.skills.map((x) => x.times));
   return (

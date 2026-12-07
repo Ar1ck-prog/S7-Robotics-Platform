@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { IsDay } from '../common/validators';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -91,12 +92,12 @@ export class UnenrollDto {
 export class TransferDto {
   @ApiProperty() @IsUUID() studentId: string;
   @ApiProperty() @IsUUID() toGroupId: string;
-  @ApiPropertyOptional() @IsOptional() @IsDateString() date?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDay() date?: string;
 }
 
 export class GenerateLessonsDto {
-  @ApiProperty({ example: '2026-12-01' }) @IsDateString() from: string;
-  @ApiProperty({ example: '2027-05-31' }) @IsDateString() to: string;
+  @ApiProperty({ example: '2026-12-01' }) @IsDay() from: string;
+  @ApiProperty({ example: '2027-05-31' }) @IsDay() to: string;
   @ApiPropertyOptional({ description: 'Удалить будущие запланированные занятия без отметок и пересоздать по новому расписанию' })
   @IsOptional()
   @IsBoolean()
@@ -143,8 +144,8 @@ export class StudentQuery extends PageQuery {
 }
 
 export class LessonQuery {
-  @ApiProperty() @IsDateString() from: string;
-  @ApiProperty() @IsDateString() to: string;
+  @ApiProperty() @IsDay() from: string;
+  @ApiProperty() @IsDay() to: string;
   @IsOptional() @IsUUID() groupId?: string;
   @IsOptional() @IsUUID() mentorId?: string;
   @IsOptional() @IsUUID() studentId?: string;
@@ -157,7 +158,7 @@ export class CancelLessonDto {
 }
 
 export class UpdateLessonDto {
-  @ApiPropertyOptional({ description: 'Новая дата (перенос)' }) @IsOptional() @IsDateString() date?: string;
+  @ApiPropertyOptional({ description: 'Новая дата (перенос)' }) @IsOptional() @IsDay() date?: string;
   @ApiPropertyOptional() @IsOptional() @Matches(TIME, { message: 'Время в формате ЧЧ:ММ' }) startTime?: string;
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(15) @Max(360) durationMin?: number;
   @ApiPropertyOptional({ description: 'Замена ментора' }) @IsOptional() @IsUUID() mentorId?: string | null;
@@ -166,7 +167,7 @@ export class UpdateLessonDto {
 
 export class CreateLessonDto {
   @ApiProperty() @IsUUID() groupId: string;
-  @ApiProperty() @IsDateString() date: string;
+  @ApiProperty() @IsDay() date: string;
   @ApiProperty() @Matches(TIME) startTime: string;
   @ApiProperty() @IsInt() @Min(15) @Max(360) durationMin: number;
 }

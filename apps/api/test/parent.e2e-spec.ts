@@ -69,11 +69,16 @@ describe('Parent cabinet: own child only, feedback after sending (e2e)', () => {
     expect(n).toBe(0);
   });
 
-  it("a parent cannot see another family's child; mentors have no parent cabinet", async () => {
+  it("a parent cannot see another family's child; a mentor sees only own students' feed and progress", async () => {
     await ctx.http().get(`/api/parent/children/${c.studentA.id}/feed`).set(parentB.auth).expect(403);
     await ctx.http().get(`/api/parent/children/${c.studentA.id}/progress`).set(parentB.auth).expect(403);
     await ctx.http().get(`/api/parent/children/${c.studentA.id}/lessons/${lessonId}`).set(parentB.auth).expect(403);
-    await ctx.http().get(`/api/parent/children/${c.studentA.id}/feed`).set(c.mentorA.auth).expect(403);
+    // mentor's student card
+    await ctx.http().get(`/api/parent/children/${c.studentA.id}/feed`).set(c.mentorA.auth).expect(200);
+    await ctx.http().get(`/api/parent/children/${c.studentA.id}/progress`).set(c.mentorA.auth).expect(200);
+    await ctx.http().get(`/api/parent/children/${c.studentB.id}/feed`).set(c.mentorA.auth).expect(403);
+    await ctx.http().get(`/api/parent/children/${c.studentA.id}/lessons/${lessonId}`).set(c.mentorA.auth).expect(403);
+    await ctx.http().get('/api/parent/children').set(c.mentorA.auth).expect(403);
     await ctx.http().get(`/api/students/${c.studentA.id}`).set(parentB.auth).expect(403);
   });
 

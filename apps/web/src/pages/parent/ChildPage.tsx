@@ -50,7 +50,7 @@ export default function ChildPage() {
   );
 }
 
-function Feed({ childId, childName, lessonId }: { childId: string; childName: string; lessonId: string | null }) {
+export function Feed({ childId, childName, lessonId }: { childId: string; childName: string; lessonId: string | null }) {
   const feed = useFeed(childId);
   const items = React.useMemo(() => feed.data?.pages.flatMap((p) => p.items) ?? [], [feed.data]);
   const inFeed = !!lessonId && items.some((l) => l.id === lessonId);

@@ -47,8 +47,9 @@ export class ParentService {
     private readonly classwork: ClassworkService,
   ) {}
 
-  private async assertChild(actor: Actor, studentId: string) {
-    if (actor.role === Role.MENTOR) throw new ForbiddenException();
+  /** Parents: own children. Mentors (student card): only own students, and only where `allowMentor`. */
+  private async assertChild(actor: Actor, studentId: string, allowMentor = false) {
+    if (actor.role === Role.MENTOR && !allowMentor) throw new ForbiddenException();
     await this.access.assertStudent(actor, studentId);
   }
 
@@ -194,7 +195,7 @@ export class ParentService {
 
   /** Lessons of the child, newest first. Cursor = startsAt of the last item. */
   async feed(actor: Actor, studentId: string, before?: string, limit = 12) {
-    await this.assertChild(actor, studentId);
+    await this.assertChild(actor, studentId, true);
     const take = Math.min(Math.max(limit, 1), 30);
     const rows: FeedRow[] = await this.ds.query(
       `${this.feedQuery(`($2::timestamptz IS NULL OR l.starts_at < $2) AND (l.status <> 'planned' OR a.id IS NOT NULL)`)}
@@ -216,7 +217,7 @@ export class ParentService {
 
   /** Mastered skills, program map and monthly attendance. */
   async progress(actor: Actor, studentId: string) {
-    await this.assertChild(actor, studentId);
+    await this.assertChild(actor, studentId, true);
     const skillRows: { id: string; name: string; direction: string | null; times: number; firstAt: Date; lastAt: Date }[] = await this.ds.query(
       `WITH earned AS (
          SELECT unnest(gf.skill_ids) AS skill_id, l.starts_at
