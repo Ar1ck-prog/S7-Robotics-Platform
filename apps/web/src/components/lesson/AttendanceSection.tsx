@@ -9,6 +9,7 @@ import { useUser } from '@/lib/auth';
 import { ATTENDANCE, type AttendanceStatus, flushAttendance, queueMarks, useAttendanceSync, type Workspace, type WorkspaceStudent } from '@/lib/classwork';
 import { age, dateTime, yearsLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 const ICONS: Record<AttendanceStatus, React.ComponentType<{ className?: string }>> = {
   present: Check,
@@ -57,10 +58,10 @@ export function AttendanceSection({ ws }: { ws: Workspace }) {
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3.5 sm:px-5">
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-bold">Посещаемость</h2>
+          <h2 className="text-[15px] font-bold">{tr('Посещаемость')}</h2>
           <p className="tabular text-[13px] text-fg-subtle">
-            Отмечено {marked} из {students.length}
-            {marked > 0 && ` · пришли ${present}`}
+            {tr('Отмечено')} {marked} {tr('из')} {students.length}
+            {marked > 0 && tr(' · пришли {0}', present)}
           </p>
         </div>
         <SyncBadge online={sync.online} pending={sync.pendingCount} />
@@ -71,7 +72,7 @@ export function AttendanceSection({ ws }: { ws: Workspace }) {
             disabled={!unmarked.length}
             onClick={() => mark(unmarked.map((s) => ({ studentId: s.id, status: 'present' })))}
           >
-            <CheckCheck /> {unmarked.length && unmarked.length < students.length ? 'Остальные пришли' : 'Все пришли'}
+            <CheckCheck /> {unmarked.length && unmarked.length < students.length ? tr('Остальные пришли') : tr('Все пришли')}
           </Button>
         )}
       </div>
@@ -81,10 +82,14 @@ export function AttendanceSection({ ws }: { ws: Workspace }) {
           <Lock className="mt-0.5 size-4 shrink-0" /> {reason}
         </div>
       )}
-      {canEdit && editableUntil && <div className="sr-only">Отметки можно править до {dateTime(editableUntil)}</div>}
+      {canEdit && editableUntil && (
+        <div className="sr-only">
+          {tr('Отметки можно править до')} {dateTime(editableUntil)}
+        </div>
+      )}
 
       {students.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-fg-subtle">В группе на эту дату нет учеников.</p>
+        <p className="px-5 py-8 text-center text-sm text-fg-subtle">{tr('В группе на эту дату нет учеников.')}</p>
       ) : (
         <ul className="divide-y divide-line">
           {students.map((s) => (
@@ -100,13 +105,14 @@ function SyncBadge({ online, pending }: { online: boolean; pending: number }) {
   if (!online)
     return (
       <Badge tone="warning">
-        <CloudOff /> Офлайн{pending ? ` · ${pending} в очереди` : ''}
+        <CloudOff /> {tr('Офлайн')}
+        {pending ? tr(' · {0} в очереди', pending) : ''}
       </Badge>
     );
   if (pending)
     return (
       <Badge tone="info">
-        <Loader2 className="animate-spin" /> Сохраняем…
+        <Loader2 className="animate-spin" /> {tr('Сохраняем…')}
       </Badge>
     );
   return null;
@@ -143,11 +149,11 @@ function StudentRow({
           </Link>
           <div className="truncate text-[13px] text-fg-subtle">
             {years !== null ? yearsLabel(years) : ''}
-            {!s.inRoster && ' · уже не в группе'}
+            {!s.inRoster && tr(' · уже не в группе')}
             {s.notes && <span title={s.notes}> · {s.notes}</span>}
           </div>
         </div>
-        {pending && <Loader2 className="size-4 animate-spin text-fg-subtle" aria-label="Сохраняется" />}
+        {pending && <Loader2 className="size-4 animate-spin text-fg-subtle" aria-label={tr('Сохраняется')} />}
         <button
           type="button"
           onClick={() => setShowComment((v) => !v)}
@@ -155,13 +161,13 @@ function StudentRow({
             'grid size-9 place-items-center rounded-lg text-fg-subtle hover:bg-surface-2 hover:text-fg',
             (showComment || comment) && 'text-primary',
           )}
-          aria-label="Комментарий"
+          aria-label={tr('Комментарий')}
           aria-expanded={showComment}
         >
           <MessageSquare className="size-[18px]" />
         </button>
       </div>
-      <div className="mt-2.5 grid grid-cols-4 gap-1.5 sm:gap-2" role="radiogroup" aria-label={`Посещаемость: ${s.fullName}`}>
+      <div className="mt-2.5 grid grid-cols-4 gap-1.5 sm:gap-2" role="radiogroup" aria-label={tr('Посещаемость: {0}', s.fullName)}>
         {(Object.keys(ATTENDANCE) as AttendanceStatus[]).map((st) => {
           const Icon = ICONS[st];
           const active = status === st;
@@ -200,12 +206,12 @@ function StudentRow({
           <Input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={status ? 'Например: ушёл раньше, болеет' : 'Сначала отметьте посещаемость'}
+            placeholder={status ? tr('Например: ушёл раньше, болеет') : tr('Сначала отметьте посещаемость')}
             disabled={disabled || !status}
             maxLength={255}
           />
           <Button type="submit" variant="secondary" disabled={disabled || !status || draft === (comment ?? '')}>
-            Сохранить
+            {tr('Сохранить')}
           </Button>
         </form>
       )}

@@ -6,6 +6,7 @@ import { ATTENDANCE } from '@/lib/classwork';
 import { relativeDay, time } from '@/lib/format';
 import type { FeedLesson } from '@/lib/parent';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 /** One lesson in the parent feed: topic, what was learned, mentor's words, photos, attendance. */
 export function LessonCard({ l, childName, highlight }: { l: FeedLesson; childName: string; highlight?: boolean }) {
@@ -27,9 +28,13 @@ export function LessonCard({ l, childName, highlight }: { l: FeedLesson; childNa
             {relativeDay(l.startsAt)}, {time(l.startsAt)} · {l.groupName}
           </div>
           <h3 className="mt-0.5 text-lg font-extrabold leading-snug tracking-tight">
-            {l.status === 'cancelled' ? 'Занятие отменено' : (l.topic ?? 'Занятие')}
+            {l.status === 'cancelled' ? tr('Занятие отменено') : (l.topic ?? tr('Занятие'))}
           </h3>
-          {l.programNumber && l.status !== 'cancelled' && <div className="text-xs font-semibold text-primary">Урок {l.programNumber} программы</div>}
+          {l.programNumber && l.status !== 'cancelled' && (
+            <div className="text-xs font-semibold text-primary">
+              {tr('Урок')} {l.programNumber} {tr('программы')}
+            </div>
+          )}
         </div>
         {att && (
           <Badge tone={att.tone} className="mt-1 shrink-0">
@@ -41,7 +46,7 @@ export function LessonCard({ l, childName, highlight }: { l: FeedLesson; childNa
       <div className="grid gap-4 p-4 sm:p-5">
         {l.status === 'cancelled' ? (
           <p className="text-sm text-fg-muted">
-            {l.cancelReason ? `Причина: ${l.cancelReason}.` : 'Центр отменил занятие.'} Урок программы перейдёт на следующее занятие.
+            {l.cancelReason ? tr('Причина: {0}.', l.cancelReason) : tr('Центр отменил занятие.')} {tr('Урок программы перейдёт на следующее занятие.')}
           </p>
         ) : (
           <>
@@ -59,7 +64,8 @@ export function LessonCard({ l, childName, highlight }: { l: FeedLesson; childNa
                     <blockquote className="whitespace-pre-line text-[15px] leading-relaxed">{l.feedback.text}</blockquote>
                     {l.mentorName && (
                       <figcaption className="mt-3 flex items-center gap-2 text-[13px] text-fg-subtle">
-                        <Avatar name={l.mentorName} size={24} className="ring-0" /> {l.mentorName}, ментор
+                        <Avatar name={l.mentorName} size={24} className="ring-0" /> {l.mentorName}
+                        {tr(', ментор')}
                       </figcaption>
                     )}
                   </figure>
@@ -68,7 +74,7 @@ export function LessonCard({ l, childName, highlight }: { l: FeedLesson; childNa
                   <div className="rounded-2xl border border-primary/25 bg-primary-soft/60 p-4">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-primary-soft-fg">
-                        <MessageSquareQuote className="size-4" /> Лично про {first}
+                        <MessageSquareQuote className="size-4" /> {tr('Лично про')} {first}
                       </span>
                       {l.feedback.note.rating && <Stars value={l.feedback.note.rating} />}
                     </div>
@@ -78,7 +84,7 @@ export function LessonCard({ l, childName, highlight }: { l: FeedLesson; childNa
                 {l.feedback.skills.length > 0 && (
                   <div>
                     <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-fg-subtle">
-                      <Sparkles className="size-3.5" /> Навыки урока
+                      <Sparkles className="size-3.5" /> {tr('Навыки урока')}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {l.feedback.skills.map((s) => (
@@ -94,14 +100,16 @@ export function LessonCard({ l, childName, highlight }: { l: FeedLesson; childNa
             ) : (
               l.status === 'done' && (
                 <p className="inline-flex items-center gap-2 text-sm text-fg-subtle">
-                  <Clock3 className="size-4" /> Ментор скоро напишет, как прошло занятие.
+                  <Clock3 className="size-4" /> {tr('Ментор скоро напишет, как прошло занятие.')}
                 </p>
               )
             )}
 
             {missed && (
               <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning">
-                {first} пропустил(а) это занятие{l.attendanceComment ? ` (${l.attendanceComment})` : ''}. Ментор подскажет, как наверстать.
+                {first} {tr('пропустил(а) это занятие')}
+                {l.attendanceComment ? ` (${l.attendanceComment})` : ''}
+                {tr('. Ментор подскажет, как наверстать.')}
               </p>
             )}
 
@@ -113,7 +121,8 @@ export function LessonCard({ l, childName, highlight }: { l: FeedLesson; childNa
                   aria-expanded={goalsOpen}
                   className="flex min-h-9 w-full items-center justify-between text-left text-sm font-semibold text-fg-muted hover:text-fg"
                 >
-                  Цели урока{l.homework ? ' и задание домой' : ''}
+                  {tr('Цели урока')}
+                  {l.homework ? tr(' и задание домой') : ''}
                   <ChevronDown className={cn('size-4 transition-transform', goalsOpen && 'rotate-180')} />
                 </button>
                 {goalsOpen && (
@@ -141,7 +150,7 @@ export function LessonCard({ l, childName, highlight }: { l: FeedLesson; childNa
 
 function Stars({ value }: { value: number }) {
   return (
-    <span className="inline-flex gap-0.5" role="img" aria-label={`Оценка ${value} из 5`}>
+    <span className="inline-flex gap-0.5" role="img" aria-label={tr('Оценка {0} из 5', value)}>
       {Array.from({ length: 5 }, (_, i) => (
         <Star key={i} className={cn('size-3.5', i < value ? 'fill-warning text-warning' : 'text-line-strong')} />
       ))}
@@ -161,7 +170,7 @@ function Media({ items }: { items: NonNullable<FeedLesson['feedback']>['media'] 
             type="button"
             onClick={() => setOpen(i)}
             className={cn('relative overflow-hidden rounded-xl bg-surface-2', items.length === 1 ? 'aspect-video' : 'aspect-square')}
-            aria-label={`Открыть ${m.kind === 'video' ? 'видео' : 'фото'} ${i + 1}`}
+            aria-label={tr('Открыть {0} {1}', m.kind === 'video' ? tr('видео') : tr('фото'), i + 1)}
           >
             {m.kind === 'image' ? (
               <img src={m.url} alt="" loading="lazy" className="size-full object-cover transition-transform hover:scale-[1.03]" />
@@ -177,15 +186,18 @@ function Media({ items }: { items: NonNullable<FeedLesson['feedback']>['media'] 
         <D.Portal>
           <D.Overlay className="fixed inset-0 z-50 bg-black/85 data-[state=open]:animate-fade-in" />
           <D.Content className="fixed inset-0 z-50 grid place-items-center p-4 outline-none" onClick={() => setOpen(null)}>
-            <D.Title className="sr-only">Фото с урока</D.Title>
-            <D.Description className="sr-only">Нажмите, чтобы закрыть</D.Description>
+            <D.Title className="sr-only">{tr('Фото с урока')}</D.Title>
+            <D.Description className="sr-only">{tr('Нажмите, чтобы закрыть')}</D.Description>
             {current &&
               (current.kind === 'image' ? (
                 <img src={current.url} alt="" className="max-h-[88dvh] max-w-full rounded-xl object-contain" onClick={(e) => e.stopPropagation()} />
               ) : (
                 <video src={current.url} controls autoPlay playsInline className="max-h-[88dvh] max-w-full rounded-xl" onClick={(e) => e.stopPropagation()} />
               ))}
-            <D.Close className="absolute right-4 top-4 grid size-11 place-items-center rounded-full bg-white/15 text-white backdrop-blur" aria-label="Закрыть">
+            <D.Close
+              className="absolute right-4 top-4 grid size-11 place-items-center rounded-full bg-white/15 text-white backdrop-blur"
+              aria-label={tr('Закрыть')}
+            >
               <X className="size-5" />
             </D.Close>
             {items.length > 1 && (
@@ -194,7 +206,7 @@ function Media({ items }: { items: NonNullable<FeedLesson['feedback']>['media'] 
                   <button
                     key={m.key}
                     type="button"
-                    aria-label={`Фото ${i + 1}`}
+                    aria-label={tr('Фото {0}', i + 1)}
                     onClick={(e) => {
                       e.stopPropagation();
                       setOpen(i);

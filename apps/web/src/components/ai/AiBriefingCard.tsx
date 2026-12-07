@@ -8,23 +8,31 @@ import { api, ApiError } from '@/lib/api';
 import { type Briefing, useAi } from '@/lib/ai';
 import { time } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { getLang, tr } from '@/lib/i18n';
 
 const TONE: Record<Briefing['items'][number]['tone'], { dot: string; label: string }> = {
-  danger: { dot: 'bg-danger', label: 'Срочно' },
-  warning: { dot: 'bg-warning', label: 'Внимание' },
-  info: { dot: 'bg-info', label: 'К сведению' },
-  success: { dot: 'bg-success', label: 'Хорошо' },
+  danger: { dot: 'bg-danger', label: tr('Срочно') },
+  warning: { dot: 'bg-warning', label: tr('Внимание') },
+  info: { dot: 'bg-info', label: tr('К сведению') },
+  success: { dot: 'bg-success', label: tr('Хорошо') },
 };
 
 /** The morning briefing: the assistant reads the centre's numbers (no names) and says what matters today. */
 export function AiBriefingCard() {
   const ai = useAi();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['ai-briefing'], queryFn: () => api<Briefing>('/ai/briefing'), enabled: ai.enabled, staleTime: 10 * 60_000, retry: false });
+  const lang = getLang(); // the briefing is written in the interface language
+  const q = useQuery({
+    queryKey: ['ai-briefing', lang],
+    queryFn: () => api<Briefing>('/ai/briefing', { query: { lang } }),
+    enabled: ai.enabled,
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
   const refresh = useMutation({
-    mutationFn: () => api<Briefing>('/ai/briefing', { query: { refresh: 1 } }),
-    onSuccess: (b) => qc.setQueryData(['ai-briefing'], b),
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Не удалось обновить'),
+    mutationFn: () => api<Briefing>('/ai/briefing', { query: { refresh: 1, lang } }),
+    onSuccess: (b) => qc.setQueryData(['ai-briefing', lang], b),
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : tr('Не удалось обновить')),
   });
   if (!ai.enabled) return null;
   const b = q.data;
@@ -36,16 +44,18 @@ export function AiBriefingCard() {
           <Sparkles className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-bold leading-tight">Сводка на сегодня</h2>
-          <p className="text-xs text-fg-subtle">{b ? `ИИ-помощник · по цифрам центра на ${time(b.generatedAt)}` : 'ИИ-помощник читает цифры центра…'}</p>
+          <h2 className="text-[15px] font-bold leading-tight">{tr('Сводка на сегодня')}</h2>
+          <p className="text-xs text-fg-subtle">
+            {b ? tr('ИИ-помощник · по цифрам центра на {0}', time(b.generatedAt)) : tr('ИИ-помощник читает цифры центра…')}
+          </p>
         </div>
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Обновить сводку"
+          aria-label={tr('Обновить сводку')}
           onClick={() => refresh.mutate()}
           disabled={refresh.isPending || q.isLoading}
-          title="Обновить"
+          title={tr('Обновить')}
         >
           <RefreshCw className={cn(refresh.isPending && 'animate-spin')} />
         </Button>
@@ -62,9 +72,9 @@ export function AiBriefingCard() {
         </div>
       ) : q.isError || !b ? (
         <p className="mt-3 text-sm text-fg-muted">
-          Сводка сейчас недоступна.{' '}
+          {tr('Сводка сейчас недоступна.')}{' '}
           <button type="button" className="font-semibold text-primary hover:underline" onClick={() => void q.refetch()}>
-            Повторить
+            {tr('Повторить')}
           </button>
         </p>
       ) : (
@@ -85,7 +95,7 @@ export function AiBriefingCard() {
                 <p className="mt-1 text-[13px] leading-snug text-fg-muted">{it.text}</p>
                 {it.link && (
                   <Link to={it.link} className="mt-auto inline-flex items-center gap-1 pt-2 text-xs font-semibold text-primary hover:underline">
-                    Открыть <ArrowRight className="size-3" />
+                    {tr('Открыть')} <ArrowRight className="size-3" />
                   </Link>
                 )}
               </li>

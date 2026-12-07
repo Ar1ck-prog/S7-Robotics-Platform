@@ -70,13 +70,22 @@ const LEAD_SYSTEM = `Ты администратор детского центр
 Ответь только текстом сообщения.`;
 
 const BRIEFING_SYSTEM = `Ты помощник администратора детского центра робототехники. По цифрам центра составь утреннюю сводку: что важно сегодня и что сделать.
-Пиши по-русски, коротко и по делу, как опытный управляющий. Не пересказывай все цифры — выбери главное.
+Пиши коротко и по делу, как опытный управляющий. Не пересказывай все цифры — выбери главное.
 Опасное (долги, просроченное, дети, которые пропускают) — первым. Хорошие новости — одним пунктом в конце, если они есть.
 Используй только данные из запроса, ничего не придумывай.`;
 
+export type BriefingLang = 'ru' | 'kk' | 'en';
+/** The admin reads the briefing in the interface language; the facts stay in Russian. */
+const BRIEFING_LANGUAGE: Record<BriefingLang, string> = {
+  ru: 'Язык ответа: русский.',
+  kk: 'Язык ответа: казахский (қазақ тілі, кириллица). Заголовки и текст пунктов — только по-казахски.',
+  en: 'Язык ответа: английский (British English). Заголовки и текст пунктов — только по-английски.',
+};
+
 @Injectable()
 export class AiService {
-  private briefingCache: { key: string; at: number; data: Briefing } | null = null;
+  /** per interface language: the same briefing is shared by every admin reading in that language */
+  private briefingCache = new Map<BriefingLang, { key: string; at: number; data: Briefing }>();
 
   constructor(
     private readonly engine: AiEngine,
@@ -242,16 +251,17 @@ export class AiService {
       .join('\n');
   }
 
-  async briefing(refresh = false): Promise<Briefing> {
+  async briefing(refresh = false, lang: BriefingLang = 'ru'): Promise<Briefing> {
     await this.ensureEnabled();
     const key = todayLocal();
-    const c = this.briefingCache;
+    const c = this.briefingCache.get(lang);
     // the same morning briefing for every admin for 30 minutes; a manual refresh at most once a minute
     if (c && c.key === key && Date.now() - c.at < (refresh ? 60_000 : 30 * 60_000)) return c.data;
     const facts = await this.briefingFacts();
-    const out = await this.run(() => this.engine.json({ system: BRIEFING_SYSTEM, prompt: facts, effort: 'medium' }, BriefingSchema));
+    const system = `${BRIEFING_SYSTEM}\n${BRIEFING_LANGUAGE[lang]}`;
+    const out = await this.run(() => this.engine.json({ system, prompt: facts, effort: 'medium' }, BriefingSchema));
     const data: Briefing = { headline: out.headline, items: out.items.slice(0, 5), generatedAt: new Date().toISOString() };
-    this.briefingCache = { key, at: Date.now(), data };
+    this.briefingCache.set(lang, { key, at: Date.now(), data });
     return data;
   }
 }

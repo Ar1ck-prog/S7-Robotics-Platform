@@ -5,6 +5,7 @@ import { Badge, Card, Skeleton } from '@/components/ui/surface';
 import { api } from '@/lib/api';
 import { monthLabel, PAY_SCHEME, type PaySchemeType, type PayrollRow, PAYROLL_STATUS } from '@/lib/finance';
 import { money } from '@/lib/format';
+import { tr } from '@/lib/i18n';
 
 interface MyPay {
   scheme: { type: PaySchemeType; rate: number; comment: string | null } | null;
@@ -17,7 +18,7 @@ export default function MyPayPage() {
   const d = q.data;
   return (
     <>
-      <PageHeader title="Моя зарплата" description="Считается по проведённым занятиям и отметкам посещаемости." />
+      <PageHeader title={tr('Моя зарплата')} description={tr('Считается по проведённым занятиям и отметкам посещаемости.')} />
       {q.isLoading ? (
         <div className="grid gap-3">
           <Skeleton className="h-44 rounded-2xl" />
@@ -29,8 +30,8 @@ export default function MyPayPage() {
         <Card>
           <EmptyState
             icon={<Wallet />}
-            title="Схема оплаты ещё не задана"
-            description="Администратор настроит её в разделе «Зарплаты» — после этого здесь появится расчёт."
+            title={tr('Схема оплаты ещё не задана')}
+            description={tr('Администратор настроит её в разделе «Зарплаты» — после этого здесь появится расчёт.')}
           />
         </Card>
       ) : (
@@ -43,7 +44,7 @@ export default function MyPayPage() {
                   <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand-500 opacity-60" />
                   <span className="relative inline-flex size-2 rounded-full bg-brand-500" />
                 </span>
-                {monthLabel(d.estimate.period)} · предварительно
+                {monthLabel(d.estimate.period)} {tr('· предварительно')}
               </div>
               <div className="tabular mt-2 text-4xl font-extrabold tracking-tight text-fg">{money(d.estimate.base)}</div>
               <div className="mt-1 text-sm text-fg-muted">{d.estimate.formula}</div>
@@ -52,19 +53,19 @@ export default function MyPayPage() {
                   <CalendarCheck className="size-5 text-primary" />
                   <div>
                     <div className="tabular text-lg font-bold text-fg">{d.estimate.lessons}</div>
-                    <div className="text-xs text-fg-subtle">занятий проведено</div>
+                    <div className="text-xs text-fg-subtle">{tr('занятий проведено')}</div>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 rounded-xl bg-surface-2/70 px-3 py-2.5">
                   <Users className="size-5 text-primary" />
                   <div>
                     <div className="tabular text-lg font-bold text-fg">{d.estimate.students}</div>
-                    <div className="text-xs text-fg-subtle">посещений детей</div>
+                    <div className="text-xs text-fg-subtle">{tr('посещений детей')}</div>
                   </div>
                 </div>
               </div>
               <p className="mt-4 flex items-start gap-2 text-xs text-fg-subtle">
-                <Info className="mt-px size-3.5 shrink-0" /> Сумма растёт по мере проведения занятий. Итог за месяц утверждает администратор.
+                <Info className="mt-px size-3.5 shrink-0" /> {tr('Сумма растёт по мере проведения занятий. Итог за месяц утверждает администратор.')}
               </p>
             </Card>
           )}
@@ -72,16 +73,16 @@ export default function MyPayPage() {
           <div className="flex flex-wrap items-center gap-2 text-sm text-fg-muted">
             <Badge tone="brand">{PAY_SCHEME[d.scheme.type].label}</Badge>
             {d.scheme.type === 'percent'
-              ? `${d.scheme.rate / 100}% от начислений ваших групп`
+              ? tr('{0}% от начислений ваших групп', d.scheme.rate / 100)
               : `${money(d.scheme.rate)} · ${PAY_SCHEME[d.scheme.type].unit.replace('₸ ', '')}`}
             {d.scheme.comment && <span className="text-fg-subtle">· {d.scheme.comment}</span>}
           </div>
 
           <section>
-            <SectionTitle>История</SectionTitle>
+            <SectionTitle>{tr('История')}</SectionTitle>
             {d.history.length === 0 ? (
               <Card>
-                <EmptyState compact icon={<BadgeCheck />} title="Утверждённых начислений пока нет" />
+                <EmptyState compact icon={<BadgeCheck />} title={tr('Утверждённых начислений пока нет')} />
               </Card>
             ) : (
               <Card className="divide-y divide-line">
@@ -91,7 +92,12 @@ export default function MyPayPage() {
                       <div className="font-bold text-fg">{monthLabel(h.period)}</div>
                       <div className="text-sm text-fg-subtle">
                         {h.breakdown.formula}
-                        {h.bonus > 0 && <span className="text-success"> · +{money(h.bonus)} премия</span>}
+                        {h.bonus > 0 && (
+                          <span className="text-success">
+                            {' '}
+                            · +{money(h.bonus)} {tr('премия')}
+                          </span>
+                        )}
                         {h.deduction > 0 && <span className="text-danger"> · −{money(h.deduction)}</span>}
                       </div>
                       {h.comment && <div className="mt-0.5 text-xs text-fg-subtle">{h.comment}</div>}

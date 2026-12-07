@@ -15,6 +15,7 @@ import { RELATION, scheduleLabel, STUDENT_STATUS, type InviteLink, type Relation
 import { age, date, phone, yearsLabel } from '@/lib/format';
 import { useGroups } from '@/lib/queries';
 import { STATUS_LABEL } from '@/lib/types';
+import { tr } from '@/lib/i18n';
 
 export default function StudentPage() {
   const { studentId = '' } = useParams();
@@ -35,7 +36,7 @@ export default function StudentPage() {
     mutationFn: (groupId: string) => api(`/groups/${groupId}/students/${studentId}/unenroll`, { method: 'POST', body: {} }),
     onSuccess: () => {
       invalidate();
-      toast.success('Ученик выведен из группы');
+      toast.success(tr('Ученик выведен из группы'));
     },
   });
   const link = useMutation({
@@ -59,7 +60,7 @@ export default function StudentPage() {
       <PageHeader
         back={
           <Link to="/admin/students" className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-fg-subtle hover:text-fg">
-            <ArrowLeft className="size-4" /> Ученики
+            <ArrowLeft className="size-4" /> {tr('Ученики')}
           </Link>
         }
         title={
@@ -84,10 +85,10 @@ export default function StudentPage() {
         actions={
           <>
             <Button variant="secondary" onClick={() => setEditing(true)}>
-              <Pencil /> Изменить
+              <Pencil /> {tr('Изменить')}
             </Button>
             <Button onClick={() => setEnrolling(true)}>
-              <Plus /> В группу
+              <Plus /> {tr('В группу')}
             </Button>
           </>
         }
@@ -95,15 +96,15 @@ export default function StudentPage() {
 
       <Tabs defaultValue="overview">
         <TabsList>
-          <TabsTrigger value="overview">Обзор</TabsTrigger>
-          <TabsTrigger value="activity">Посещаемость и фидбэк</TabsTrigger>
-          <TabsTrigger value="history">История групп</TabsTrigger>
+          <TabsTrigger value="overview">{tr('Обзор')}</TabsTrigger>
+          <TabsTrigger value="activity">{tr('Посещаемость и фидбэк')}</TabsTrigger>
+          <TabsTrigger value="history">{tr('История групп')}</TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
-            <div className="grid content-start gap-5">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
               <Card>
-                <CardHeader title="Группы" icon={<CalendarDays />} />
+                <CardHeader title={tr('Группы')} icon={<CalendarDays />} />
                 <CardBody className="grid gap-3">
                   {s.enrollments.length ? (
                     s.enrollments.map((e) => (
@@ -114,44 +115,44 @@ export default function StudentPage() {
                             {e.group.name}
                           </Link>
                           <div className="text-[13px] text-fg-subtle">
-                            {scheduleLabel(e.group.schedule)} · ментор {e.group.mentor?.fullName ?? '—'} · с {date(e.startDate, 'd MMM yyyy')}
+                            {scheduleLabel(e.group.schedule)} {tr('· ментор')} {e.group.mentor?.fullName ?? '—'} {tr('· с')} {date(e.startDate, 'd MMM yyyy')}
                           </div>
                         </div>
                         <Menu>
                           <MenuTrigger asChild>
                             <Button variant="ghost" size="sm">
-                              Действия
+                              {tr('Действия')}
                             </Button>
                           </MenuTrigger>
                           <MenuContent>
                             <MenuItem onSelect={() => setTransfer(e.group.id)}>
-                              <ArrowRightLeft /> Перевести в другую группу
+                              <ArrowRightLeft /> {tr('Перевести в другую группу')}
                             </MenuItem>
                             <MenuItem danger onSelect={() => unenroll.mutate(e.group.id)}>
-                              <LogOut /> Вывести из группы
+                              <LogOut /> {tr('Вывести из группы')}
                             </MenuItem>
                           </MenuContent>
                         </Menu>
                       </div>
                     ))
                   ) : (
-                    <EmptyState compact title="Не в группе" description="Добавьте ученика в группу, чтобы он появился в расписании ментора." />
+                    <EmptyState compact title={tr('Не в группе')} description={tr('Добавьте ученика в группу, чтобы он появился в расписании ментора.')} />
                   )}
                 </CardBody>
               </Card>
               {s.notes && (
                 <Card>
-                  <CardHeader title="Заметки" icon={<MessageSquareText />} />
+                  <CardHeader title={tr('Заметки')} icon={<MessageSquareText />} />
                   <CardBody className="whitespace-pre-wrap pt-3 text-sm text-fg-muted">{s.notes}</CardBody>
                 </Card>
               )}
             </div>
             <Card className="content-start">
               <CardHeader
-                title="Родители"
+                title={tr('Родители')}
                 action={
                   <Button size="sm" variant="ghost" onClick={() => setAddParent(true)}>
-                    <UserPlus /> Добавить
+                    <UserPlus /> {tr('Добавить')}
                   </Button>
                 }
               />
@@ -168,7 +169,7 @@ export default function StudentPage() {
                           {RELATION[p.relation]} · {phone(p.parent.phone)}
                         </div>
                       </div>
-                      <Button variant="soft" size="icon-sm" asChild aria-label="Позвонить">
+                      <Button variant="soft" size="icon-sm" asChild aria-label={tr('Позвонить')}>
                         <a href={`tel:${p.parent.phone}`}>
                           <Phone />
                         </a>
@@ -200,12 +201,12 @@ export default function StudentPage() {
                           )
                         }
                       >
-                        <KeyRound /> {p.parent.status === 'active' ? 'Сброс пароля' : 'Ссылка-приглашение'}
+                        <KeyRound /> {p.parent.status === 'active' ? tr('Сброс пароля') : tr('Ссылка-приглашение')}
                       </Button>
                     </div>
                   </div>
                 ))}
-                {!s.parents.length && <EmptyState compact title="Родители не указаны" />}
+                {!s.parents.length && <EmptyState compact title={tr('Родители не указаны')} />}
               </CardBody>
             </Card>
           </div>
@@ -217,14 +218,14 @@ export default function StudentPage() {
           <Card>
             <CardBody className="divide-y divide-line">
               {s.history?.map((h) => (
-                <KeyValue key={h.id} label={`${date(h.startDate, 'd MMM yyyy')} — ${h.endDate ? date(h.endDate, 'd MMM yyyy') : 'сейчас'}`}>
+                <KeyValue key={h.id} label={`${date(h.startDate, 'd MMM yyyy')} — ${h.endDate ? date(h.endDate, 'd MMM yyyy') : tr('сейчас')}`}>
                   <Link to={`/admin/groups/${h.groupId}`} className="hover:text-primary">
                     {h.groupName}
                   </Link>
                   {h.endReason && <div className="text-xs font-normal text-fg-subtle">{h.endReason}</div>}
                 </KeyValue>
               ))}
-              {!s.history?.length && <EmptyState compact title="История пуста" />}
+              {!s.history?.length && <EmptyState compact title={tr('История пуста')} />}
             </CardBody>
           </Card>
         </TabsContent>
@@ -276,27 +277,27 @@ function EditStudentDialog({
     onSuccess: () => {
       onSaved();
       onOpenChange(false);
-      toast.success('Сохранено');
+      toast.success(tr('Сохранено'));
     },
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Данные ученика"
+        title={tr('Данные ученика')}
         footer={
           <Button loading={save.isPending} onClick={() => save.mutate()}>
-            Сохранить
+            {tr('Сохранить')}
           </Button>
         }
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="ФИО" className="sm:col-span-2">
+          <Field label={tr('ФИО')} className="sm:col-span-2">
             <Input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
           </Field>
-          <Field label="Дата рождения">
+          <Field label={tr('Дата рождения')}>
             <Input type="date" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />
           </Field>
-          <Field label="Статус">
+          <Field label={tr('Статус')}>
             <NativeSelect value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as StudentStatus })}>
               {Object.entries(STUDENT_STATUS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -305,10 +306,10 @@ function EditStudentDialog({
               ))}
             </NativeSelect>
           </Field>
-          <Field label="Школа" className="sm:col-span-2">
+          <Field label={tr('Школа')} className="sm:col-span-2">
             <Input value={form.school} onChange={(e) => setForm({ ...form, school: e.target.value })} />
           </Field>
-          <Field label="Заметки" className="sm:col-span-2">
+          <Field label={tr('Заметки')} className="sm:col-span-2">
             <Textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </Field>
         </div>
@@ -338,23 +339,23 @@ function EnrollDialog({
     onSuccess: () => {
       onSaved();
       onOpenChange(false);
-      toast.success('Ученик добавлен в группу');
+      toast.success(tr('Ученик добавлен в группу'));
     },
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Добавить в группу"
+        title={tr('Добавить в группу')}
         footer={
           <Button disabled={!groupId} loading={save.isPending} onClick={() => save.mutate()}>
-            Добавить
+            {tr('Добавить')}
           </Button>
         }
       >
         <div className="grid gap-4">
-          <Field label="Группа">
+          <Field label={tr('Группа')}>
             <NativeSelect value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-              <option value="">Выберите группу</option>
+              <option value="">{tr('Выберите группу')}</option>
               {groups.data?.items
                 .filter((g) => !exclude.includes(g.id))
                 .map((g) => (
@@ -364,7 +365,7 @@ function EnrollDialog({
                 ))}
             </NativeSelect>
           </Field>
-          <Field label="С какого числа" hint="По умолчанию — сегодня">
+          <Field label={tr('С какого числа')} hint={tr('По умолчанию — сегодня')}>
             <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </Field>
         </div>
@@ -392,24 +393,24 @@ function TransferDialog({
     onSuccess: () => {
       onSaved();
       onClose();
-      toast.success('Ученик переведён. История сохранена.');
+      toast.success(tr('Ученик переведён. История сохранена.'));
     },
   });
   return (
     <Dialog open={!!fromGroupId} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        title="Перевод в другую группу"
-        description="Старое зачисление закроется накануне даты перевода — история и посещаемость сохранятся."
+        title={tr('Перевод в другую группу')}
+        description={tr('Старое зачисление закроется накануне даты перевода — история и посещаемость сохранятся.')}
         footer={
           <Button disabled={!toGroupId} loading={save.isPending} onClick={() => save.mutate()}>
-            Перевести
+            {tr('Перевести')}
           </Button>
         }
       >
         <div className="grid gap-4">
-          <Field label="Новая группа">
+          <Field label={tr('Новая группа')}>
             <NativeSelect value={toGroupId} onChange={(e) => setTo(e.target.value)}>
-              <option value="">Выберите группу</option>
+              <option value="">{tr('Выберите группу')}</option>
               {groups.data?.items
                 .filter((g) => g.id !== fromGroupId)
                 .map((g) => (
@@ -419,7 +420,7 @@ function TransferDialog({
                 ))}
             </NativeSelect>
           </Field>
-          <Field label="Дата перевода" hint="По умолчанию — сегодня">
+          <Field label={tr('Дата перевода')} hint={tr('По умолчанию — сегодня')}>
             <Input type="date" value={d} onChange={(e) => setD(e.target.value)} />
           </Field>
         </div>
@@ -447,27 +448,27 @@ function AddParentDialog({
       onSaved(r.invite ? { fullName: r.parent.fullName, phone: r.parent.phone, url: r.invite.url, expiresAt: r.invite.expiresAt } : null);
       onOpenChange(false);
       setForm({ fullName: '', phone: '', relation: 'father' });
-      toast.success('Родитель привязан');
+      toast.success(tr('Родитель привязан'));
     },
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Добавить родителя"
+        title={tr('Добавить родителя')}
         footer={
           <Button loading={save.isPending} disabled={!form.fullName || !form.phone} onClick={() => save.mutate()}>
-            Добавить
+            {tr('Добавить')}
           </Button>
         }
       >
         <div className="grid gap-4">
-          <Field label="ФИО">
+          <Field label={tr('ФИО')}>
             <Input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
           </Field>
-          <Field label="Телефон" hint="Если родитель уже есть в системе — ребёнок привяжется к нему">
+          <Field label={tr('Телефон')} hint={tr('Если родитель уже есть в системе — ребёнок привяжется к нему')}>
             <Input inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+7 701 123 45 67" />
           </Field>
-          <Field label="Кем приходится">
+          <Field label={tr('Кем приходится')}>
             <NativeSelect value={form.relation} onChange={(e) => setForm({ ...form, relation: e.target.value as Relation })}>
               {Object.entries(RELATION).map(([k, v]) => (
                 <option key={k} value={k}>

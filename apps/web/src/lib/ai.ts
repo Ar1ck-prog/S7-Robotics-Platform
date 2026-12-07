@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 import { useUser } from './auth';
+import { tr } from '@/lib/i18n';
 
 export interface AiStatus {
   /** the assistant can be used right now */
@@ -20,12 +21,12 @@ export function useAi(): AiStatus {
 export type LeadGoal = 'auto' | 'first_contact' | 'trial_invite' | 'trial_reminder' | 'after_trial' | 'follow_up';
 
 export const LEAD_GOALS: { value: LeadGoal; label: string }[] = [
-  { value: 'auto', label: 'По этапу заявки' },
-  { value: 'first_contact', label: 'Первый ответ' },
-  { value: 'trial_invite', label: 'Пригласить на пробное' },
-  { value: 'trial_reminder', label: 'Напомнить о пробном' },
-  { value: 'after_trial', label: 'После пробного' },
-  { value: 'follow_up', label: 'Вернуть к разговору' },
+  { value: 'auto', label: tr('По этапу заявки') },
+  { value: 'first_contact', label: tr('Первый ответ') },
+  { value: 'trial_invite', label: tr('Пригласить на пробное') },
+  { value: 'trial_reminder', label: tr('Напомнить о пробном') },
+  { value: 'after_trial', label: tr('После пробного') },
+  { value: 'follow_up', label: tr('Вернуть к разговору') },
 ];
 
 export interface Briefing {

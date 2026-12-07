@@ -5,6 +5,7 @@ import { Badge, Card, CardBody, CardHeader } from '@/components/ui/surface';
 import { LESSON_STATUS } from '@/lib/domain';
 import { date, time } from '@/lib/format';
 import { useLessons } from '@/lib/queries';
+import { tr } from '@/lib/i18n';
 
 function isoDay(offset: number) {
   const d = new Date();
@@ -20,11 +21,17 @@ export function StudentActivity({ studentId }: { studentId: string }) {
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const lessons = [...(q.data ?? [])].sort((a, b) => b.startsAt.localeCompare(a.startsAt));
   if (!lessons.length)
-    return <EmptyState icon={<CalendarClock />} title="Занятий пока нет" description="Когда у группы появится расписание, занятия ребёнка будут здесь." />;
+    return (
+      <EmptyState
+        icon={<CalendarClock />}
+        title={tr('Занятий пока нет')}
+        description={tr('Когда у группы появится расписание, занятия ребёнка будут здесь.')}
+      />
+    );
   const now = Date.now();
   return (
     <Card>
-      <CardHeader title="Занятия" description="Последние 3 месяца и ближайшие 2 недели" />
+      <CardHeader title={tr('Занятия')} description={tr('Последние 3 месяца и ближайшие 2 недели')} />
       <CardBody>
         <ol className="grid gap-2">
           {lessons.map((l) => {
@@ -35,14 +42,20 @@ export function StudentActivity({ studentId }: { studentId: string }) {
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">
                     {l.groupName}
-                    {l.programNumber && <span className="font-normal text-fg-subtle"> · урок №{l.programNumber}</span>}
+                    {l.programNumber && (
+                      <span className="font-normal text-fg-subtle">
+                        {' '}
+                        {tr('· урок №')}
+                        {l.programNumber}
+                      </span>
+                    )}
                   </div>
                   <div className="text-[13px] text-fg-subtle">
-                    {date(l.startsAt, 'EEEEEE, d MMM')} · {time(l.startsAt)} · {l.mentorName ?? 'ментор не назначен'}
+                    {date(l.startsAt, 'EEEEEE, d MMM')} · {time(l.startsAt)} · {l.mentorName ?? tr('ментор не назначен')}
                   </div>
                 </div>
                 <Badge size="sm" tone={upcoming && l.status === 'planned' ? 'neutral' : LESSON_STATUS[l.status].tone}>
-                  {upcoming && l.status === 'planned' ? 'Скоро' : LESSON_STATUS[l.status].label}
+                  {upcoming && l.status === 'planned' ? tr('Скоро') : LESSON_STATUS[l.status].label}
                 </Badge>
               </li>
             );

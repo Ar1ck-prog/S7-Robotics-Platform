@@ -11,13 +11,14 @@ import { Avatar, Badge, Card, Skeleton } from '@/components/ui/surface';
 import { api, ApiError } from '@/lib/api';
 import { currentPeriod, monthLabel, PAY_SCHEME, type PayrollRow, PAYROLL_STATUS, type PayrollStatus, type PayScheme, type PaySchemeType } from '@/lib/finance';
 import { money } from '@/lib/format';
+import { tr } from '@/lib/i18n';
 
-const errText = (e: unknown) => (e instanceof ApiError ? e.message : 'Не получилось');
+const errText = (e: unknown) => (e instanceof ApiError ? e.message : tr('Не получилось'));
 const rateLabel = (type: PaySchemeType | null, rate: number | null) =>
   !type || rate === null
-    ? 'Схема не задана'
+    ? tr('Схема не задана')
     : type === 'percent'
-      ? `${rate / 100}% от начислений групп`
+      ? tr('{0}% от начислений групп', rate / 100)
       : `${money(rate)} ${PAY_SCHEME[type].unit.replace('₸ ', '')}`;
 
 export default function PayrollPage() {
@@ -33,7 +34,7 @@ export default function PayrollPage() {
     setBusy(true);
     try {
       qc.setQueryData(['payroll', period], await api<PayrollRow[]>('/payroll/calculate', { body: { period } }));
-      toast.success('Черновики пересчитаны по фактическим занятиям');
+      toast.success(tr('Черновики пересчитаны по фактическим занятиям'));
     } catch (e) {
       toast.error(errText(e));
     } finally {
@@ -43,7 +44,9 @@ export default function PayrollPage() {
   const setStatus = async (r: PayrollRow, status: PayrollStatus) => {
     try {
       await api(`/payroll/${r.id}`, { method: 'PATCH', body: { status } });
-      toast.success(status === 'approved' ? 'Утверждено — ментор видит сумму' : status === 'paid' ? 'Отмечено выплаченным' : 'Возвращено в черновик');
+      toast.success(
+        status === 'approved' ? tr('Утверждено — ментор видит сумму') : status === 'paid' ? tr('Отмечено выплаченным') : tr('Возвращено в черновик'),
+      );
       qc.invalidateQueries({ queryKey: ['payroll', period] });
     } catch (e) {
       toast.error(errText(e));
@@ -58,28 +61,29 @@ export default function PayrollPage() {
   return (
     <>
       <PageHeader
-        title="Зарплаты"
-        description="Начисления менторам по проведённым занятиям и посещаемости. Утверждённые суммы не пересчитываются."
+        title={tr('Зарплаты')}
+        description={tr('Начисления менторам по проведённым занятиям и посещаемости. Утверждённые суммы не пересчитываются.')}
         actions={
           <>
             <MonthPicker value={period} onChange={setPeriod} max={currentPeriod()} />
             <Button onClick={calculate} loading={busy}>
-              <Calculator /> Рассчитать
+              <Calculator /> {tr('Рассчитать')}
             </Button>
           </>
         }
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Фонд за месяц" value={money(total)} icon={<Coins />} />
-        <StatTile label="Выплачено" value={money(paid)} icon={<HandCoins />} tone="success" />
-        <StatTile label="Занятий проведено" value={list.reduce((s, r) => s + r.lessons, 0)} icon={<BadgeCheck />} tone="neutral" />
-        <StatTile label="Посещений" value={list.reduce((s, r) => s + r.students, 0)} icon={<Users />} tone="neutral" />
+        <StatTile label={tr('Фонд за месяц')} value={money(total)} icon={<Coins />} />
+        <StatTile label={tr('Выплачено')} value={money(paid)} icon={<HandCoins />} tone="success" />
+        <StatTile label={tr('Занятий проведено')} value={list.reduce((s, r) => s + r.lessons, 0)} icon={<BadgeCheck />} tone="neutral" />
+        <StatTile label={tr('Посещений')} value={list.reduce((s, r) => s + r.students, 0)} icon={<Users />} tone="neutral" />
       </div>
 
       {missing.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning">
-          <Settings2 className="size-4" /> Нет схемы оплаты: {missing.map((m) => m.mentorName).join(', ')} — задайте её ниже, иначе начисление не посчитается.
+          <Settings2 className="size-4" /> {tr('Нет схемы оплаты:')} {missing.map((m) => m.mentorName).join(', ')}{' '}
+          {tr('— задайте её ниже, иначе начисление не посчитается.')}
         </div>
       )}
 
@@ -95,11 +99,11 @@ export default function PayrollPage() {
         <Card>
           <EmptyState
             icon={<Calculator />}
-            title={`За ${monthLabel(period, false).toLowerCase()} ещё не считали`}
-            description="Нажмите «Рассчитать»: система возьмёт проведённые занятия, отметки посещаемости и начисления групп."
+            title={tr('За {0} ещё не считали', monthLabel(period, false).toLowerCase())}
+            description={tr('Нажмите «Рассчитать»: система возьмёт проведённые занятия, отметки посещаемости и начисления групп.')}
             action={
               <Button onClick={calculate} loading={busy}>
-                <Calculator /> Рассчитать
+                <Calculator /> {tr('Рассчитать')}
               </Button>
             }
           />
@@ -122,22 +126,30 @@ export default function PayrollPage() {
               <div className="mt-1 text-sm text-fg-subtle">{r.breakdown.formula}</div>
               <dl className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-surface-2/60 p-3 text-center">
                 <div>
-                  <dt className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Занятий</dt>
+                  <dt className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{tr('Занятий')}</dt>
                   <dd className="tabular font-bold text-fg">{r.lessons}</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Посещений</dt>
+                  <dt className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{tr('Посещений')}</dt>
                   <dd className="tabular font-bold text-fg">{r.students}</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">Выручка групп</dt>
+                  <dt className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{tr('Выручка групп')}</dt>
                   <dd className="tabular truncate font-bold text-fg">{money(r.revenue)}</dd>
                 </div>
               </dl>
               {(r.bonus > 0 || r.deduction > 0 || r.comment) && (
                 <div className="mt-3 grid gap-1 text-sm">
-                  {r.bonus > 0 && <div className="text-success">+ {money(r.bonus)} премия</div>}
-                  {r.deduction > 0 && <div className="text-danger">− {money(r.deduction)} удержание</div>}
+                  {r.bonus > 0 && (
+                    <div className="text-success">
+                      + {money(r.bonus)} {tr('премия')}
+                    </div>
+                  )}
+                  {r.deduction > 0 && (
+                    <div className="text-danger">
+                      − {money(r.deduction)} {tr('удержание')}
+                    </div>
+                  )}
                   {r.comment && <div className="text-fg-subtle">{r.comment}</div>}
                 </div>
               )}
@@ -145,20 +157,20 @@ export default function PayrollPage() {
                 {r.status === 'draft' && (
                   <>
                     <Button size="sm" variant="secondary" onClick={() => setEdit(r)}>
-                      <Pencil /> Премия / удержание
+                      <Pencil /> {tr('Премия / удержание')}
                     </Button>
                     <Button size="sm" onClick={() => setStatus(r, 'approved')}>
-                      <BadgeCheck /> Утвердить
+                      <BadgeCheck /> {tr('Утвердить')}
                     </Button>
                   </>
                 )}
                 {r.status === 'approved' && (
                   <>
                     <Button size="sm" variant="success" onClick={() => setStatus(r, 'paid')}>
-                      <HandCoins /> Выплачено
+                      <HandCoins /> {tr('Выплачено')}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setStatus(r, 'draft')}>
-                      <RotateCcw /> В черновик
+                      <RotateCcw /> {tr('В черновик')}
                     </Button>
                   </>
                 )}
@@ -168,7 +180,7 @@ export default function PayrollPage() {
         </div>
       )}
 
-      <h2 className="mb-3 mt-8 text-[15px] font-bold text-fg">Схемы оплаты</h2>
+      <h2 className="mb-3 mt-8 text-[15px] font-bold text-fg">{tr('Схемы оплаты')}</h2>
       <Card className="divide-y divide-line">
         {(schemes.data ?? []).map((s) => (
           <div key={s.mentorId} className="flex items-center gap-3 px-5 py-3">
@@ -176,11 +188,11 @@ export default function PayrollPage() {
             <div className="min-w-0 flex-1">
               <div className="truncate font-semibold text-fg">{s.mentorName}</div>
               <div className={`text-sm ${s.type ? 'text-fg-subtle' : 'text-warning'}`}>
-                {s.type ? `${PAY_SCHEME[s.type].label} · ${rateLabel(s.type, s.rate)}` : 'Схема не задана'}
+                {s.type ? `${PAY_SCHEME[s.type].label} · ${rateLabel(s.type, s.rate)}` : tr('Схема не задана')}
               </div>
             </div>
             <Button size="sm" variant="ghost" onClick={() => setScheme(s)}>
-              <Settings2 /> Настроить
+              <Settings2 /> {tr('Настроить')}
             </Button>
           </div>
         ))}
@@ -210,11 +222,11 @@ function AdjustDialog({ row, onClose, onSaved }: { row: PayrollRow | null; onClo
       <DialogContent
         size="sm"
         title={row?.mentorName ?? ''}
-        description={row ? `${monthLabel(row.period)} · по схеме ${money(row.base)}` : undefined}
+        description={row ? tr('{0} · по схеме {1}', monthLabel(row.period), money(row.base)) : undefined}
         footer={
           <>
             <Button variant="secondary" onClick={onClose}>
-              Отмена
+              {tr('Отмена')}
             </Button>
             <Button
               loading={busy}
@@ -222,7 +234,7 @@ function AdjustDialog({ row, onClose, onSaved }: { row: PayrollRow | null; onClo
                 setBusy(true);
                 try {
                   await api(`/payroll/${row!.id}`, { method: 'PATCH', body: { bonus: bonus ?? 0, deduction: deduction ?? 0, comment: comment || null } });
-                  toast.success('Сохранено');
+                  toast.success(tr('Сохранено'));
                   onSaved();
                   onClose();
                 } catch (e) {
@@ -232,23 +244,23 @@ function AdjustDialog({ row, onClose, onSaved }: { row: PayrollRow | null; onClo
                 }
               }}
             >
-              Сохранить
+              {tr('Сохранить')}
             </Button>
           </>
         }
       >
         <div className="grid gap-4">
-          <Field label="Премия">
+          <Field label={tr('Премия')}>
             <MoneyInput value={bonus} onChange={setBonus} />
           </Field>
-          <Field label="Удержание">
+          <Field label={tr('Удержание')}>
             <MoneyInput value={deduction} onChange={setDeduction} />
           </Field>
-          <Field label="Комментарий" hint="Ментор увидит его в своём расчёте">
+          <Field label={tr('Комментарий')} hint={tr('Ментор увидит его в своём расчёте')}>
             <Textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
           </Field>
           <div className="flex items-center justify-between rounded-xl bg-surface-2 px-4 py-3">
-            <span className="text-sm font-semibold text-fg-muted">Итого</span>
+            <span className="text-sm font-semibold text-fg-muted">{tr('Итого')}</span>
             <span className="tabular text-lg font-extrabold text-fg">{money(total)}</span>
           </div>
         </div>
@@ -274,22 +286,22 @@ function SchemeDialog({ value, onClose, onSaved }: { value: PayScheme | null; on
     <Dialog open={!!value} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         size="sm"
-        title="Схема оплаты"
+        title={tr('Схема оплаты')}
         description={value?.mentorName}
         footer={
           <>
             <Button variant="secondary" onClick={onClose}>
-              Отмена
+              {tr('Отмена')}
             </Button>
             <Button
               loading={busy}
               onClick={async () => {
                 const r = type === 'percent' ? Math.round(Number(percent) * 100) : rate;
-                if (r === null || Number.isNaN(r)) return toast.error('Укажите ставку');
+                if (r === null || Number.isNaN(r)) return toast.error(tr('Укажите ставку'));
                 setBusy(true);
                 try {
                   await api(`/payroll/schemes/${value!.mentorId}`, { method: 'PUT', body: { type, rate: r, comment: comment || null } });
-                  toast.success('Схема сохранена. Пересчитайте черновики месяца.');
+                  toast.success(tr('Схема сохранена. Пересчитайте черновики месяца.'));
                   onSaved();
                   onClose();
                 } catch (e) {
@@ -299,13 +311,13 @@ function SchemeDialog({ value, onClose, onSaved }: { value: PayScheme | null; on
                 }
               }}
             >
-              Сохранить
+              {tr('Сохранить')}
             </Button>
           </>
         }
       >
         <div className="grid gap-4">
-          <Field label="Как считаем">
+          <Field label={tr('Как считаем')}>
             <NativeSelect value={type} onChange={(e) => setType(e.target.value as PaySchemeType)}>
               {(Object.keys(PAY_SCHEME) as PaySchemeType[]).map((k) => (
                 <option key={k} value={k}>
@@ -314,14 +326,14 @@ function SchemeDialog({ value, onClose, onSaved }: { value: PayScheme | null; on
               ))}
             </NativeSelect>
           </Field>
-          <Field label={type === 'percent' ? 'Процент' : 'Ставка'} hint={PAY_SCHEME[type].unit}>
+          <Field label={type === 'percent' ? tr('Процент') : tr('Ставка')} hint={PAY_SCHEME[type].unit}>
             {type === 'percent' ? (
               <Input type="number" min={0} max={100} step="0.5" value={percent} onChange={(e) => setPercent(e.target.value)} />
             ) : (
               <MoneyInput value={rate} onChange={setRate} />
             )}
           </Field>
-          <Field label="Комментарий">
+          <Field label={tr('Комментарий')}>
             <Input value={comment} onChange={(e) => setComment(e.target.value)} />
           </Field>
         </div>

@@ -12,6 +12,7 @@ import { api } from '@/lib/api';
 import type { ProgramDetails, ProgramSummary } from '@/lib/domain';
 import { dateTime, plural } from '@/lib/format';
 import { useCourses } from '@/lib/queries';
+import { tr } from '@/lib/i18n';
 
 export default function MethodologyPage() {
   const [params] = useSearchParams();
@@ -21,18 +22,18 @@ export default function MethodologyPage() {
   return (
     <>
       <PageHeader
-        title="Методика"
-        description="Программы курсов: уроки, презентации, видео. Ментору урок открывается автоматически перед занятием."
+        title={tr('Методика')}
+        description={tr('Программы курсов: уроки, презентации, видео. Ментору урок открывается автоматически перед занятием.')}
         actions={
           <Button onClick={() => setCreating(true)}>
-            <Plus /> Новая программа
+            <Plus /> {tr('Новая программа')}
           </Button>
         }
       />
       <Tabs defaultValue={params.get('views') ? 'views' : 'programs'}>
         <TabsList>
-          <TabsTrigger value="programs">Программы</TabsTrigger>
-          <TabsTrigger value="views">Журнал просмотров</TabsTrigger>
+          <TabsTrigger value="programs">{tr('Программы')}</TabsTrigger>
+          <TabsTrigger value="views">{tr('Журнал просмотров')}</TabsTrigger>
         </TabsList>
         <TabsContent value="programs">
           {programs.isLoading ? (
@@ -47,11 +48,11 @@ export default function MethodologyPage() {
             <Card>
               <EmptyState
                 icon={<BookOpenText />}
-                title="Программ пока нет"
-                description="Создайте программу курса (например, 96 уроков), загрузите файлы пачкой — они сами разложатся по урокам по номеру в названии."
+                title={tr('Программ пока нет')}
+                description={tr('Создайте программу курса (например, 96 уроков), загрузите файлы пачкой — они сами разложатся по урокам по номеру в названии.')}
                 action={
                   <Button onClick={() => setCreating(true)}>
-                    <Plus /> Новая программа
+                    <Plus /> {tr('Новая программа')}
                   </Button>
                 }
               />
@@ -70,7 +71,7 @@ export default function MethodologyPage() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <h3 className="truncate text-base font-bold">{p.name}</h3>
-                          <p className="text-[13px] text-fg-subtle">{p.course?.name ?? 'Без курса'}</p>
+                          <p className="text-[13px] text-fg-subtle">{p.course?.name ?? tr('Без курса')}</p>
                         </div>
                       </div>
                       <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-surface-2/60 p-3 text-center">
@@ -80,7 +81,7 @@ export default function MethodologyPage() {
                         </div>
                         <div>
                           <div className="tabular text-lg font-extrabold">{p.materialsReady}</div>
-                          <div className="text-[11px] font-semibold text-fg-subtle">файлов готово</div>
+                          <div className="text-[11px] font-semibold text-fg-subtle">{tr('файлов готово')}</div>
                         </div>
                         <div>
                           <div className="tabular text-lg font-extrabold">{p.groups.length}</div>
@@ -89,17 +90,21 @@ export default function MethodologyPage() {
                       </div>
                       <div className="mt-4">
                         <div className="mb-1.5 flex justify-between text-xs font-semibold">
-                          <span className="text-fg-subtle">Уроки с материалами</span>
+                          <span className="text-fg-subtle">{tr('Уроки с материалами')}</span>
                           <span className="tabular">{filled}%</span>
                         </div>
                         <Progress value={filled} tone={filled === 100 ? 'success' : 'brand'} />
                       </div>
                       {p.materialsFailed > 0 && (
                         <Badge tone="danger" size="sm" className="mt-3">
-                          Ошибок обработки: {p.materialsFailed}
+                          {tr('Ошибок обработки:')} {p.materialsFailed}
                         </Badge>
                       )}
-                      {p.groups.length > 0 && <p className="mt-3 truncate text-xs text-fg-subtle">Группы: {p.groups.map((g) => g.name).join(', ')}</p>}
+                      {p.groups.length > 0 && (
+                        <p className="mt-3 truncate text-xs text-fg-subtle">
+                          {tr('Группы:')} {p.groups.map((g) => g.name).join(', ')}
+                        </p>
+                      )}
                     </Card>
                   </Link>
                 );
@@ -126,7 +131,7 @@ function CreateProgramDialog({ open, onOpenChange }: { open: boolean; onOpenChan
       api<ProgramDetails>('/programs', { method: 'POST', body: { ...form, courseId: form.courseId || null, description: form.description || null } }),
     onSuccess: (p) => {
       qc.invalidateQueries({ queryKey: ['programs'] });
-      toast.success(`Программа создана: ${p.lessons.length} ${plural(p.lessons.length, ['урок', 'урока', 'уроков'])}`);
+      toast.success(tr('Программа создана: {0} {1}', p.lessons.length, plural(p.lessons.length, ['урок', 'урока', 'уроков'])));
       onOpenChange(false);
       navigate(`/admin/methodology/${p.id}`);
     },
@@ -134,22 +139,22 @@ function CreateProgramDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Новая программа"
-        description="Уроки 1…N создадутся сразу — потом загрузите в них материалы пачкой."
+        title={tr('Новая программа')}
+        description={tr('Уроки 1…N создадутся сразу — потом загрузите в них материалы пачкой.')}
         footer={
           <Button loading={m.isPending} disabled={form.name.trim().length < 2} onClick={() => m.mutate()}>
-            Создать
+            {tr('Создать')}
           </Button>
         }
       >
         <div className="grid gap-4">
-          <Field label="Название" required>
-            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="LEGO A — базовый год" autoFocus />
+          <Field label={tr('Название')} required>
+            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={tr('LEGO A — базовый год')} autoFocus />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Курс">
+            <Field label={tr('Курс')}>
               <NativeSelect value={form.courseId} onChange={(e) => setForm({ ...form, courseId: e.target.value })}>
-                <option value="">Без курса</option>
+                <option value="">{tr('Без курса')}</option>
                 {courses.data?.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -157,11 +162,11 @@ function CreateProgramDialog({ open, onOpenChange }: { open: boolean; onOpenChan
                 ))}
               </NativeSelect>
             </Field>
-            <Field label="Количество уроков" hint="Можно добавить позже">
+            <Field label={tr('Количество уроков')} hint={tr('Можно добавить позже')}>
               <Input type="number" min={0} max={400} value={form.lessonsCount} onChange={(e) => setForm({ ...form, lessonsCount: Number(e.target.value) })} />
             </Field>
           </div>
-          <Field label="Описание">
+          <Field label={tr('Описание')}>
             <Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           </Field>
         </div>
@@ -199,7 +204,7 @@ function ViewsLog({ userId }: { userId?: string }) {
     <div className="grid gap-5 lg:grid-cols-[300px_1fr]">
       <Card className="content-start p-4">
         <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
-          <Eye className="size-4 text-primary" /> Просмотры за 30 дней
+          <Eye className="size-4 text-primary" /> {tr('Просмотры за 30 дней')}
         </h3>
         <div className="grid gap-1">
           <button
@@ -207,7 +212,7 @@ function ViewsLog({ userId }: { userId?: string }) {
             onClick={() => setFilter('')}
             className={`rounded-lg px-2 py-1.5 text-left text-sm ${!filter ? 'bg-primary-soft font-semibold text-primary-soft-fg' : 'hover:bg-surface-2'}`}
           >
-            Все пользователи
+            {tr('Все пользователи')}
           </button>
           {q.data?.summary.map((s) => (
             <button
@@ -225,15 +230,15 @@ function ViewsLog({ userId }: { userId?: string }) {
       </Card>
       <Card className="overflow-hidden">
         {!q.data?.items.length ? (
-          <EmptyState icon={<FileStack />} title="Просмотров пока нет" />
+          <EmptyState icon={<FileStack />} title={tr('Просмотров пока нет')} />
         ) : (
           <Table>
             <thead>
               <tr>
-                <Th>Когда</Th>
-                <Th>Кто</Th>
-                <Th>Материал</Th>
-                <Th>Стр.</Th>
+                <Th>{tr('Когда')}</Th>
+                <Th>{tr('Кто')}</Th>
+                <Th>{tr('Материал')}</Th>
+                <Th>{tr('Стр.')}</Th>
               </tr>
             </thead>
             <tbody>
@@ -243,7 +248,7 @@ function ViewsLog({ userId }: { userId?: string }) {
                   <Td>
                     <div className="font-semibold">{v.userName}</div>
                     <div className="text-xs text-fg-subtle">
-                      {v.groupName ?? 'предпросмотр'} {v.ip ? `· ${v.ip}` : ''}
+                      {v.groupName ?? tr('предпросмотр')} {v.ip ? `· ${v.ip}` : ''}
                     </div>
                   </Td>
                   <Td>
@@ -260,7 +265,7 @@ function ViewsLog({ userId }: { userId?: string }) {
         )}
       </Card>
       <p className="flex items-center gap-2 text-xs text-fg-subtle lg:col-span-2">
-        <ShieldAlert className="size-4" /> При слишком быстром перелистывании администраторы получают уведомление. Порог настраивается в «Настройках».
+        <ShieldAlert className="size-4" /> {tr('При слишком быстром перелистывании администраторы получают уведомление. Порог настраивается в «Настройках».')}
       </p>
     </div>
   );

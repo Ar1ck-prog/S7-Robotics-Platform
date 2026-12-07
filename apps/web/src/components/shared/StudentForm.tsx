@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { RELATION, type Relation, type Student } from '@/lib/domain';
 import { useGroups } from '@/lib/queries';
 import { InviteLinksDialog, type InviteItem } from './InviteLinks';
+import { tr } from '@/lib/i18n';
 
 interface ParentDraft {
   fullName: string;
@@ -58,7 +59,7 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
       qc.invalidateQueries({ queryKey: ['students'] });
       qc.invalidateQueries({ queryKey: ['groups'] });
       qc.invalidateQueries({ queryKey: ['group'] });
-      toast.success(`${res.student.fullName} добавлен(а)`);
+      toast.success(tr('{0} добавлен(а)', res.student.fullName));
       const phones = new Map(parents.map((p) => [p.fullName.trim(), p.phone]));
       setInvites(res.invites.map((i) => ({ ...i, phone: phones.get(i.fullName) })));
       reset();
@@ -74,33 +75,33 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           size="lg"
-          title="Новый ученик"
-          description="У ребёнка нет аккаунта — в кабинет входит родитель. Новому родителю придёт ссылка-приглашение."
+          title={tr('Новый ученик')}
+          description={tr('У ребёнка нет аккаунта — в кабинет входит родитель. Новому родителю придёт ссылка-приглашение.')}
           footer={
             <>
               <Button variant="secondary" onClick={() => onOpenChange(false)}>
-                Отмена
+                {tr('Отмена')}
               </Button>
               <Button loading={create.isPending} disabled={fullName.trim().length < 2} onClick={() => create.mutate()}>
-                <UserPlus /> Добавить
+                <UserPlus /> {tr('Добавить')}
               </Button>
             </>
           }
         >
           <div className="grid gap-5">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="ФИО ребёнка" htmlFor="s-name" required className="sm:col-span-2">
-                <Input id="s-name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Алихан Жумабаев" autoFocus />
+              <Field label={tr('ФИО ребёнка')} htmlFor="s-name" required className="sm:col-span-2">
+                <Input id="s-name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={tr('Алихан Жумабаев')} autoFocus />
               </Field>
-              <Field label="Дата рождения" htmlFor="s-bd">
+              <Field label={tr('Дата рождения')} htmlFor="s-bd">
                 <Input id="s-bd" type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
               </Field>
-              <Field label="Школа" htmlFor="s-school">
-                <Input id="s-school" value={school} onChange={(e) => setSchool(e.target.value)} placeholder="НИШ, школа №12…" />
+              <Field label={tr('Школа')} htmlFor="s-school">
+                <Input id="s-school" value={school} onChange={(e) => setSchool(e.target.value)} placeholder={tr('НИШ, школа №12…')} />
               </Field>
-              <Field label="Группа" htmlFor="s-group">
+              <Field label={tr('Группа')} htmlFor="s-group">
                 <NativeSelect id="s-group" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-                  <option value="">Без группы</option>
+                  <option value="">{tr('Без группы')}</option>
                   {groups.data?.items.map((g) => (
                     <option key={g.id} value={g.id} disabled={(g.studentsCount ?? 0) >= g.capacity}>
                       {g.name} ({g.studentsCount ?? 0}/{g.capacity})
@@ -108,20 +109,20 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
                   ))}
                 </NativeSelect>
               </Field>
-              <Field label="Статус" htmlFor="s-status">
+              <Field label={tr('Статус')} htmlFor="s-status">
                 <NativeSelect id="s-status" value={status} onChange={(e) => setStatus(e.target.value as 'active' | 'trial')}>
-                  <option value="active">Учится</option>
-                  <option value="trial">Пробный урок</option>
+                  <option value="active">{tr('Учится')}</option>
+                  <option value="trial">{tr('Пробный урок')}</option>
                 </NativeSelect>
               </Field>
             </div>
 
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <h4 className="text-sm font-bold">Родители</h4>
+                <h4 className="text-sm font-bold">{tr('Родители')}</h4>
                 {parents.length < 2 && (
                   <Button size="sm" variant="ghost" onClick={() => setParents((p) => [...p, { fullName: '', phone: '', relation: 'father' }])}>
-                    <Plus /> Второй родитель
+                    <Plus /> {tr('Второй родитель')}
                   </Button>
                 )}
               </div>
@@ -129,19 +130,19 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
                 {parents.map((p, i) => (
                   <div key={i} className="grid gap-3 rounded-xl border border-line bg-surface-2/40 p-3 sm:grid-cols-[1.3fr_1fr_130px_auto]">
                     <Input
-                      aria-label="ФИО родителя"
-                      placeholder="ФИО родителя"
+                      aria-label={tr('ФИО родителя')}
+                      placeholder={tr('ФИО родителя')}
                       value={p.fullName}
                       onChange={(e) => setParent(i, { fullName: e.target.value })}
                     />
                     <Input
-                      aria-label="Телефон"
+                      aria-label={tr('Телефон')}
                       placeholder="+7 701 123 45 67"
                       inputMode="tel"
                       value={p.phone}
                       onChange={(e) => setParent(i, { phone: e.target.value })}
                     />
-                    <NativeSelect aria-label="Кем приходится" value={p.relation} onChange={(e) => setParent(i, { relation: e.target.value as Relation })}>
+                    <NativeSelect aria-label={tr('Кем приходится')} value={p.relation} onChange={(e) => setParent(i, { relation: e.target.value as Relation })}>
                       {Object.entries(RELATION).map(([k, v]) => (
                         <option key={k} value={k}>
                           {v}
@@ -149,7 +150,7 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
                       ))}
                     </NativeSelect>
                     {parents.length > 1 ? (
-                      <Button variant="ghost" size="icon" aria-label="Убрать" onClick={() => setParents((ps) => ps.filter((_, idx) => idx !== i))}>
+                      <Button variant="ghost" size="icon" aria-label={tr('Убрать')} onClick={() => setParents((ps) => ps.filter((_, idx) => idx !== i))}>
                         <Trash2 />
                       </Button>
                     ) : (
@@ -158,11 +159,13 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
                   </div>
                 ))}
               </div>
-              <p className="mt-2 text-[13px] text-fg-subtle">Если родитель уже есть в системе (тот же телефон), ребёнок привяжется к нему автоматически.</p>
+              <p className="mt-2 text-[13px] text-fg-subtle">
+                {tr('Если родитель уже есть в системе (тот же телефон), ребёнок привяжется к нему автоматически.')}
+              </p>
             </div>
 
-            <Field label="Заметки (видят администраторы и ментор)" htmlFor="s-notes">
-              <Textarea id="s-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Аллергия, особенности, договорённости…" />
+            <Field label={tr('Заметки (видят администраторы и ментор)')} htmlFor="s-notes">
+              <Textarea id="s-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={tr('Аллергия, особенности, договорённости…')} />
             </Field>
             {error && (
               <div role="alert" className="rounded-xl bg-danger-soft px-3.5 py-3 text-sm font-medium text-danger">
@@ -172,7 +175,7 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
           </div>
         </DialogContent>
       </Dialog>
-      <InviteLinksDialog items={invites} onClose={() => setInvites([])} title="Отправьте приглашения родителям" />
+      <InviteLinksDialog items={invites} onClose={() => setInvites([])} title={tr('Отправьте приглашения родителям')} />
     </>
   );
 }

@@ -16,6 +16,7 @@ import { useGroups } from '@/lib/queries';
 import { useRealtimeEvent } from '@/lib/realtime';
 import type { User } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 type Status = 'new' | 'in_progress' | 'done';
 type Priority = 'low' | 'normal' | 'high';
@@ -46,18 +47,18 @@ interface TaskDetails extends Omit<Task, 'comments'> {
 }
 
 const COLUMNS: { status: Status; label: string; dot: string }[] = [
-  { status: 'new', label: 'Новые', dot: 'bg-info' },
-  { status: 'in_progress', label: 'В работе', dot: 'bg-warning' },
-  { status: 'done', label: 'Готово', dot: 'bg-success' },
+  { status: 'new', label: tr('Новые'), dot: 'bg-info' },
+  { status: 'in_progress', label: tr('В работе'), dot: 'bg-warning' },
+  { status: 'done', label: tr('Готово'), dot: 'bg-success' },
 ];
 const PRIORITY: Record<Priority, { label: string; tone: 'neutral' | 'brand' | 'danger' }> = {
-  low: { label: 'Низкий', tone: 'neutral' },
-  normal: { label: 'Обычный', tone: 'brand' },
-  high: { label: 'Срочно', tone: 'danger' },
+  low: { label: tr('Низкий'), tone: 'neutral' },
+  normal: { label: tr('Обычный'), tone: 'brand' },
+  high: { label: tr('Срочно'), tone: 'danger' },
 };
 const NEXT: Record<Status, { to: Status; label: string } | null> = {
-  new: { to: 'in_progress', label: 'Взять в работу' },
-  in_progress: { to: 'done', label: 'Готово' },
+  new: { to: 'in_progress', label: tr('Взять в работу') },
+  in_progress: { to: 'done', label: tr('Готово') },
   done: null,
 };
 
@@ -94,9 +95,9 @@ export default function TasksPage() {
     qc.setQueriesData<Task[]>({ queryKey: ['tasks'] }, (d) => d?.map((x) => (x.id === t.id ? { ...x, status } : x)));
     try {
       await api(`/tasks/${t.id}`, { method: 'PATCH', body: { status } });
-      if (status === 'done') toast.success('Задача выполнена', { description: isAdmin ? undefined : 'Администратор получит уведомление' });
+      if (status === 'done') toast.success(tr('Задача выполнена'), { description: isAdmin ? undefined : tr('Администратор получит уведомление') });
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Не удалось изменить статус');
+      toast.error(e instanceof ApiError ? e.message : tr('Не удалось изменить статус'));
     }
     void qc.invalidateQueries({ queryKey: ['tasks'] });
     void qc.invalidateQueries({ queryKey: ['counters'] });
@@ -108,16 +109,16 @@ export default function TasksPage() {
   return (
     <>
       <PageHeader
-        title={isAdmin ? 'Задачи менторам' : 'Мои задачи'}
+        title={isAdmin ? tr('Задачи менторам') : tr('Мои задачи')}
         description={
           tasks.data
-            ? `${items.filter((t) => t.status !== 'done').length} в работе${overdue ? ` · просрочено ${overdue}` : ''}`
-            : 'Новые, в работе и выполненные'
+            ? tr('{0} в работе{1}', items.filter((t) => t.status !== 'done').length, overdue ? tr(' · просрочено {0}', overdue) : '')
+            : tr('Новые, в работе и выполненные')
         }
         actions={
           isAdmin && (
             <Button onClick={() => setCreateOpen(true)}>
-              <Plus /> Новая задача
+              <Plus /> {tr('Новая задача')}
             </Button>
           )
         }
@@ -125,10 +126,10 @@ export default function TasksPage() {
 
       {(isAdmin || items.length > 8) && (
         <div className="mb-4 flex flex-wrap gap-2">
-          <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по задачам" aria-label="Поиск" className="max-w-xs" />
+          <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Поиск по задачам')} aria-label={tr('Поиск')} className="max-w-xs" />
           {isAdmin && (
-            <NativeSelect value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label="Исполнитель" className="w-auto min-w-48">
-              <option value="">Все исполнители</option>
+            <NativeSelect value={assignee} onChange={(e) => setAssignee(e.target.value)} aria-label={tr('Исполнитель')} className="w-auto min-w-48">
+              <option value="">{tr('Все исполнители')}</option>
               {people.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.fullName}
@@ -158,16 +159,16 @@ export default function TasksPage() {
         <Card>
           <EmptyState
             icon={<ClipboardList />}
-            title={isAdmin ? 'Задач пока нет' : 'Задач нет — можно выдохнуть'}
+            title={isAdmin ? tr('Задач пока нет') : tr('Задач нет — можно выдохнуть')}
             description={
               isAdmin
-                ? 'Поставьте задачу ментору: срок, приоритет и привязка к группе или ребёнку.'
-                : 'Когда администратор поставит задачу, она появится здесь и придёт уведомление.'
+                ? tr('Поставьте задачу ментору: срок, приоритет и привязка к группе или ребёнку.')
+                : tr('Когда администратор поставит задачу, она появится здесь и придёт уведомление.')
             }
             action={
               isAdmin && (
                 <Button onClick={() => setCreateOpen(true)}>
-                  <Plus /> Новая задача
+                  <Plus /> {tr('Новая задача')}
                 </Button>
               )
             }
@@ -191,7 +192,7 @@ export default function TasksPage() {
                   {list.map((t) => (
                     <TaskCard key={t.id} t={t} showAssignee={isAdmin} onOpen={() => open(t.id)} onMove={(s) => void move(t, s)} />
                   ))}
-                  {!list.length && <p className="px-2 py-6 text-center text-[13px] text-fg-subtle">Пусто</p>}
+                  {!list.length && <p className="px-2 py-6 text-center text-[13px] text-fg-subtle">{tr('Пусто')}</p>}
                 </div>
               </section>
             );
@@ -215,7 +216,7 @@ function useAssignees(enabled: boolean) {
         api<Page<User>>('/users', { query: { role: 'MENTOR', status: 'active', pageSize: 200 } }),
         api<Page<User>>('/users', { query: { role: 'ADMIN', status: 'active', pageSize: 50 } }),
       ]);
-      return [...m.items, ...a.items.map((u) => ({ ...u, fullName: `${u.fullName} (админ)` }))];
+      return [...m.items, ...a.items.map((u) => ({ ...u, fullName: tr('{0} (админ)', u.fullName) }))];
     },
   });
   return q.data ?? [];
@@ -227,7 +228,7 @@ function DueChip({ t }: { t: Pick<Task, 'dueAt' | 'overdue' | 'status'> }) {
   const tone = t.status === 'done' ? 'neutral' : t.overdue ? 'danger' : today ? 'warning' : 'neutral';
   return (
     <Badge size="sm" tone={tone}>
-      <AlarmClock /> {t.overdue && t.status !== 'done' ? 'просрочено · ' : ''}
+      <AlarmClock /> {t.overdue && t.status !== 'done' ? tr('просрочено · ') : ''}
       {relativeDay(t.dueAt).toLowerCase()}, {time(t.dueAt)}
     </Badge>
   );
@@ -239,7 +240,7 @@ function TaskCard({ t, showAssignee, onOpen, onMove }: { t: Task; showAssignee: 
     <Card className={cn('group p-3.5 transition-shadow hover:shadow-pop', t.overdue && t.status !== 'done' && 'border-danger/40')}>
       <button type="button" onClick={onOpen} className="block w-full text-left">
         <div className="flex items-start gap-2">
-          {t.priority === 'high' && <Flag className="mt-0.5 size-4 shrink-0 fill-danger text-danger" aria-label="Срочно" />}
+          {t.priority === 'high' && <Flag className="mt-0.5 size-4 shrink-0 fill-danger text-danger" aria-label={tr('Срочно')} />}
           <span className={cn('min-w-0 flex-1 font-semibold leading-snug', t.status === 'done' && 'text-fg-muted line-through decoration-fg-subtle/50')}>
             {t.title}
           </span>
@@ -276,7 +277,7 @@ function TaskCard({ t, showAssignee, onOpen, onMove }: { t: Task; showAssignee: 
           </Button>
         ) : (
           <Button size="sm" variant="ghost" className={cn(!showAssignee && 'ml-auto')} onClick={() => onMove('in_progress')}>
-            <RotateCcw /> Вернуть
+            <RotateCcw /> {tr('Вернуть')}
           </Button>
         )}
       </div>
@@ -315,14 +316,14 @@ function TaskDialog({
       setComment('');
       void qc.invalidateQueries({ queryKey: ['tasks'] });
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Комментарий не отправлен');
+      toast.error(e instanceof ApiError ? e.message : tr('Комментарий не отправлен'));
     } finally {
       setSending(false);
     }
   };
   const remove = async () => {
     await api(`/tasks/${id}`, { method: 'DELETE' });
-    toast.success('Задача удалена');
+    toast.success(tr('Задача удалена'));
     setConfirmDelete(false);
     onClose();
     void qc.invalidateQueries({ queryKey: ['tasks'] });
@@ -331,7 +332,7 @@ function TaskDialog({
   return (
     <>
       <Dialog open={!!id && !edit} onOpenChange={(v) => !v && onClose()}>
-        <DialogContent title={t?.title ?? 'Задача'} size="lg">
+        <DialogContent title={t?.title ?? tr('Задача')} size="lg">
           {task.isLoading ? (
             <div className="grid gap-3">
               <Skeleton className="h-6 w-1/2" />
@@ -353,28 +354,28 @@ function TaskDialog({
               {t.description && <p className="whitespace-pre-line text-[15px] leading-relaxed">{t.description}</p>}
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-surface-2 p-3.5 text-sm">
                 <div>
-                  <dt className="text-xs text-fg-subtle">Исполнитель</dt>
+                  <dt className="text-xs text-fg-subtle">{tr('Исполнитель')}</dt>
                   <dd className="font-semibold">{t.assigneeName}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-fg-subtle">Поставил(а)</dt>
+                  <dt className="text-xs text-fg-subtle">{tr('Поставил(а)')}</dt>
                   <dd className="font-semibold">{t.createdByName}</dd>
                 </div>
                 {t.groupName && (
                   <div>
-                    <dt className="text-xs text-fg-subtle">Группа</dt>
+                    <dt className="text-xs text-fg-subtle">{tr('Группа')}</dt>
                     <dd className="font-semibold">{t.groupName}</dd>
                   </div>
                 )}
                 {t.studentName && (
                   <div>
-                    <dt className="text-xs text-fg-subtle">Ребёнок</dt>
+                    <dt className="text-xs text-fg-subtle">{tr('Ребёнок')}</dt>
                     <dd className="font-semibold">{t.studentName}</dd>
                   </div>
                 )}
                 {t.completedAt && (
                   <div>
-                    <dt className="text-xs text-fg-subtle">Выполнено</dt>
+                    <dt className="text-xs text-fg-subtle">{tr('Выполнено')}</dt>
                     <dd className="font-semibold">{dateTime(t.completedAt)}</dd>
                   </div>
                 )}
@@ -394,15 +395,15 @@ function TaskDialog({
                     variant="secondary"
                     onClick={() => void onMove({ ...t, comments: 0 }, t.status === 'done' ? 'in_progress' : 'new').then(() => task.refetch())}
                   >
-                    <RotateCcw /> {t.status === 'done' ? 'Вернуть в работу' : 'Вернуть в новые'}
+                    <RotateCcw /> {t.status === 'done' ? tr('Вернуть в работу') : tr('Вернуть в новые')}
                   </Button>
                 )}
                 {isAdmin && (
                   <>
                     <Button variant="ghost" onClick={() => setEdit(true)}>
-                      Изменить
+                      {tr('Изменить')}
                     </Button>
-                    <Button variant="danger-soft" className="ml-auto" onClick={() => setConfirmDelete(true)} aria-label="Удалить задачу">
+                    <Button variant="danger-soft" className="ml-auto" onClick={() => setConfirmDelete(true)} aria-label={tr('Удалить задачу')}>
                       <Trash2 />
                     </Button>
                   </>
@@ -410,7 +411,7 @@ function TaskDialog({
               </div>
 
               <section>
-                <h3 className="mb-2 text-sm font-bold">Комментарии</h3>
+                <h3 className="mb-2 text-sm font-bold">{tr('Комментарии')}</h3>
                 <ul className="grid gap-3">
                   {t.comments.map((c) => (
                     <li key={c.id} className="flex gap-2.5">
@@ -423,19 +424,21 @@ function TaskDialog({
                       </div>
                     </li>
                   ))}
-                  {!t.comments.length && <li className="text-[13px] text-fg-subtle">Пока нет комментариев. Уточните детали или напишите, что сделано.</li>}
+                  {!t.comments.length && (
+                    <li className="text-[13px] text-fg-subtle">{tr('Пока нет комментариев. Уточните детали или напишите, что сделано.')}</li>
+                  )}
                 </ul>
                 <div className="mt-3 flex items-end gap-2">
                   <Textarea
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
-                    placeholder="Комментарий…"
+                    placeholder={tr('Комментарий…')}
                     rows={2}
-                    aria-label="Комментарий"
+                    aria-label={tr('Комментарий')}
                     className="min-h-0"
                   />
                   <Button onClick={() => void sendComment()} loading={sending} disabled={!comment.trim()}>
-                    Отправить
+                    {tr('Отправить')}
                   </Button>
                 </div>
               </section>
@@ -457,9 +460,9 @@ function TaskDialog({
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title="Удалить задачу?"
-        description="Исполнитель больше не увидит её."
-        confirmText="Удалить"
+        title={tr('Удалить задачу?')}
+        description={tr('Исполнитель больше не увидит её.')}
+        confirmText={tr('Удалить')}
         tone="danger"
         onConfirm={() => void remove()}
       />
@@ -516,8 +519,8 @@ function TaskForm({
 
   const save = async () => {
     const e: Record<string, string> = {};
-    if (!f.title.trim()) e.title = 'Напишите, что нужно сделать';
-    if (!f.assigneeId) e.assigneeId = 'Выберите исполнителя';
+    if (!f.title.trim()) e.title = tr('Напишите, что нужно сделать');
+    if (!f.assigneeId) e.assigneeId = tr('Выберите исполнителя');
     setErrors(e);
     if (Object.keys(e).length) return;
     setSaving(true);
@@ -533,12 +536,14 @@ function TaskForm({
       const r = initial
         ? await api<TaskDetails>(`/tasks/${initial.id}`, { method: 'PATCH', body })
         : await api<TaskDetails>('/tasks', { method: 'POST', body });
-      toast.success(initial ? 'Задача сохранена' : 'Задача поставлена', { description: initial ? undefined : `${r.assigneeName} получит уведомление` });
+      toast.success(initial ? tr('Задача сохранена') : tr('Задача поставлена'), {
+        description: initial ? undefined : tr('{0} получит уведомление', r.assigneeName),
+      });
       void qc.invalidateQueries({ queryKey: ['tasks'] });
       onOpenChange(false);
       onSaved(r.id);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Не удалось сохранить');
+      toast.error(err instanceof ApiError ? err.message : tr('Не удалось сохранить'));
     } finally {
       setSaving(false);
     }
@@ -547,36 +552,36 @@ function TaskForm({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title={initial ? 'Изменить задачу' : 'Новая задача'}
+        title={initial ? tr('Изменить задачу') : tr('Новая задача')}
         footer={
           <>
             <Button variant="secondary" onClick={() => onOpenChange(false)}>
-              Отмена
+              {tr('Отмена')}
             </Button>
             <Button onClick={() => void save()} loading={saving}>
-              {initial ? 'Сохранить' : 'Поставить задачу'}
+              {initial ? tr('Сохранить') : tr('Поставить задачу')}
             </Button>
           </>
         }
       >
         <div className="grid gap-4">
-          <Field label="Что сделать" htmlFor="t-title" required error={errors.title}>
+          <Field label={tr('Что сделать')} htmlFor="t-title" required error={errors.title}>
             <Input
               id="t-title"
               value={f.title}
               onChange={(e) => setF({ ...f, title: e.target.value })}
               maxLength={200}
-              placeholder="Например: проверить наборы в кабинете 2"
+              placeholder={tr('Например: проверить наборы в кабинете 2')}
               autoFocus
             />
           </Field>
-          <Field label="Подробности" htmlFor="t-desc">
+          <Field label={tr('Подробности')} htmlFor="t-desc">
             <Textarea id="t-desc" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} rows={3} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Исполнитель" htmlFor="t-who" required error={errors.assigneeId}>
+            <Field label={tr('Исполнитель')} htmlFor="t-who" required error={errors.assigneeId}>
               <NativeSelect id="t-who" value={f.assigneeId} onChange={(e) => setF({ ...f, assigneeId: e.target.value })}>
-                <option value="">Выберите…</option>
+                <option value="">{tr('Выберите…')}</option>
                 {people.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.fullName}
@@ -584,20 +589,20 @@ function TaskForm({
                 ))}
               </NativeSelect>
             </Field>
-            <Field label="Срок" htmlFor="t-due" hint="Напомним за сутки и при просрочке">
+            <Field label={tr('Срок')} htmlFor="t-due" hint={tr('Напомним за сутки и при просрочке')}>
               <Input id="t-due" type="datetime-local" value={f.dueAt} onChange={(e) => setF({ ...f, dueAt: e.target.value })} />
             </Field>
           </div>
-          <Field label="Приоритет">
+          <Field label={tr('Приоритет')}>
             <Segmented
               value={f.priority}
               onChange={(v) => setF({ ...f, priority: v })}
               options={(Object.keys(PRIORITY) as Priority[]).map((p) => ({ value: p, label: PRIORITY[p].label }))}
             />
           </Field>
-          <Field label="Группа" htmlFor="t-group" hint="Необязательно">
+          <Field label={tr('Группа')} htmlFor="t-group" hint={tr('Необязательно')}>
             <NativeSelect id="t-group" value={f.groupId} onChange={(e) => setF({ ...f, groupId: e.target.value })}>
-              <option value="">Без группы</option>
+              <option value="">{tr('Без группы')}</option>
               {groupList.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}

@@ -9,6 +9,7 @@ import { scheduleLabel } from '@/lib/domain';
 import { ago, phone, plural } from '@/lib/format';
 import { useGroups, useMentors } from '@/lib/queries';
 import { STATUS_LABEL } from '@/lib/types';
+import { tr } from '@/lib/i18n';
 
 export default function MentorsPage() {
   const mentors = useMentors();
@@ -19,11 +20,11 @@ export default function MentorsPage() {
   return (
     <>
       <PageHeader
-        title="Менторы"
-        description="Нагрузка, группы и доступ к платформе"
+        title={tr('Менторы')}
+        description={tr('Нагрузка, группы и доступ к платформе')}
         actions={
           <Button onClick={() => setInviting(true)}>
-            <UserPlus /> Пригласить ментора
+            <UserPlus /> {tr('Пригласить ментора')}
           </Button>
         }
       />
@@ -39,11 +40,11 @@ export default function MentorsPage() {
         <Card>
           <EmptyState
             icon={<GraduationCap />}
-            title="Менторов пока нет"
-            description="Пригласите ментора — он задаст пароль по ссылке и увидит свои группы и занятия."
+            title={tr('Менторов пока нет')}
+            description={tr('Пригласите ментора — он задаст пароль по ссылке и увидит свои группы и занятия.')}
             action={
               <Button onClick={() => setInviting(true)}>
-                <UserPlus /> Пригласить ментора
+                <UserPlus /> {tr('Пригласить ментора')}
               </Button>
             }
           />
@@ -65,7 +66,11 @@ export default function MentorsPage() {
                       <Badge size="sm" tone={m.status === 'active' ? 'success' : m.status === 'invited' ? 'warning' : 'neutral'} dot>
                         {STATUS_LABEL[m.status]}
                       </Badge>
-                      {m.lastLoginAt && <span className="text-xs text-fg-subtle">был(а) {ago(m.lastLoginAt)}</span>}
+                      {m.lastLoginAt && (
+                        <span className="text-xs text-fg-subtle">
+                          {tr('был(а)')} {ago(m.lastLoginAt)}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <UserActions user={m} />
@@ -81,7 +86,7 @@ export default function MentorsPage() {
                   </div>
                   <div>
                     <div className="tabular text-lg font-extrabold">{weekly}</div>
-                    <div className="text-[11px] font-semibold text-fg-subtle">занятий/нед</div>
+                    <div className="text-[11px] font-semibold text-fg-subtle">{tr('занятий/нед')}</div>
                   </div>
                 </div>
                 <div className="mt-4 grid flex-1 content-start gap-1.5">
@@ -92,16 +97,16 @@ export default function MentorsPage() {
                         <span className="block font-semibold">{g.name}</span>
                         <span className="flex items-center gap-1 text-xs text-fg-subtle">
                           <CalendarDays className="size-3.5" />
-                          {scheduleLabel(g.schedule)} · {g.studentsCount ?? 0} уч.
+                          {scheduleLabel(g.schedule)} · {g.studentsCount ?? 0} {tr('уч.')}
                         </span>
                       </span>
                     </Link>
                   ))}
-                  {!own.length && <p className="px-2 text-[13px] text-fg-subtle">Групп нет — назначьте в настройках группы.</p>}
+                  {!own.length && <p className="px-2 text-[13px] text-fg-subtle">{tr('Групп нет — назначьте в настройках группы.')}</p>}
                 </div>
                 <Button variant="ghost" size="sm" className="mt-3 self-start" asChild>
                   <a href={`tel:${m.phone}`}>
-                    <Phone /> Позвонить
+                    <Phone /> {tr('Позвонить')}
                   </a>
                 </Button>
               </Card>

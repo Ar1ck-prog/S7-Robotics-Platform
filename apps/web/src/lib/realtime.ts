@@ -4,6 +4,7 @@ import { io, type Socket } from 'socket.io-client';
 import { toast } from 'sonner';
 import { getAccessToken } from './api';
 import { useAuth } from './auth';
+import { tr } from '@/lib/i18n';
 
 let socket: Socket | null = null;
 type Listener = (payload: unknown) => void;
@@ -50,7 +51,7 @@ export function useRealtime() {
       if (n.type === 'chat.message' && window.location.pathname.endsWith('/chats')) return;
       toast(n.title, {
         description: n.body,
-        action: n.link ? { label: 'Открыть', onClick: () => window.dispatchEvent(new CustomEvent('s7:navigate', { detail: n.link })) } : undefined,
+        action: n.link ? { label: tr('Открыть'), onClick: () => window.dispatchEvent(new CustomEvent('s7:navigate', { detail: n.link })) } : undefined,
       });
     });
     s.on('counters', () => qc.invalidateQueries({ queryKey: ['counters'] }));

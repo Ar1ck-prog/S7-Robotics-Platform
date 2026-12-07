@@ -11,6 +11,7 @@ import { ATTENDANCE, type FeedbackMediaItem, type Workspace, type WorkspaceStude
 import type { Skill } from '@/lib/domain';
 import { dateTime, time } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -76,20 +77,21 @@ export function FeedbackSection({ ws }: { ws: Workspace }) {
       setChangedSinceSend(false);
       toast.success(
         r.unchanged
-          ? 'Изменений нет — родители уже видят этот отчёт'
-          : `Отправлено. Уведомления получили ${r.notified} родител${r.notified === 1 ? 'ь' : r.notified < 5 ? 'я' : 'ей'}`,
+          ? tr('Изменений нет — родители уже видят этот отчёт')
+          : tr('Отправлено. Уведомления получили {0} родител{1}', r.notified, r.notified === 1 ? tr('ь') : r.notified < 5 ? tr('я') : tr('ей')),
       );
       void qc.invalidateQueries({ queryKey: ['workspace', lessonId] });
       void qc.invalidateQueries({ queryKey: ['classwork-day'] });
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Не удалось отправить'),
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : tr('Не удалось отправить')),
   });
 
   if (cancelled) return null;
   if (early)
     return (
       <Card className="p-5 text-sm text-fg-muted">
-        Фидбэк для родителей можно будет написать во время урока или после него — с {time(new Date(new Date(ws.lesson.startsAt).getTime() - 30 * 60_000))}.
+        {tr('Фидбэк для родителей можно будет написать во время урока или после него — с')}{' '}
+        {time(new Date(new Date(ws.lesson.startsAt).getTime() - 30 * 60_000))}.
       </Card>
     );
 
@@ -103,8 +105,8 @@ export function FeedbackSection({ ws }: { ws: Workspace }) {
       <Card className="p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-[15px] font-bold">Отчёт для родителей</h2>
-            <p className="text-[13px] text-fg-subtle">Общий текст увидят родители всех детей группы.</p>
+            <h2 className="text-[15px] font-bold">{tr('Отчёт для родителей')}</h2>
+            <p className="text-[13px] text-fg-subtle">{tr('Общий текст увидят родители всех детей группы.')}</p>
           </div>
           <SaveIndicator state={groupSave.state} />
         </div>
@@ -113,9 +115,9 @@ export function FeedbackSection({ ws }: { ws: Workspace }) {
           value={text}
           onChange={(e) => update({ text: e.target.value })}
           onBlur={() => void groupSave.flush()}
-          placeholder="Что делали на уроке, что получилось, что повторить дома…"
+          placeholder={tr('Что делали на уроке, что получилось, что повторить дома…')}
           maxLength={5000}
-          aria-label="Общий текст для группы"
+          aria-label={tr('Общий текст для группы')}
         />
         <div className="mt-2 flex items-center gap-2">
           <AiPolishButton lessonId={lessonId} skillIds={skillIds} text={text} onResult={(t) => update({ text: t })} />
@@ -137,7 +139,7 @@ export function FeedbackSection({ ws }: { ws: Workspace }) {
 
         <div className="mt-5">
           <h3 className="mb-2 flex items-center gap-2 text-[13px] font-bold uppercase tracking-wide text-fg-subtle">
-            <Sparkles className="size-4" /> Освоенные навыки
+            <Sparkles className="size-4" /> {tr('Освоенные навыки')}
           </h3>
           <SkillChips
             skills={lessonSkills.length ? lessonSkills : ws.skills.slice(0, 8)}
@@ -153,8 +155,8 @@ export function FeedbackSection({ ws }: { ws: Workspace }) {
       {kids.length > 0 && (
         <Card className="overflow-hidden">
           <div className="border-b border-line px-4 py-3.5 sm:px-5">
-            <h2 className="text-[15px] font-bold">Личные заметки</h2>
-            <p className="text-[13px] text-fg-subtle">Каждый родитель видит только заметку о своём ребёнке. Необязательно.</p>
+            <h2 className="text-[15px] font-bold">{tr('Личные заметки')}</h2>
+            <p className="text-[13px] text-fg-subtle">{tr('Каждый родитель видит только заметку о своём ребёнке. Необязательно.')}</p>
           </div>
           <ul className="divide-y divide-line">
             {kids.map((s) => (
@@ -177,15 +179,15 @@ export function FeedbackSection({ ws }: { ws: Workspace }) {
           <div className="min-w-0 flex-1 text-[13px]">
             {ws.feedback.sentAt ? (
               <span className="flex items-center gap-1.5 font-semibold text-success">
-                <Check className="size-4" /> Отправлено {dateTime(ws.feedback.sentAt)}
-                {changedSinceSend && <span className="font-medium text-fg-muted">· есть изменения</span>}
+                <Check className="size-4" /> {tr('Отправлено')} {dateTime(ws.feedback.sentAt)}
+                {changedSinceSend && <span className="font-medium text-fg-muted">{tr('· есть изменения')}</span>}
               </span>
             ) : (
-              <span className="text-fg-muted">Родители получат уведомление и увидят отчёт в кабинете.</span>
+              <span className="text-fg-muted">{tr('Родители получат уведомление и увидят отчёт в кабинете.')}</span>
             )}
           </div>
           <Button onClick={() => send.mutate()} loading={send.isPending} disabled={!!ws.feedback.sentAt && !changedSinceSend} className="w-full sm:w-auto">
-            <Send /> {ws.feedback.sentAt ? 'Отправить обновление' : 'Отправить родителям'}
+            <Send /> {ws.feedback.sentAt ? tr('Отправить обновление') : tr('Отправить родителям')}
           </Button>
         </Card>
       </div>
@@ -199,7 +201,7 @@ function SaveIndicator({ state }: { state: SaveState }) {
     <span className={cn('flex shrink-0 items-center gap-1 text-xs font-medium', state === 'error' ? 'text-danger' : 'text-fg-subtle')} aria-live="polite">
       {state === 'saving' && <Loader2 className="size-3.5 animate-spin" />}
       {state === 'saved' && <Check className="size-3.5 text-success" />}
-      {state === 'dirty' ? 'Черновик…' : state === 'saving' ? 'Сохраняем' : state === 'saved' ? 'Черновик сохранён' : 'Нет связи, повторим'}
+      {state === 'dirty' ? tr('Черновик…') : state === 'saving' ? tr('Сохраняем') : state === 'saved' ? tr('Черновик сохранён') : tr('Нет связи, повторим')}
     </span>
   );
 }
@@ -229,7 +231,7 @@ function SkillChips({ skills, more = [], value, onChange }: { skills: Skill[]; m
       })}
       {more.length > 0 && !showMore && (
         <button type="button" onClick={() => setShowMore(true)} className="h-9 rounded-full px-3 text-[13px] font-semibold text-primary hover:underline">
-          Ещё навыки
+          {tr('Ещё навыки')}
         </button>
       )}
     </div>
@@ -253,7 +255,7 @@ function MediaGrid({ lessonId, initial, onChange }: { lessonId: string; initial:
         setItems((x) => [...x, item]);
         onChange();
       } catch (e) {
-        toast.error(`${file.name}: ${e instanceof ApiError ? e.message : 'не загрузилось'}`);
+        toast.error(`${file.name}: ${e instanceof ApiError ? e.message : tr('не загрузилось')}`);
       }
     }
     setProgress(null);
@@ -262,12 +264,12 @@ function MediaGrid({ lessonId, initial, onChange }: { lessonId: string; initial:
   const remove = async (key: string) => {
     setItems((x) => x.filter((m) => m.key !== key));
     onChange();
-    await api(`/lessons/${lessonId}/feedback/media?key=${encodeURIComponent(key)}`, { method: 'DELETE' }).catch(() => toast.error('Не удалось удалить'));
+    await api(`/lessons/${lessonId}/feedback/media?key=${encodeURIComponent(key)}`, { method: 'DELETE' }).catch(() => toast.error(tr('Не удалось удалить')));
   };
 
   return (
     <div className="mt-5">
-      <h3 className="mb-2 text-[13px] font-bold uppercase tracking-wide text-fg-subtle">Фото и видео с урока</h3>
+      <h3 className="mb-2 text-[13px] font-bold uppercase tracking-wide text-fg-subtle">{tr('Фото и видео с урока')}</h3>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
         {items.map((m) => (
           <div key={m.key} className="group relative aspect-square overflow-hidden rounded-xl bg-surface-2">
@@ -282,7 +284,7 @@ function MediaGrid({ lessonId, initial, onChange }: { lessonId: string; initial:
             <button
               type="button"
               onClick={() => void remove(m.key)}
-              aria-label={`Удалить ${m.name}`}
+              aria-label={tr('Удалить {0}', m.name)}
               className="absolute right-1 top-1 grid size-8 place-items-center rounded-full bg-black/55 text-white opacity-100 backdrop-blur transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
             >
               <Trash2 className="size-4" />
@@ -297,7 +299,7 @@ function MediaGrid({ lessonId, initial, onChange }: { lessonId: string; initial:
         >
           <span className="grid justify-items-center gap-1 text-[12px] font-semibold">
             {progress !== null ? <Loader2 className="size-6 animate-spin" /> : <ImagePlus className="size-6" />}
-            {progress !== null ? `${progress}%` : 'Добавить'}
+            {progress !== null ? `${progress}%` : tr('Добавить')}
           </span>
         </button>
       </div>
@@ -358,14 +360,14 @@ function StudentNote({
         <Avatar name={s.fullName} size={36} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{s.fullName}</div>
-          <div className="truncate text-[13px] text-fg-subtle">{filled ? text.trim() || `${skillIds.length} навык(а)` : 'Без заметки'}</div>
+          <div className="truncate text-[13px] text-fg-subtle">{filled ? text.trim() || tr('{0} навык(а)', skillIds.length) : tr('Без заметки')}</div>
         </div>
         {status && (
           <Badge size="sm" tone={ATTENDANCE[status].tone}>
             {ATTENDANCE[status].short}
           </Badge>
         )}
-        {filled && <Check className="size-4 text-success" aria-label="Есть заметка" />}
+        {filled && <Check className="size-4 text-success" aria-label={tr('Есть заметка')} />}
         <ChevronDown className={cn('size-4 text-fg-subtle transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
@@ -374,7 +376,7 @@ function StudentNote({
             value={text}
             onChange={(e) => push({ text: e.target.value })}
             onBlur={() => void auto.flush()}
-            placeholder={`Как ${s.fullName.split(' ')[0]} поработал(а) сегодня?`}
+            placeholder={tr('Как {0} поработал(а) сегодня?', s.fullName.split(' ')[0])}
             maxLength={3000}
             className="min-h-20"
           />

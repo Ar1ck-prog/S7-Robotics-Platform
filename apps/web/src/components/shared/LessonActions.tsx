@@ -9,6 +9,7 @@ import { ConfirmDialog, Dialog, DialogContent, Menu, MenuContent, MenuItem, Menu
 import { api } from '@/lib/api';
 import type { LessonView } from '@/lib/domain';
 import { useMentors } from '@/lib/queries';
+import { tr } from '@/lib/i18n';
 
 type Mode = 'cancel' | 'move' | 'substitute' | 'delete' | null;
 
@@ -30,7 +31,7 @@ export function LessonActions({ lesson, trigger }: { lesson: LessonView; trigger
     mutationFn: () => api(`/lessons/${lesson.id}/restore`, { method: 'POST' }),
     onSuccess: () => {
       invalidate();
-      toast.success('Занятие восстановлено');
+      toast.success(tr('Занятие восстановлено'));
     },
   });
   const remove = useMutation({
@@ -38,7 +39,7 @@ export function LessonActions({ lesson, trigger }: { lesson: LessonView; trigger
     onSuccess: () => {
       invalidate();
       setMode(null);
-      toast.success('Занятие удалено');
+      toast.success(tr('Занятие удалено'));
     },
   });
   const isPast = new Date(lesson.startsAt).getTime() < Date.now();
@@ -48,30 +49,30 @@ export function LessonActions({ lesson, trigger }: { lesson: LessonView; trigger
       <Menu>
         <MenuTrigger asChild>
           {trigger ?? (
-            <Button variant="ghost" size="icon-sm" aria-label="Действия с занятием">
+            <Button variant="ghost" size="icon-sm" aria-label={tr('Действия с занятием')}>
               <MoreHorizontal />
             </Button>
           )}
         </MenuTrigger>
         <MenuContent>
           <MenuItem onSelect={() => navigate(`/admin/lessons/${lesson.id}`)}>
-            <ClipboardCheck /> Посещаемость и фидбэк
+            <ClipboardCheck /> {tr('Посещаемость и фидбэк')}
           </MenuItem>
           <MenuSeparator />
           {lesson.status === 'cancelled' ? (
             <MenuItem onSelect={() => restore.mutate()}>
-              <RotateCcw /> Вернуть занятие
+              <RotateCcw /> {tr('Вернуть занятие')}
             </MenuItem>
           ) : (
             <>
               <MenuItem onSelect={() => setMode('move')}>
-                <CalendarClock /> Перенести
+                <CalendarClock /> {tr('Перенести')}
               </MenuItem>
               <MenuItem onSelect={() => setMode('substitute')}>
-                <UserRoundCog /> Замена ментора
+                <UserRoundCog /> {tr('Замена ментора')}
               </MenuItem>
               <MenuItem onSelect={() => setMode('cancel')}>
-                <Ban /> Отменить
+                <Ban /> {tr('Отменить')}
               </MenuItem>
             </>
           )}
@@ -79,7 +80,7 @@ export function LessonActions({ lesson, trigger }: { lesson: LessonView; trigger
             <>
               <MenuSeparator />
               <MenuItem danger onSelect={() => setMode('delete')}>
-                <Trash2 /> Удалить из календаря
+                <Trash2 /> {tr('Удалить из календаря')}
               </MenuItem>
             </>
           )}
@@ -91,9 +92,9 @@ export function LessonActions({ lesson, trigger }: { lesson: LessonView; trigger
       <ConfirmDialog
         open={mode === 'delete'}
         onOpenChange={(o) => !o && setMode(null)}
-        title="Удалить занятие?"
-        description="Занятие исчезнет из календаря, номера следующих уроков программы сдвинутся. Если занятие просто не состоится — лучше отменить его."
-        confirmText="Удалить"
+        title={tr('Удалить занятие?')}
+        description={tr('Занятие исчезнет из календаря, номера следующих уроков программы сдвинутся. Если занятие просто не состоится — лучше отменить его.')}
+        confirmText={tr('Удалить')}
         tone="danger"
         loading={remove.isPending}
         onConfirm={() => remove.mutate()}
@@ -111,34 +112,34 @@ function CancelDialog({ lesson, open, onClose, onDone }: { lesson: LessonView; o
       onDone();
       onClose();
       setReason('');
-      toast.success('Занятие отменено. Номера уроков программы сдвинуты.');
+      toast.success(tr('Занятие отменено. Номера уроков программы сдвинуты.'));
     },
   });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        title="Отменить занятие"
-        description="Урок программы перейдёт на следующее занятие группы."
+        title={tr('Отменить занятие')}
+        description={tr('Урок программы перейдёт на следующее занятие группы.')}
         footer={
           <>
             <Button variant="secondary" onClick={onClose}>
-              Не отменять
+              {tr('Не отменять')}
             </Button>
             <Button variant="danger" loading={m.isPending} disabled={reason.trim().length < 2} onClick={() => m.mutate()}>
-              Отменить занятие
+              {tr('Отменить занятие')}
             </Button>
           </>
         }
       >
         <div className="grid gap-4">
-          <Field label="Причина" htmlFor="c-reason" required>
-            <Textarea id="c-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Праздничный день, болезнь ментора…" />
+          <Field label={tr('Причина')} htmlFor="c-reason" required>
+            <Textarea id="c-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr('Праздничный день, болезнь ментора…')} />
           </Field>
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3.5">
             <Checkbox checked={byCenter} onCheckedChange={(v) => setByCenter(v === true)} className="mt-0.5" />
             <span>
-              <Label className="cursor-pointer">По инициативе центра</Label>
-              <span className="block text-[13px] text-fg-subtle">Такие отмены всегда компенсируются родителям при перерасчёте.</span>
+              <Label className="cursor-pointer">{tr('По инициативе центра')}</Label>
+              <span className="block text-[13px] text-fg-subtle">{tr('Такие отмены всегда компенсируются родителям при перерасчёте.')}</span>
             </span>
           </label>
         </div>
@@ -158,28 +159,28 @@ function MoveDialog({ lesson, open, onClose, onDone }: { lesson: LessonView; ope
     onSuccess: () => {
       onDone();
       onClose();
-      toast.success('Занятие перенесено');
+      toast.success(tr('Занятие перенесено'));
     },
   });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        title="Перенос занятия"
-        description="Методика откроется ментору заново — за установленное время до нового начала."
+        title={tr('Перенос занятия')}
+        description={tr('Методика откроется ментору заново — за установленное время до нового начала.')}
         footer={
           <Button loading={m.isPending} onClick={() => m.mutate()}>
-            Перенести
+            {tr('Перенести')}
           </Button>
         }
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Дата" htmlFor="m-date">
+          <Field label={tr('Дата')} htmlFor="m-date">
             <Input id="m-date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
           </Field>
-          <Field label="Время" htmlFor="m-time">
+          <Field label={tr('Время')} htmlFor="m-time">
             <Input id="m-time" type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} />
           </Field>
-          <Field label="Длительность, мин" htmlFor="m-dur">
+          <Field label={tr('Длительность, мин')} htmlFor="m-dur">
             <Input
               id="m-dur"
               type="number"
@@ -189,7 +190,7 @@ function MoveDialog({ lesson, open, onClose, onDone }: { lesson: LessonView; ope
               onChange={(e) => setForm({ ...form, durationMin: Number(e.target.value) })}
             />
           </Field>
-          <Field label="Кабинет" htmlFor="m-room">
+          <Field label={tr('Кабинет')} htmlFor="m-room">
             <Input id="m-room" value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} />
           </Field>
         </div>
@@ -209,23 +210,23 @@ function SubstituteDialog({ lesson, open, onClose, onDone }: { lesson: LessonVie
     onSuccess: () => {
       onDone();
       onClose();
-      toast.success('Ментор на занятие назначен');
+      toast.success(tr('Ментор на занятие назначен'));
     },
   });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        title="Замена ментора"
-        description="Только на это занятие. Заменяющий ментор получит доступ к группе и методике урока."
+        title={tr('Замена ментора')}
+        description={tr('Только на это занятие. Заменяющий ментор получит доступ к группе и методике урока.')}
         footer={
           <Button loading={m.isPending} disabled={mentorId === (lesson.mentorId ?? '')} onClick={() => m.mutate()}>
-            Назначить
+            {tr('Назначить')}
           </Button>
         }
       >
-        <Field label="Ментор" htmlFor="s-mentor">
+        <Field label={tr('Ментор')} htmlFor="s-mentor">
           <NativeSelect id="s-mentor" value={mentorId} onChange={(e) => setMentorId(e.target.value)}>
-            <option value="">Не назначен</option>
+            <option value="">{tr('Не назначен')}</option>
             {mentors.data?.items
               .filter((u) => u.status !== 'blocked')
               .map((u) => (

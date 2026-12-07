@@ -26,6 +26,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { Role } from '@/lib/types';
+import { tr } from '@/lib/i18n';
 
 export interface NavItem {
   to: string;
@@ -43,60 +44,60 @@ export interface NavSection {
 
 export const NAV: Record<Role, NavSection[]> = {
   ADMIN: [
-    { items: [{ to: '/admin', label: 'Дашборд', icon: Gauge, end: true }] },
+    { items: [{ to: '/admin', label: tr('Дашборд'), icon: Gauge, end: true }] },
     {
-      title: 'Центр',
+      title: tr('Центр'),
       items: [
-        { to: '/admin/students', label: 'Ученики и семьи', icon: UsersRound },
-        { to: '/admin/leads', label: 'Заявки', icon: Inbox },
-        { to: '/admin/groups', label: 'Группы', icon: LayoutGrid },
-        { to: '/admin/schedule', label: 'Расписание', icon: CalendarDays },
-        { to: '/admin/mentors', label: 'Менторы', icon: GraduationCap },
-        { to: '/admin/tasks', label: 'Задачи менторам', icon: ListChecks, badge: 'tasks' },
-        { to: '/admin/methodology', label: 'Методика', icon: BookOpenCheck },
-        { to: '/admin/chats', label: 'Чаты', icon: MessagesSquare, badge: 'chats' },
+        { to: '/admin/students', label: tr('Ученики и семьи'), icon: UsersRound },
+        { to: '/admin/leads', label: tr('Заявки'), icon: Inbox },
+        { to: '/admin/groups', label: tr('Группы'), icon: LayoutGrid },
+        { to: '/admin/schedule', label: tr('Расписание'), icon: CalendarDays },
+        { to: '/admin/mentors', label: tr('Менторы'), icon: GraduationCap },
+        { to: '/admin/tasks', label: tr('Задачи менторам'), icon: ListChecks, badge: 'tasks' },
+        { to: '/admin/methodology', label: tr('Методика'), icon: BookOpenCheck },
+        { to: '/admin/chats', label: tr('Чаты'), icon: MessagesSquare, badge: 'chats' },
       ],
     },
     {
-      title: 'Деньги',
+      title: tr('Деньги'),
       items: [
-        { to: '/admin/finance', label: 'Начисления и оплаты', icon: CreditCard },
-        { to: '/admin/contracts', label: 'Договоры', icon: FileSignature },
-        { to: '/admin/payroll', label: 'Зарплаты', icon: Wallet },
-        { to: '/admin/expenses', label: 'Расходы', icon: ReceiptText },
-        { to: '/admin/reports', label: 'Отчёты', icon: BarChart3 },
+        { to: '/admin/finance', label: tr('Начисления и оплаты'), icon: CreditCard },
+        { to: '/admin/contracts', label: tr('Договоры'), icon: FileSignature },
+        { to: '/admin/payroll', label: tr('Зарплаты'), icon: Wallet },
+        { to: '/admin/expenses', label: tr('Расходы'), icon: ReceiptText },
+        { to: '/admin/reports', label: tr('Отчёты'), icon: BarChart3 },
       ],
     },
     {
-      title: 'Система',
+      title: tr('Система'),
       items: [
-        { to: '/admin/users', label: 'Пользователи', icon: UserCog },
-        { to: '/admin/settings', label: 'Настройки', icon: Settings },
-        { to: '/admin/audit', label: 'Журнал аудита', icon: ScrollText },
+        { to: '/admin/users', label: tr('Пользователи'), icon: UserCog },
+        { to: '/admin/settings', label: tr('Настройки'), icon: Settings },
+        { to: '/admin/audit', label: tr('Журнал аудита'), icon: ScrollText },
       ],
     },
   ],
   MENTOR: [
     {
       items: [
-        { to: '/mentor', label: 'Сегодня', icon: Sun, end: true },
-        { to: '/mentor/lesson', label: 'Урок', icon: PlayCircle },
-        { to: '/mentor/schedule', label: 'Расписание', icon: CalendarDays },
-        { to: '/mentor/groups', label: 'Мои группы', icon: Users },
-        { to: '/mentor/tasks', label: 'Задачи', icon: ClipboardList, badge: 'tasks' },
-        { to: '/mentor/chats', label: 'Чаты', icon: MessagesSquare, badge: 'chats' },
-        { to: '/mentor/pay', label: 'Мои начисления', icon: Wallet },
+        { to: '/mentor', label: tr('Сегодня'), icon: Sun, end: true },
+        { to: '/mentor/lesson', label: tr('Урок'), icon: PlayCircle },
+        { to: '/mentor/schedule', label: tr('Расписание'), icon: CalendarDays },
+        { to: '/mentor/groups', label: tr('Мои группы'), icon: Users },
+        { to: '/mentor/tasks', label: tr('Задачи'), icon: ClipboardList, badge: 'tasks' },
+        { to: '/mentor/chats', label: tr('Чаты'), icon: MessagesSquare, badge: 'chats' },
+        { to: '/mentor/pay', label: tr('Мои начисления'), icon: Wallet },
       ],
     },
   ],
   PARENT: [
     {
       items: [
-        { to: '/parent', label: 'Мой ребёнок', icon: Sparkles, end: true },
-        { to: '/parent/progress', label: 'Прогресс', icon: TrendingUp },
-        { to: '/parent/schedule', label: 'Расписание', icon: CalendarDays },
-        { to: '/parent/payments', label: 'Оплата', icon: FileText },
-        { to: '/parent/chats', label: 'Чаты', icon: MessagesSquare, badge: 'chats' },
+        { to: '/parent', label: tr('Мой ребёнок'), icon: Sparkles, end: true },
+        { to: '/parent/progress', label: tr('Прогресс'), icon: TrendingUp },
+        { to: '/parent/schedule', label: tr('Расписание'), icon: CalendarDays },
+        { to: '/parent/payments', label: tr('Оплата'), icon: FileText },
+        { to: '/parent/chats', label: tr('Чаты'), icon: MessagesSquare, badge: 'chats' },
       ],
     },
   ],

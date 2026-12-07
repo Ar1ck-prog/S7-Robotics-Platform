@@ -3,14 +3,15 @@ import * as React from 'react';
 import { toast } from 'sonner';
 import { api, ApiError } from './api';
 import type { MethodologyState, Skill } from './domain';
+import { tr } from '@/lib/i18n';
 
 export type AttendanceStatus = 'present' | 'absent' | 'excused' | 'late';
 
 export const ATTENDANCE: Record<AttendanceStatus, { label: string; short: string; tone: 'success' | 'danger' | 'info' | 'warning' }> = {
-  present: { label: 'Пришёл', short: 'Был', tone: 'success' },
-  absent: { label: 'Не пришёл', short: 'Нет', tone: 'danger' },
-  excused: { label: 'Уважительная', short: 'Уваж.', tone: 'info' },
-  late: { label: 'Опоздал', short: 'Опозд.', tone: 'warning' },
+  present: { label: tr('Пришёл'), short: tr('Был'), tone: 'success' },
+  absent: { label: tr('Не пришёл'), short: tr('Нет'), tone: 'danger' },
+  excused: { label: tr('Уважительная'), short: tr('Уваж.'), tone: 'info' },
+  late: { label: tr('Опоздал'), short: tr('Опозд.'), tone: 'warning' },
 };
 
 export interface DayLesson {
@@ -138,7 +139,7 @@ export function flushAttendance(onSettled?: (lessonId: string) => void): Promise
       } catch (e) {
         if (e instanceof ApiError && e.status !== 0 && e.status !== 401 && e.status < 500) {
           write(read().filter((m) => m.lessonId !== lessonId));
-          toast.error(`Отметки не сохранены: ${e.message}`);
+          toast.error(tr('Отметки не сохранены: {0}', e.message));
           onSettled?.(lessonId);
         }
         // offline / server down: keep for the next attempt

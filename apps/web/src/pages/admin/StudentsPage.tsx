@@ -12,6 +12,7 @@ import { RELATION, STUDENT_STATUS, type Student, type StudentStatus } from '@/li
 import { age, phone, yearsLabel } from '@/lib/format';
 import { useBranchId } from '@/lib/branch';
 import { useGroups } from '@/lib/queries';
+import { tr } from '@/lib/i18n';
 
 function useDebounced<T>(value: T, ms = 300) {
   const [v, setV] = React.useState(value);
@@ -56,11 +57,11 @@ export default function StudentsPage() {
   return (
     <>
       <PageHeader
-        title="Ученики и семьи"
-        description={query.data ? `${query.data.total} ${query.data.total === 1 ? 'ученик' : 'учеников'}` : 'Дети, родители, группы'}
+        title={tr('Ученики и семьи')}
+        description={query.data ? `${query.data.total} ${query.data.total === 1 ? tr('ученик') : tr('учеников')}` : tr('Дети, родители, группы')}
         actions={
           <Button onClick={() => setCreating(true)}>
-            <UserPlus /> Добавить ученика
+            <UserPlus /> {tr('Добавить ученика')}
           </Button>
         }
       />
@@ -68,7 +69,7 @@ export default function StudentsPage() {
         <div className="flex flex-col gap-3 border-b border-line p-4 lg:flex-row lg:items-center">
           <SearchInput
             className="lg:max-w-sm lg:flex-1"
-            placeholder="Имя ребёнка, родителя или телефон"
+            placeholder={tr('Имя ребёнка, родителя или телефон')}
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
@@ -81,15 +82,15 @@ export default function StudentsPage() {
             onChange={setStatus}
             className="scrollbar-none overflow-x-auto"
             options={[
-              { value: 'all', label: 'Все' },
-              { value: 'active', label: 'Учатся' },
-              { value: 'trial', label: 'Пробные' },
-              { value: 'paused', label: 'Пауза' },
-              { value: 'left', label: 'Ушли' },
+              { value: 'all', label: tr('Все') },
+              { value: 'active', label: tr('Учатся') },
+              { value: 'trial', label: tr('Пробные') },
+              { value: 'paused', label: tr('Пауза') },
+              { value: 'left', label: tr('Ушли') },
             ]}
           />
-          <NativeSelect aria-label="Группа" className="lg:ml-auto lg:w-60" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-            <option value="">Все группы</option>
+          <NativeSelect aria-label={tr('Группа')} className="lg:ml-auto lg:w-60" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+            <option value="">{tr('Все группы')}</option>
             {groups.data?.items.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
@@ -107,12 +108,12 @@ export default function StudentsPage() {
         ) : !query.data?.items.length ? (
           <EmptyState
             icon={<UsersRound />}
-            title={dq || status !== 'all' || groupId ? 'Никого не нашли' : 'Пока нет учеников'}
-            description={dq ? 'Попробуйте другое имя или номер телефона.' : 'Добавьте первого ученика и пригласите родителя в кабинет.'}
+            title={dq || status !== 'all' || groupId ? tr('Никого не нашли') : tr('Пока нет учеников')}
+            description={dq ? tr('Попробуйте другое имя или номер телефона.') : tr('Добавьте первого ученика и пригласите родителя в кабинет.')}
             action={
               !dq && (
                 <Button onClick={() => setCreating(true)}>
-                  <UserPlus /> Добавить ученика
+                  <UserPlus /> {tr('Добавить ученика')}
                 </Button>
               )
             }
@@ -124,10 +125,10 @@ export default function StudentsPage() {
               <Table>
                 <thead>
                   <tr>
-                    <Th>Ученик</Th>
-                    <Th>Группа</Th>
-                    <Th>Родители</Th>
-                    <Th>Статус</Th>
+                    <Th>{tr('Ученик')}</Th>
+                    <Th>{tr('Группа')}</Th>
+                    <Th>{tr('Родители')}</Th>
+                    <Th>{tr('Статус')}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -140,7 +141,7 @@ export default function StudentsPage() {
                             <Avatar name={s.fullName} size={36} />
                             <div>
                               <div className="font-semibold">{s.fullName}</div>
-                              <div className="text-xs text-fg-subtle">{a !== null ? yearsLabel(a) : 'возраст не указан'}</div>
+                              <div className="text-xs text-fg-subtle">{a !== null ? yearsLabel(a) : tr('возраст не указан')}</div>
                             </div>
                           </div>
                         </Td>
@@ -154,7 +155,7 @@ export default function StudentsPage() {
                                 </span>
                               ))
                             ) : (
-                              <span className="text-xs text-fg-subtle">без группы</span>
+                              <span className="text-xs text-fg-subtle">{tr('без группы')}</span>
                             )}
                           </div>
                         </Td>
@@ -202,14 +203,14 @@ export default function StudentsPage() {
                             {STUDENT_STATUS[s.status].label}
                           </Badge>
                         </div>
-                        <div className="truncate text-[13px] text-fg-subtle">{s.enrollments.map((e) => e.group.name).join(', ') || 'без группы'}</div>
+                        <div className="truncate text-[13px] text-fg-subtle">{s.enrollments.map((e) => e.group.name).join(', ') || tr('без группы')}</div>
                       </div>
                     </Link>
                     {parent?.phone && (
                       <a
                         href={`tel:${parent.phone}`}
                         className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary-soft-fg"
-                        aria-label={`Позвонить ${parent.fullName}`}
+                        aria-label={tr('Позвонить {0}', parent.fullName)}
                       >
                         <Phone className="size-4" />
                       </a>

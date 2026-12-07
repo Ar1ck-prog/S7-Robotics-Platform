@@ -2,6 +2,7 @@ import { Check, Eye, EyeOff, Search } from 'lucide-react';
 import { Checkbox as CheckboxPrimitive, Label as LabelPrimitive, Switch as SwitchPrimitive } from 'radix-ui';
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 const fieldBase =
   'w-full rounded-lg border border-line-strong bg-surface px-3 text-[15px] text-fg shadow-xs transition-[border-color,box-shadow] duration-150 placeholder:text-fg-subtle hover:border-fg-subtle/50 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-danger/15 sm:text-sm';
@@ -20,7 +21,7 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, React.InputHTMLA
         type="button"
         onClick={() => setShow((s) => !s)}
         className="absolute inset-y-0 right-0 grid w-11 place-items-center text-fg-subtle hover:text-fg"
-        aria-label={show ? 'Скрыть пароль' : 'Показать пароль'}
+        aria-label={show ? tr('Скрыть пароль') : tr('Показать пароль')}
       >
         {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>

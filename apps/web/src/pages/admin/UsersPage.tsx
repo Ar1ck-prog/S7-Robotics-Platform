@@ -9,6 +9,7 @@ import { Avatar, Badge, Card } from '@/components/ui/surface';
 import { api, type Page } from '@/lib/api';
 import { ago, phone } from '@/lib/format';
 import { ROLE_LABEL, STATUS_LABEL, type Role, type User, type UserStatus } from '@/lib/types';
+import { tr } from '@/lib/i18n';
 
 const STATUS_TONE: Record<UserStatus, 'success' | 'warning' | 'neutral'> = { active: 'success', invited: 'warning', blocked: 'neutral' };
 
@@ -27,29 +28,29 @@ export default function UsersPage() {
   return (
     <>
       <PageHeader
-        title="Пользователи"
-        description="Аккаунты, приглашения и доступ"
+        title={tr('Пользователи')}
+        description={tr('Аккаунты, приглашения и доступ')}
         actions={
           <>
             <AdminLimitMeter />
             <Button onClick={() => setInviting(true)}>
-              <UserPlus /> Пригласить
+              <UserPlus /> {tr('Пригласить')}
             </Button>
           </>
         }
       />
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center">
-          <SearchInput className="sm:max-w-xs" placeholder="Имя, телефон или email" value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchInput className="sm:max-w-xs" placeholder={tr('Имя, телефон или email')} value={q} onChange={(e) => setQ(e.target.value)} />
           <Segmented
             size="sm"
             value={role}
             onChange={setRole}
             options={[
-              { value: 'all', label: 'Все' },
-              { value: 'ADMIN', label: 'Админы' },
-              { value: 'MENTOR', label: 'Менторы' },
-              { value: 'PARENT', label: 'Родители' },
+              { value: 'all', label: tr('Все') },
+              { value: 'ADMIN', label: tr('Админы') },
+              { value: 'MENTOR', label: tr('Менторы') },
+              { value: 'PARENT', label: tr('Родители') },
             ]}
           />
         </div>
@@ -60,17 +61,17 @@ export default function UsersPage() {
         ) : users.isError ? (
           <ErrorState error={users.error} onRetry={() => users.refetch()} />
         ) : !users.data?.items.length ? (
-          <EmptyState icon={<UsersRound />} title="Никого не нашли" />
+          <EmptyState icon={<UsersRound />} title={tr('Никого не нашли')} />
         ) : (
           <>
             <div className="hidden md:block">
               <Table>
                 <thead>
                   <tr>
-                    <Th>Пользователь</Th>
-                    <Th>Роль</Th>
-                    <Th>Статус</Th>
-                    <Th>Последний вход</Th>
+                    <Th>{tr('Пользователь')}</Th>
+                    <Th>{tr('Роль')}</Th>
+                    <Th>{tr('Статус')}</Th>
+                    <Th>{tr('Последний вход')}</Th>
                     <Th className="w-12" />
                   </tr>
                 </thead>

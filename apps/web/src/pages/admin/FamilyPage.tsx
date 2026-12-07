@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { scheduleLabel, STUDENT_STATUS, type InviteLink, type MiniUser, type Student } from '@/lib/domain';
 import { age, dateTime, phone, yearsLabel } from '@/lib/format';
 import { STATUS_LABEL, type User } from '@/lib/types';
+import { tr } from '@/lib/i18n';
 
 interface Family {
   parent: User & { lastLoginAt?: string | null; consentAt?: string | null };
@@ -38,7 +39,7 @@ export default function FamilyPage() {
       <PageHeader
         back={
           <Link to="/admin/students" className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-fg-subtle hover:text-fg">
-            <ArrowLeft className="size-4" /> Ученики и семьи
+            <ArrowLeft className="size-4" /> {tr('Ученики и семьи')}
           </Link>
         }
         title={
@@ -47,26 +48,28 @@ export default function FamilyPage() {
             {parent.fullName}
           </span>
         }
-        description="Карточка семьи"
+        description={tr('Карточка семьи')}
         actions={
           <>
             <Button variant="secondary" asChild>
               <a href={`tel:${parent.phone}`}>
-                <Phone /> Позвонить
+                <Phone /> {tr('Позвонить')}
               </a>
             </Button>
             <Button variant="secondary" loading={link.isPending} onClick={() => link.mutate(parent)}>
-              <KeyRound /> {parent.status === 'active' ? 'Сброс пароля' : 'Приглашение'}
+              <KeyRound /> {parent.status === 'active' ? tr('Сброс пароля') : tr('Приглашение')}
             </Button>
           </>
         }
       />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="grid content-start gap-4">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold">Дети · {children.length}</h2>
+            <h2 className="text-base font-bold">
+              {tr('Дети ·')} {children.length}
+            </h2>
             <Button size="sm" variant="ghost" onClick={() => setAdding(true)}>
-              <UserPlus /> Новый ученик
+              <UserPlus /> {tr('Новый ученик')}
             </Button>
           </div>
           {children.map((c) => {
@@ -78,7 +81,7 @@ export default function FamilyPage() {
                     <Avatar name={c.fullName} size={44} />
                     <div className="min-w-0 flex-1">
                       <div className="font-bold">{c.fullName}</div>
-                      <div className="text-[13px] text-fg-subtle">{a !== null ? yearsLabel(a) : 'возраст не указан'}</div>
+                      <div className="text-[13px] text-fg-subtle">{a !== null ? yearsLabel(a) : tr('возраст не указан')}</div>
                     </div>
                     <Badge tone={STUDENT_STATUS[c.status].tone} dot>
                       {STUDENT_STATUS[c.status].label}
@@ -99,13 +102,13 @@ export default function FamilyPage() {
               </Card>
             );
           })}
-          {!children.length && <EmptyState icon={<UsersRound />} title="Нет привязанных детей" />}
+          {!children.length && <EmptyState icon={<UsersRound />} title={tr('Нет привязанных детей')} />}
         </div>
-        <div className="grid content-start gap-5">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
           <Card>
-            <CardHeader title="Аккаунт" />
+            <CardHeader title={tr('Аккаунт')} />
             <CardBody className="divide-y divide-line">
-              <KeyValue label="Телефон">{phone(parent.phone)}</KeyValue>
+              <KeyValue label={tr('Телефон')}>{phone(parent.phone)}</KeyValue>
               {parent.email && (
                 <KeyValue label="Email">
                   <a className="inline-flex items-center gap-1 hover:text-primary" href={`mailto:${parent.email}`}>
@@ -113,18 +116,18 @@ export default function FamilyPage() {
                   </a>
                 </KeyValue>
               )}
-              <KeyValue label="Статус">
+              <KeyValue label={tr('Статус')}>
                 <Badge size="sm" tone={parent.status === 'active' ? 'success' : parent.status === 'invited' ? 'warning' : 'neutral'}>
                   {STATUS_LABEL[parent.status]}
                 </Badge>
               </KeyValue>
-              <KeyValue label="Последний вход">{parent.lastLoginAt ? dateTime(parent.lastLoginAt) : 'ещё не входил'}</KeyValue>
-              <KeyValue label="Согласие на обработку ПД">{parent.consentAt ? dateTime(parent.consentAt) : '—'}</KeyValue>
+              <KeyValue label={tr('Последний вход')}>{parent.lastLoginAt ? dateTime(parent.lastLoginAt) : tr('ещё не входил')}</KeyValue>
+              <KeyValue label={tr('Согласие на обработку ПД')}>{parent.consentAt ? dateTime(parent.consentAt) : '—'}</KeyValue>
             </CardBody>
           </Card>
           {coParents.length > 0 && (
             <Card>
-              <CardHeader title="Второй родитель" />
+              <CardHeader title={tr('Второй родитель')} />
               <CardBody className="grid gap-2">
                 {coParents.map((p) => (
                   <Link key={p.id} to={`/admin/families/${p.id}`} className="flex items-center gap-3 rounded-xl p-2 hover:bg-surface-2">

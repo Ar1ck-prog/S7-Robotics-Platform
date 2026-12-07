@@ -4,6 +4,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
 import { Card, Skeleton } from './surface';
+import { tr } from '@/lib/i18n';
 
 /* ---------------- Page header ---------------- */
 
@@ -65,16 +66,16 @@ export function EmptyState({
 }
 
 export function ErrorState({ error, onRetry }: { error?: unknown; onRetry?: () => void }) {
-  const msg = error instanceof Error ? error.message : 'Не удалось загрузить данные';
+  const msg = error instanceof Error ? error.message : tr('Не удалось загрузить данные');
   return (
     <EmptyState
       icon={<AlertTriangle className="text-danger" />}
-      title="Не получилось загрузить"
+      title={tr('Не получилось загрузить')}
       description={msg}
       action={
         onRetry && (
           <Button variant="secondary" onClick={onRetry}>
-            <RefreshCw /> Повторить
+            <RefreshCw /> {tr('Повторить')}
           </Button>
         )
       }
@@ -236,13 +237,13 @@ export function Pagination({ page, pageSize, total, onPage }: { page: number; pa
   return (
     <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm text-fg-subtle">
       <span className="tabular">
-        {(page - 1) * pageSize + 1}–{Math.min(total, page * pageSize)} из {total}
+        {(page - 1) * pageSize + 1}–{Math.min(total, page * pageSize)} {tr('из')} {total}
       </span>
       <div className="flex gap-1">
-        <Button variant="secondary" size="icon-sm" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Назад">
+        <Button variant="secondary" size="icon-sm" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label={tr('Назад')}>
           <ChevronLeft />
         </Button>
-        <Button variant="secondary" size="icon-sm" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Вперёд">
+        <Button variant="secondary" size="icon-sm" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label={tr('Вперёд')}>
           <ChevronRight />
         </Button>
       </div>

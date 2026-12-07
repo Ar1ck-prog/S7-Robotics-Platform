@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { CornerDownLeft, Inbox, LogOut, Moon, PlayCircle, Search, Sun, User as UserIcon, UserPlus, type LucideIcon } from 'lucide-react';
+import { CornerDownLeft, Inbox, Languages, LogOut, Moon, PlayCircle, Search, Sun, User as UserIcon, UserPlus, type LucideIcon } from 'lucide-react';
 import { Dialog as D } from 'radix-ui';
 import * as React from 'react';
 import { useNavigate } from 'react-router';
@@ -9,7 +9,9 @@ import { useAuth, useUser } from '@/lib/auth';
 import type { Student } from '@/lib/domain';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
+import { switchLanguage } from './LanguageSwitcher';
 import { allItems } from './nav';
+import { getLang, LANGS, tr } from '@/lib/i18n';
 
 interface Item {
   id: string;
@@ -95,9 +97,9 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       for (const s of students.data?.items ?? [])
         out.push({
           id: `st-${s.id}`,
-          group: 'Ученики',
+          group: tr('Ученики'),
           label: s.fullName,
-          hint: s.enrollments?.find((e) => !e.endDate)?.group.name ?? (s.status === 'active' ? undefined : 'не учится'),
+          hint: s.enrollments?.find((e) => !e.endDate)?.group.name ?? (s.status === 'active' ? undefined : tr('не учится')),
           avatar: s.fullName,
           run: () => go(`/admin/students/${s.id}`),
         });
@@ -105,13 +107,20 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     const actions: Item[] = [];
     if (admin) {
       actions.push(
-        { id: 'a-lead', group: 'Действия', label: 'Новая заявка', icon: Inbox, keywords: 'лид запись родитель', run: () => go('/admin/leads?new=1') },
+        {
+          id: 'a-lead',
+          group: tr('Действия'),
+          label: tr('Новая заявка'),
+          icon: Inbox,
+          keywords: tr('лид запись родитель'),
+          run: () => go('/admin/leads?new=1'),
+        },
         {
           id: 'a-student',
-          group: 'Действия',
-          label: 'Добавить ученика',
+          group: tr('Действия'),
+          label: tr('Добавить ученика'),
           icon: UserPlus,
-          keywords: 'ребёнок семья создать',
+          keywords: tr('ребёнок семья создать'),
           run: () => go('/admin/students?new=1'),
         },
       );
@@ -119,26 +128,34 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     if (user.role === 'MENTOR')
       actions.push({
         id: 'a-lesson',
-        group: 'Действия',
-        label: 'Открыть текущий урок',
+        group: tr('Действия'),
+        label: tr('Открыть текущий урок'),
         icon: PlayCircle,
-        keywords: 'посещаемость отчёт фидбэк',
+        keywords: tr('посещаемость отчёт фидбэк'),
         run: () => go('/mentor/lesson'),
       });
     actions.push(
       {
         id: 'a-theme',
-        group: 'Действия',
-        label: theme === 'dark' ? 'Светлая тема' : 'Тёмная тема',
+        group: tr('Действия'),
+        label: theme === 'dark' ? tr('Светлая тема') : tr('Тёмная тема'),
         icon: theme === 'dark' ? Sun : Moon,
-        keywords: 'тема оформление ночь',
+        keywords: tr('тема оформление ночь'),
         run: () => (toggle(), onOpenChange(false)),
       },
-      { id: 'a-profile', group: 'Действия', label: 'Мой профиль', icon: UserIcon, keywords: 'пароль телеграм аккаунт', run: () => go('/profile') },
-      { id: 'a-logout', group: 'Действия', label: 'Выйти', icon: LogOut, keywords: 'выход', run: () => void logout().then(() => go('/login')) },
+      { id: 'a-profile', group: tr('Действия'), label: tr('Мой профиль'), icon: UserIcon, keywords: tr('пароль телеграм аккаунт'), run: () => go('/profile') },
+      ...LANGS.filter((l) => l.code !== getLang()).map((l) => ({
+        id: `a-lang-${l.code}`,
+        group: tr('Действия'),
+        label: `${tr('Язык')}: ${l.label}`,
+        icon: Languages,
+        keywords: 'язык тіл language lang русский қазақша english', // i18n-ignore: searched in every language
+        run: () => void switchLanguage(l.code, true),
+      })),
+      { id: 'a-logout', group: tr('Действия'), label: tr('Выйти'), icon: LogOut, keywords: tr('выход'), run: () => void logout().then(() => go('/login')) },
     );
 
-    const pages: Item[] = allItems(user.role).map((i) => ({ id: `p-${i.to}`, group: 'Разделы', label: i.label, icon: i.icon, run: () => go(i.to) }));
+    const pages: Item[] = allItems(user.role).map((i) => ({ id: `p-${i.to}`, group: tr('Разделы'), label: i.label, icon: i.icon, run: () => go(i.to) }));
 
     // sections and actions filter on every keystroke (Enter right after typing must hit them); only the student search is debounced
     const term = q.trim();
@@ -176,28 +193,28 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             (e.currentTarget as HTMLElement).querySelector('input')?.focus();
           }}
         >
-          <D.Title className="sr-only">Поиск и команды</D.Title>
-          <D.Description className="sr-only">Начните печатать: раздел, ученик или действие. Стрелки — выбор, Enter — открыть.</D.Description>
+          <D.Title className="sr-only">{tr('Поиск и команды')}</D.Title>
+          <D.Description className="sr-only">{tr('Начните печатать: раздел, ученик или действие. Стрелки — выбор, Enter — открыть.')}</D.Description>
           <div className="flex items-center gap-3 border-b border-line px-4">
             <Search className="size-5 shrink-0 text-fg-subtle" aria-hidden />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder={admin ? 'Ученик, раздел или действие…' : 'Раздел или действие…'}
+              placeholder={admin ? tr('Ученик, раздел или действие…') : tr('Раздел или действие…')}
               className="h-14 min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-subtle"
               role="combobox"
               aria-expanded
               aria-controls="palette-list"
               aria-activedescendant={items[active] ? `palette-${items[active].id}` : undefined}
-              aria-label="Поиск и команды"
+              aria-label={tr('Поиск и команды')}
               autoComplete="off"
             />
             <kbd className="hidden rounded-md border border-line px-1.5 py-0.5 text-[11px] font-semibold text-fg-subtle sm:block">Esc</kbd>
           </div>
           <div ref={listRef} id="palette-list" role="listbox" className="min-h-0 flex-1 overflow-y-auto p-2">
             {items.length === 0 && (
-              <p className="px-3 py-10 text-center text-sm text-fg-subtle">{students.isFetching ? 'Ищу…' : `Ничего не нашлось по «${q}»`}</p>
+              <p className="px-3 py-10 text-center text-sm text-fg-subtle">{students.isFetching ? tr('Ищу…') : tr('Ничего не нашлось по «{0}»', q)}</p>
             )}
             {items.map((it, i) => {
               const header = it.group !== lastGroup ? it.group : null;
@@ -234,9 +251,11 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             })}
           </div>
           <div className="hidden items-center gap-4 border-t border-line px-4 py-2 text-[11px] text-fg-subtle sm:flex">
-            <span>↑↓ выбрать</span>
-            <span>Enter открыть</span>
-            <span className="ml-auto">{PALETTE_SHORTCUT} — открыть отовсюду</span>
+            <span>{tr('↑↓ выбрать')}</span>
+            <span>{tr('Enter открыть')}</span>
+            <span className="ml-auto">
+              {PALETTE_SHORTCUT} {tr('— открыть отовсюду')}
+            </span>
           </div>
         </D.Content>
       </D.Portal>

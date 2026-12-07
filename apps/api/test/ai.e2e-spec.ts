@@ -111,6 +111,12 @@ describe('AI assistant (e2e, fake model)', () => {
     expect(ai.calls.length).toBe(calls);
     await ctx.http().get('/api/ai/briefing').set(c.mentorA.auth).expect(403);
 
+    // written in the admin's interface language, cached separately per language
+    await ctx.http().get('/api/ai/briefing').query({ lang: 'kk' }).set(c.admin.auth).expect(200);
+    expect(ai.last.system).toMatch(/казахский/);
+    expect(ai.calls.length).toBe(calls + 1);
+    await ctx.http().get('/api/ai/briefing').query({ lang: 'de' }).set(c.admin.auth).expect(400);
+
     await ctx.http().patch('/api/settings').set(c.admin.auth).send({ 'ai.enabled': false }).expect(200);
     expect((await ctx.http().get('/api/ai/status').set(c.admin.auth).expect(200)).body).toEqual({ enabled: false, configured: true });
     await ctx.http().post(`/api/ai/lessons/${lessonId}/feedback-draft`).set(c.mentorA.auth).send({ notes: 'собрали вентилятор' }).expect(503);

@@ -12,6 +12,7 @@ import { homeFor, useAuth } from '@/lib/auth';
 import type { User } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AuthLayout } from './AuthLayout';
+import { tr } from '@/lib/i18n';
 
 type Mode = 'code' | 'password';
 
@@ -26,18 +27,18 @@ export function LoginPage() {
   return (
     <AuthLayout>
       <div className="animate-rise">
-        <h1 className="text-[28px] font-extrabold tracking-tight">Вход в платформу</h1>
+        <h1 className="text-[28px] font-extrabold tracking-tight">{tr('Вход в платформу')}</h1>
         <p className="mt-2 text-[15px] text-fg-muted">
-          {effective === 'code' ? 'Введите номер телефона — пришлём одноразовый код.' : 'Войдите по номеру телефона или email и паролю.'}
+          {effective === 'code' ? tr('Введите номер телефона — пришлём одноразовый код.') : tr('Войдите по номеру телефона или email и паролю.')}
         </p>
       </div>
 
       {options.data?.otp && (
-        <div role="tablist" aria-label="Способ входа" className="mt-7 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
+        <div role="tablist" aria-label={tr('Способ входа')} className="mt-7 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1">
           {(
             [
-              ['code', 'По коду', MessageSquareText],
-              ['password', 'По паролю', KeyRound],
+              ['code', tr('По коду'), MessageSquareText],
+              ['password', tr('По паролю'), KeyRound],
             ] as const
           ).map(([m, label, Icon]) => (
             <button
@@ -64,13 +65,13 @@ export function LoginPage() {
       <p className="mt-10 text-center text-sm text-fg-muted">
         {options.data?.registration ? (
           <>
-            Родитель и ещё нет аккаунта?{' '}
+            {tr('Родитель и ещё нет аккаунта?')}{' '}
             <Link to="/register" className="font-semibold text-primary hover:underline">
-              Зарегистрироваться
+              {tr('Зарегистрироваться')}
             </Link>
           </>
         ) : (
-          <span className="text-xs text-fg-subtle">Аккаунты создаёт администрация центра и отправляет приглашение.</span>
+          <span className="text-xs text-fg-subtle">{tr('Аккаунты создаёт администрация центра и отправляет приглашение.')}</span>
         )}
       </p>
     </AuthLayout>
@@ -109,7 +110,7 @@ function CodeLogin() {
 
   const request = async () => {
     setError(null);
-    if (!phoneComplete(phone)) return setError('Введите номер полностью: +7 7XX XXX XX XX');
+    if (!phoneComplete(phone)) return setError(tr('Введите номер полностью: +7 7XX XXX XX XX'));
     setBusy(true);
     try {
       const r = await api<OtpSent>('/auth/otp/request', { method: 'POST', body: { phone, purpose: 'login' } });
@@ -122,13 +123,13 @@ function CodeLogin() {
       if (d.registered === false) {
         setError(
           <>
-            Аккаунт с этим номером не найден.{' '}
+            {tr('Аккаунт с этим номером не найден.')}{' '}
             <Link to={`/register?phone=${encodeURIComponent(phone)}`} className="underline">
-              Зарегистрироваться
+              {tr('Зарегистрироваться')}
             </Link>
           </>,
         );
-      } else setError(errorText(e, 'Не удалось отправить код'));
+      } else setError(errorText(e, tr('Не удалось отправить код')));
     } finally {
       setBusy(false);
     }
@@ -143,9 +144,9 @@ function CodeLogin() {
     } catch (e) {
       if (errorDetails<{ consentRequired: boolean }>(e).consentRequired) {
         setNeedConsent(true);
-        setError('Это ваш первый вход — подтвердите согласие ниже.');
+        setError(tr('Это ваш первый вход — подтвердите согласие ниже.'));
       } else {
-        setError(errorText(e, 'Не удалось войти'));
+        setError(errorText(e, tr('Не удалось войти')));
         setCode('');
       }
     } finally {
@@ -163,12 +164,12 @@ function CodeLogin() {
         className="grid gap-4"
         noValidate
       >
-        <Field label="Номер телефона" htmlFor="phone">
+        <Field label={tr('Номер телефона')} htmlFor="phone">
           <PhoneInput id="phone" value={phone} onValueChange={setPhone} autoFocus />
         </Field>
         {error && <ErrorBox>{error}</ErrorBox>}
         <Button type="submit" size="lg" loading={busy} className="mt-1 w-full">
-          Получить код <ArrowRight />
+          {tr('Получить код')} <ArrowRight />
         </Button>
       </form>
     );
@@ -195,7 +196,7 @@ function CodeLogin() {
       {needConsent && <ConsentBox checked={consent} onChange={setConsent} />}
       {error && <ErrorBox>{error}</ErrorBox>}
       <Button type="submit" size="lg" loading={busy} disabled={code.length !== 6 || (needConsent && !consent)} className="w-full">
-        Войти <ArrowRight />
+        {tr('Войти')} <ArrowRight />
       </Button>
       <div className="flex items-center justify-between text-sm">
         <button
@@ -206,13 +207,15 @@ function CodeLogin() {
           }}
           className="inline-flex items-center gap-1.5 font-semibold text-fg-muted hover:text-fg"
         >
-          <ArrowLeft className="size-4" /> Другой номер
+          <ArrowLeft className="size-4" /> {tr('Другой номер')}
         </button>
         {left > 0 ? (
-          <span className="tabular text-fg-subtle">Новый код через {left} с</span>
+          <span className="tabular text-fg-subtle">
+            {tr('Новый код через')} {left} {tr('с')}
+          </span>
         ) : (
           <button type="button" onClick={() => void request()} className="font-semibold text-primary hover:underline" disabled={busy}>
-            Отправить ещё раз
+            {tr('Отправить ещё раз')}
           </button>
         )}
       </div>
@@ -225,15 +228,17 @@ export function ConsentBox({ checked, onChange }: { checked: boolean; onChange: 
     <label className="flex cursor-pointer gap-3 rounded-xl border border-line bg-surface-2/60 p-3.5 text-sm">
       <Checkbox checked={checked} onCheckedChange={(v) => onChange(v === true)} className="mt-0.5" />
       <span className="text-fg-muted">
-        Даю согласие на сбор и обработку моих персональных данных и данных моего ребёнка в соответствии с Законом РК «О персональных данных и их защите».
+        {tr(
+          'Даю согласие на сбор и обработку моих персональных данных и данных моего ребёнка в соответствии с Законом РК «О персональных данных и их защите».',
+        )}
       </span>
     </label>
   );
 }
 
 const schema = z.object({
-  login: z.string().trim().min(3, 'Введите телефон или email'),
-  password: z.string().min(1, 'Введите пароль'),
+  login: z.string().trim().min(3, tr('Введите телефон или email')),
+  password: z.string().min(1, tr('Введите пароль')),
 });
 type Form = z.infer<typeof schema>;
 
@@ -252,13 +257,13 @@ function PasswordLogin({ otp }: { otp: boolean }) {
       const from = (location.state as { from?: string } | null)?.from;
       navigate(from && from !== '/login' ? from : homeFor(u.role), { replace: true });
     } catch (e) {
-      setError(errorText(e, 'Не удалось войти'));
+      setError(errorText(e, tr('Не удалось войти')));
     }
   });
 
   return (
     <form onSubmit={onSubmit} className="grid gap-4" noValidate>
-      <Field label="Телефон или email" htmlFor="login" error={formState.errors.login?.message}>
+      <Field label={tr('Телефон или email')} htmlFor="login" error={formState.errors.login?.message}>
         <Input
           id="login"
           autoComplete="username"
@@ -269,23 +274,23 @@ function PasswordLogin({ otp }: { otp: boolean }) {
           {...register('login')}
         />
       </Field>
-      <Field label="Пароль" htmlFor="password" error={formState.errors.password?.message}>
+      <Field label={tr('Пароль')} htmlFor="password" error={formState.errors.password?.message}>
         <PasswordInput id="password" autoComplete="current-password" aria-invalid={!!formState.errors.password} {...register('password')} />
       </Field>
       {error && <ErrorBox>{error}</ErrorBox>}
       <Button type="submit" size="lg" loading={formState.isSubmitting} className="mt-2 w-full">
-        Войти <ArrowRight />
+        {tr('Войти')} <ArrowRight />
       </Button>
       <button type="button" onClick={() => setForgot((f) => !f)} className="justify-self-center text-sm font-semibold text-primary hover:underline">
-        Забыли пароль?
+        {tr('Забыли пароль?')}
       </button>
       {forgot && (
         <div className="flex gap-3 rounded-xl bg-primary-soft p-3.5 text-sm text-primary-soft-fg animate-rise">
           <Info className="mt-0.5 size-4 shrink-0" />
           <p>
             {otp
-              ? 'Войдите по коду из SMS (вкладка «По коду»), затем задайте новый пароль в профиле.'
-              : 'Обратитесь к администратору центра — он отправит вам ссылку для нового пароля. Ссылка действует 72 часа.'}
+              ? tr('Войдите по коду из SMS (вкладка «По коду»), затем задайте новый пароль в профиле.')
+              : tr('Обратитесь к администратору центра — он отправит вам ссылку для нового пароля. Ссылка действует 72 часа.')}
           </p>
         </div>
       )}

@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Input } from '@/components/ui/form';
 import { api, ApiError } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 export interface AuthOptions {
   otp: boolean;
@@ -93,7 +94,7 @@ export function OtpInput({
   }, []);
 
   return (
-    <div className="flex justify-between gap-2" role="group" aria-label="Код из сообщения">
+    <div className="flex justify-between gap-2" role="group" aria-label={tr('Код из сообщения')}>
       {digits.map((d, i) => (
         <input
           key={i}
@@ -104,7 +105,7 @@ export function OtpInput({
           disabled={disabled}
           inputMode="numeric"
           autoComplete={i === 0 ? 'one-time-code' : 'off'}
-          aria-label={`Цифра ${i + 1}`}
+          aria-label={tr('Цифра {0}', i + 1)}
           aria-invalid={invalid}
           maxLength={i === 0 ? 6 : 1}
           onFocus={(e) => e.target.select()}
@@ -161,16 +162,16 @@ export function useCountdown() {
 }
 
 export const CHANNEL_TEXT: Record<OtpSent['channel'], string> = {
-  telegram: 'Отправили код в Telegram',
-  sms: 'Отправили SMS с кодом',
-  console: 'Код создан',
+  telegram: tr('Отправили код в Telegram'),
+  sms: tr('Отправили SMS с кодом'),
+  console: tr('Код создан'),
 };
 
 export function SentHint({ sent, phone, onFill }: { sent: OtpSent; phone: string; onFill: (c: string) => void }) {
   return (
     <div className="grid gap-3">
       <p className="text-[15px] text-fg-muted">
-        {CHANNEL_TEXT[sent.channel]} на номер <span className="tabular font-semibold text-fg">{phone}</span>
+        {CHANNEL_TEXT[sent.channel]} {tr('на номер')} <span className="tabular font-semibold text-fg">{phone}</span>
         {sent.channel === 'telegram' && <Send className="ml-1 inline size-4 text-primary" />}
       </p>
       {sent.devCode && (
@@ -181,7 +182,7 @@ export function SentHint({ sent, phone, onFill }: { sent: OtpSent; phone: string
         >
           <FlaskConical className="size-4 shrink-0 text-warning" />
           <span>
-            Тестовый режим, SMS не отправляется. Код: <b className="tabular tracking-widest">{sent.devCode}</b> — нажмите, чтобы вставить
+            {tr('Тестовый режим, SMS не отправляется. Код:')} <b className="tabular tracking-widest">{sent.devCode}</b> {tr('— нажмите, чтобы вставить')}
           </span>
         </button>
       )}

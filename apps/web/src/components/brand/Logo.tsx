@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 /** Path of the S7 mark: the letter "S" lying on its left side. Shared with public/logo.svg and favicon.svg. */
 export const LOGO_PATH = 'M34.5 12.14 A19 19 0 1 0 44.41 39.59 L55.59 20.41 A19 19 0 1 1 65.5 47.86';
@@ -31,7 +32,7 @@ export function Logo({ className, compact }: { className?: string; compact?: boo
       {!compact && (
         <div className="leading-none">
           <div className="text-[15px] font-extrabold tracking-tight text-fg">S7 Robotics</div>
-          <div className="mt-0.5 text-[11px] font-semibold text-fg-subtle">Платформа центра</div>
+          <div className="mt-0.5 text-[11px] font-semibold text-fg-subtle">{tr('Платформа центра')}</div>
         </div>
       )}
     </div>

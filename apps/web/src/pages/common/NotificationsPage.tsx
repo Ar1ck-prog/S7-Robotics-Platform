@@ -25,6 +25,7 @@ import { api, type Page } from '@/lib/api';
 import { ago, relativeDay } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import * as React from 'react';
+import { tr } from '@/lib/i18n';
 
 interface Notification {
   id: string;
@@ -89,21 +90,21 @@ export default function NotificationsPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader
-        title="Уведомления"
-        description={unread ? `Непрочитанных: ${unread}` : 'Всё прочитано'}
+        title={tr('Уведомления')}
+        description={unread ? tr('Непрочитанных: {0}', unread) : tr('Всё прочитано')}
         actions={
           <>
             <Segmented
               value={filter}
               onChange={setFilter}
               options={[
-                { value: 'all', label: 'Все' },
-                { value: 'unread', label: 'Новые' },
+                { value: 'all', label: tr('Все') },
+                { value: 'unread', label: tr('Новые') },
               ]}
             />
             {unread > 0 && (
               <Button variant="secondary" size="sm" onClick={() => void readAll()}>
-                <CheckCheck /> Прочитать все
+                <CheckCheck /> {tr('Прочитать все')}
               </Button>
             )}
           </>
@@ -121,8 +122,8 @@ export default function NotificationsPage() {
         <Card>
           <EmptyState
             icon={filter === 'unread' ? <BellOff /> : <Bell />}
-            title={filter === 'unread' ? 'Новых уведомлений нет' : 'Уведомлений пока нет'}
-            description="Здесь появятся отчёты об уроках, сообщения, напоминания и задачи."
+            title={filter === 'unread' ? tr('Новых уведомлений нет') : tr('Уведомлений пока нет')}
+            description={tr('Здесь появятся отчёты об уроках, сообщения, напоминания и задачи.')}
           />
         </Card>
       ) : (
@@ -158,7 +159,7 @@ export default function NotificationsPage() {
                       </div>
                       {n.body && <p className="mt-0.5 line-clamp-2 text-[13px] text-fg-muted">{n.body}</p>}
                     </div>
-                    {!n.readAt && <span className="mt-2 size-2 shrink-0 rounded-full bg-primary" aria-label="Не прочитано" />}
+                    {!n.readAt && <span className="mt-2 size-2 shrink-0 rounded-full bg-primary" aria-label={tr('Не прочитано')} />}
                   </button>
                 </li>
               );
@@ -167,7 +168,7 @@ export default function NotificationsPage() {
           {list.hasNextPage && (
             <div className="border-t border-line p-2 text-center">
               <Button variant="ghost" onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
-                Показать ещё
+                {tr('Показать ещё')}
               </Button>
             </div>
           )}

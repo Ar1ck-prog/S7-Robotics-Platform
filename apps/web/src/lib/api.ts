@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 /**
  * Fetch wrapper: access token lives in memory only; the refresh token is an httpOnly cookie.
  * On 401 we refresh once (single-flight) and retry.
@@ -67,13 +68,21 @@ function buildUrl(path: string, query?: Query) {
   return url.pathname + url.search;
 }
 
+/** The server speaks Russian; known messages are translated here (also «field: message» lines). */
+function serverText(line: string) {
+  const whole = tr(line);
+  if (whole !== line) return whole;
+  const i = line.indexOf(': ');
+  return i > 0 ? `${line.slice(0, i)}: ${tr(line.slice(i + 2))}` : line;
+}
+
 function messageFrom(data: unknown, status: number) {
   const m = (data as { message?: unknown })?.message;
-  if (Array.isArray(m)) return m.join('\n');
-  if (typeof m === 'string') return m;
-  if (status === 0) return 'Нет соединения с сервером';
-  if (status >= 500) return 'Ошибка сервера. Попробуйте ещё раз.';
-  return 'Что-то пошло не так';
+  if (Array.isArray(m)) return m.map((x) => serverText(String(x))).join('\n');
+  if (typeof m === 'string') return m.split('\n').map(serverText).join('\n');
+  if (status === 0) return tr('Нет соединения с сервером');
+  if (status >= 500) return tr('Ошибка сервера. Попробуйте ещё раз.');
+  return tr('Что-то пошло не так');
 }
 
 export async function api<T = unknown>(path: string, opts: RequestOptions = {}, retried = false): Promise<T> {
@@ -96,7 +105,7 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}, 
     });
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
-    throw new ApiError(0, 'Нет соединения с сервером');
+    throw new ApiError(0, tr('Нет соединения с сервером'));
   }
 
   if (res.status === 401 && !retried && !path.startsWith('/auth/login') && !path.startsWith('/auth/refresh')) {
@@ -141,7 +150,7 @@ export function uploadWithProgress<T>(path: string, form: FormData, onProgress?:
     xhr.withCredentials = true;
     if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
-    xhr.onerror = () => reject(new ApiError(0, 'Нет соединения с сервером'));
+    xhr.onerror = () => reject(new ApiError(0, tr('Нет соединения с сервером')));
     xhr.onload = async () => {
       if (xhr.status === 401 && !retried && (await refreshOnce())) {
         uploadWithProgress<T>(path, form, onProgress, true).then(resolve, reject);

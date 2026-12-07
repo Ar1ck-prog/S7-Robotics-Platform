@@ -14,6 +14,7 @@ import { useUser } from '@/lib/auth';
 import { type ChatMessage, type MessagesPage, type Thread, threadTitle, useChatRealtime, useContacts, useMessages, useThreads } from '@/lib/chat';
 import { relativeDay, shortDate, time } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 /**
  * Chats for all roles (spec 5.7). Desktop: list + conversation side by side; phone: one at a time.
@@ -61,7 +62,7 @@ export default function ChatsPage() {
         void qc.invalidateQueries({ queryKey: ['chats'], exact: true });
         openThread(r.id);
       })
-      .catch((e) => toast.error(e instanceof ApiError ? e.message : 'Не удалось открыть чат'));
+      .catch((e) => toast.error(e instanceof ApiError ? e.message : tr('Не удалось открыть чат')));
   }, [mentor, parent, child, user.role, openThread, qc]);
 
   const current = threads.data?.find((t) => t.id === threadId) ?? null;
@@ -76,7 +77,7 @@ export default function ChatsPage() {
           <Conversation key={threadId} threadId={threadId} thread={current} onBack={() => openThread(null)} />
         ) : (
           <div className="grid flex-1 place-items-center">
-            <EmptyState icon={<MessagesSquare />} title="Выберите чат" description="Слева — все ваши переписки. Новые сообщения приходят сразу." />
+            <EmptyState icon={<MessagesSquare />} title={tr('Выберите чат')} description={tr('Слева — все ваши переписки. Новые сообщения приходят сразу.')} />
           </div>
         )}
       </Card>
@@ -106,14 +107,14 @@ function ThreadList({
   return (
     <>
       <div className="flex items-center gap-2 border-b border-line p-3">
-        <h1 className="flex-1 pl-1 text-lg font-extrabold tracking-tight">Чаты</h1>
+        <h1 className="flex-1 pl-1 text-lg font-extrabold tracking-tight">{tr('Чаты')}</h1>
         <Button size="sm" variant="soft" onClick={onNew}>
-          <MessageSquarePlus /> Новый
+          <MessageSquarePlus /> {tr('Новый')}
         </Button>
       </div>
       {(threads.data?.length ?? 0) > 6 && (
         <div className="border-b border-line p-3">
-          <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по имени" aria-label="Поиск чата" />
+          <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Поиск по имени')} aria-label={tr('Поиск чата')} />
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -129,8 +130,10 @@ function ThreadList({
           <EmptyState
             compact
             icon={<MessagesSquare />}
-            title={q ? 'Ничего не нашлось' : 'Переписок пока нет'}
-            description={q ? undefined : user.role === 'PARENT' ? 'Напишите ментору или администрации — кнопка «Новый».' : 'Начните разговор кнопкой «Новый».'}
+            title={q ? tr('Ничего не нашлось') : tr('Переписок пока нет')}
+            description={
+              q ? undefined : user.role === 'PARENT' ? tr('Напишите ментору или администрации — кнопка «Новый».') : tr('Начните разговор кнопкой «Новый».')
+            }
           />
         ) : (
           <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5 p-2">
@@ -171,7 +174,7 @@ function ThreadRow({ t, active, onClick }: { t: Thread; active: boolean; onClick
         <div className="truncate text-xs text-fg-subtle">{subtitle}</div>
         <div className="mt-0.5 flex items-center gap-2">
           <span className={cn('min-w-0 flex-1 truncate text-[13px]', t.unread ? 'font-semibold text-fg' : 'text-fg-muted')}>
-            {t.lastMessagePreview ? `${mine ? 'Вы: ' : ''}${t.lastMessagePreview}` : 'Нет сообщений'}
+            {t.lastMessagePreview ? `${mine ? tr('Вы: ') : ''}${t.lastMessagePreview}` : tr('Нет сообщений')}
           </span>
           {t.unread > 0 && (
             <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-fg">
@@ -231,13 +234,13 @@ function Conversation({ threadId, thread, onBack }: { threadId: string; thread: 
     }
   };
 
-  const title = thread ? threadTitle(thread, user.role) : { title: 'Чат', subtitle: '' };
+  const title = thread ? threadTitle(thread, user.role) : { title: tr('Чат'), subtitle: '' };
   const watching = user.role === 'ADMIN' && thread?.kind === 'mentor' && !thread.isParticipant;
 
   return (
     <>
       <div className="flex items-center gap-3 border-b border-line px-3 py-2.5 sm:px-4">
-        <Button size="icon-sm" variant="ghost" className="md:hidden" onClick={onBack} aria-label="Назад к списку">
+        <Button size="icon-sm" variant="ghost" className="md:hidden" onClick={onBack} aria-label={tr('Назад к списку')}>
           <ArrowLeft />
         </Button>
         {thread?.kind === 'admin' && user.role === 'PARENT' ? (
@@ -253,7 +256,7 @@ function Conversation({ threadId, thread, onBack }: { threadId: string; thread: 
         </div>
         {user.role !== 'PARENT' && thread?.parentPhone && (
           <Button asChild size="sm" variant="secondary" className="hidden sm:inline-flex">
-            <a href={`tel:${thread.parentPhone}`}>Позвонить</a>
+            <a href={`tel:${thread.parentPhone}`}>{tr('Позвонить')}</a>
           </Button>
         )}
       </div>
@@ -271,7 +274,7 @@ function Conversation({ threadId, thread, onBack }: { threadId: string; thread: 
           <div className="grid h-full place-items-center text-center text-sm text-fg-subtle">
             <div>
               <MessagesSquare className="mx-auto mb-2 size-8 text-brand-500" />
-              Напишите первое сообщение
+              {tr('Напишите первое сообщение')}
             </div>
           </div>
         ) : (
@@ -304,7 +307,7 @@ function Conversation({ threadId, thread, onBack }: { threadId: string; thread: 
 
       {watching && (
         <div className="border-t border-line bg-info-soft px-4 py-2 text-xs text-info">
-          Вы видите переписку как администратор. Если напишете, участники увидят ваше сообщение.
+          {tr('Вы видите переписку как администратор. Если напишете, участники увидят ваше сообщение.')}
         </div>
       )}
       <Composer
@@ -324,7 +327,7 @@ function Bubble({ m, mine, grouped, read, showAuthor }: { m: ChatMessage; mine: 
         {!mine && showAuthor && !grouped && (
           <div className="mb-0.5 px-3 text-[11px] font-semibold text-fg-subtle">
             {m.authorName}
-            {m.authorRole === 'ADMIN' ? ' · администрация' : m.authorRole === 'MENTOR' ? ' · ментор' : ''}
+            {m.authorRole === 'ADMIN' ? tr(' · администрация') : m.authorRole === 'MENTOR' ? tr(' · ментор') : ''}
           </div>
         )}
         <div
@@ -358,9 +361,9 @@ function Bubble({ m, mine, grouped, read, showAuthor }: { m: ChatMessage; mine: 
               (m.pending ? (
                 <Loader2 className="size-3 animate-spin" />
               ) : read ? (
-                <CheckCheck className="size-3.5" aria-label="Прочитано" />
+                <CheckCheck className="size-3.5" aria-label={tr('Прочитано')} />
               ) : (
-                <Check className="size-3.5" aria-label="Доставлено" />
+                <Check className="size-3.5" aria-label={tr('Доставлено')} />
               ))}
           </div>
         </div>
@@ -430,7 +433,7 @@ function Composer({ threadId, onSent }: { threadId: string; onSent: () => void }
         d ? { ...d, pages: d.pages.map((p, i) => (i === 0 ? { ...p, items: p.items.filter((x) => x.id !== tempId) } : p)) } : d,
       );
       setText(body);
-      toast.error(e instanceof ApiError ? e.message : 'Сообщение не отправлено');
+      toast.error(e instanceof ApiError ? e.message : tr('Сообщение не отправлено'));
     } finally {
       setProgress(null);
     }
@@ -448,7 +451,7 @@ function Composer({ threadId, onSent }: { threadId: string; onSent: () => void }
             <button
               type="button"
               onClick={() => setFile(null)}
-              aria-label="Убрать файл"
+              aria-label={tr('Убрать файл')}
               className="grid size-7 place-items-center rounded-full hover:bg-surface"
             >
               <X className="size-4" />
@@ -467,7 +470,7 @@ function Composer({ threadId, onSent }: { threadId: string; onSent: () => void }
             e.target.value = '';
           }}
         />
-        <Button size="icon" variant="ghost" onClick={() => input.current?.click()} aria-label="Прикрепить фото или PDF">
+        <Button size="icon" variant="ghost" onClick={() => input.current?.click()} aria-label={tr('Прикрепить фото или PDF')}>
           <Paperclip className="size-5" />
         </Button>
         <textarea
@@ -481,12 +484,12 @@ function Composer({ threadId, onSent }: { threadId: string; onSent: () => void }
               void send();
             }
           }}
-          placeholder="Сообщение…"
-          aria-label="Текст сообщения"
+          placeholder={tr('Сообщение…')}
+          aria-label={tr('Текст сообщения')}
           maxLength={4000}
           className="max-h-40 min-h-10 flex-1 resize-none rounded-xl border border-line bg-bg px-3.5 py-2.5 text-[15px] leading-snug placeholder:text-fg-subtle focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
         />
-        <Button size="icon" onClick={() => void send()} disabled={!text.trim() && !file} aria-label="Отправить">
+        <Button size="icon" onClick={() => void send()} disabled={!text.trim() && !file} aria-label={tr('Отправить')}>
           <SendHorizontal className="size-5" />
         </Button>
       </div>
@@ -509,7 +512,7 @@ function NewChatDialog({ open, onOpenChange, onOpened }: { open: boolean; onOpen
       onOpenChange(false);
       onOpened(r.id);
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Не удалось открыть чат');
+      toast.error(e instanceof ApiError ? e.message : tr('Не удалось открыть чат'));
     } finally {
       setBusy(null);
     }
@@ -537,7 +540,10 @@ function NewChatDialog({ open, onOpenChange, onOpened }: { open: boolean; onOpen
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="Новый чат" description={user.role === 'PARENT' ? 'Ментор вашего ребёнка или администрация центра' : 'Выберите родителя'}>
+      <DialogContent
+        title={tr('Новый чат')}
+        description={user.role === 'PARENT' ? tr('Ментор вашего ребёнка или администрация центра') : tr('Выберите родителя')}
+      >
         {contacts.isLoading ? (
           <div className="grid gap-2">
             <Skeleton className="h-14 rounded-xl" />
@@ -548,14 +554,20 @@ function NewChatDialog({ open, onOpenChange, onOpened }: { open: boolean; onOpen
         ) : (
           <>
             {user.role !== 'PARENT' && (contacts.data?.parents.length ?? 0) > 6 && (
-              <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Родитель или ребёнок" aria-label="Поиск" className="mb-2" />
+              <SearchInput
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={tr('Родитель или ребёнок')}
+                aria-label={tr('Поиск')}
+                className="mb-2"
+              />
             )}
             <ul className="-mx-2 grid grid-cols-[minmax(0,1fr)] gap-0.5">
               {contacts.data?.admin &&
                 row(
                   'admin',
-                  'Администрация S7',
-                  'Оплата, расписание, переводы',
+                  tr('Администрация S7'),
+                  tr('Оплата, расписание, переводы'),
                   () => void start('admin', { kind: 'admin' }),
                   <span className="grid size-10 place-items-center rounded-full bg-brand-950 text-white">
                     <Headset className="size-5" />
@@ -565,7 +577,7 @@ function NewChatDialog({ open, onOpenChange, onOpened }: { open: boolean; onOpen
                 row(
                   `${m.mentorId}:${m.studentId}`,
                   m.mentorName,
-                  `ментор · ${m.studentName.split(' ')[0]} · ${m.groupName}`,
+                  tr('ментор · {0} · {1}', m.studentName.split(' ')[0], m.groupName),
                   () => void start(`${m.mentorId}:${m.studentId}`, { kind: 'mentor', mentorId: m.mentorId, studentId: m.studentId }),
                 ),
               )}
@@ -573,7 +585,7 @@ function NewChatDialog({ open, onOpenChange, onOpened }: { open: boolean; onOpen
                 row(
                   `${p.parentId}:${p.studentId ?? ''}`,
                   p.parentName,
-                  user.role === 'ADMIN' ? `дети: ${p.studentName}` : `родитель · ${p.studentName}`,
+                  user.role === 'ADMIN' ? tr('дети: {0}', p.studentName) : tr('родитель · {0}', p.studentName),
                   () =>
                     void start(
                       `${p.parentId}:${p.studentId ?? ''}`,
@@ -583,7 +595,7 @@ function NewChatDialog({ open, onOpenChange, onOpened }: { open: boolean; onOpen
               )}
             </ul>
             {!contacts.data?.admin && !contacts.data?.mentors.length && !parents.length && (
-              <p className="py-6 text-center text-sm text-fg-subtle">{q ? 'Никого не нашлось' : 'Пока не с кем начать чат'}</p>
+              <p className="py-6 text-center text-sm text-fg-subtle">{q ? tr('Никого не нашлось') : tr('Пока не с кем начать чат')}</p>
             )}
           </>
         )}

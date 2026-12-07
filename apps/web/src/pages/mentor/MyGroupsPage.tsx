@@ -5,13 +5,14 @@ import { Card, Skeleton } from '@/components/ui/surface';
 import { scheduleLabel } from '@/lib/domain';
 import { plural, relativeDay, time } from '@/lib/format';
 import { useGroups } from '@/lib/queries';
+import { tr } from '@/lib/i18n';
 
 export default function MyGroupsPage() {
   const groups = useGroups();
   const items = (groups.data?.items ?? []).filter((g) => g.status !== 'archived');
   return (
     <>
-      <PageHeader title="Мои группы" description={groups.data ? `${items.length} ${plural(items.length, ['группа', 'группы', 'групп'])}` : undefined} />
+      <PageHeader title={tr('Мои группы')} description={groups.data ? `${items.length} ${plural(items.length, ['группа', 'группы', 'групп'])}` : undefined} />
       {groups.isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <Skeleton className="h-40 rounded-2xl" />
@@ -21,7 +22,11 @@ export default function MyGroupsPage() {
         <ErrorState error={groups.error} onRetry={() => groups.refetch()} />
       ) : !items.length ? (
         <Card>
-          <EmptyState icon={<Layers />} title="Групп пока нет" description="Когда администратор назначит вас ментором группы, она появится здесь." />
+          <EmptyState
+            icon={<Layers />}
+            title={tr('Групп пока нет')}
+            description={tr('Когда администратор назначит вас ментором группы, она появится здесь.')}
+          />
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -38,7 +43,7 @@ export default function MyGroupsPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <MapPin className="size-4 text-fg-subtle" /> {g.branch.name}
-                  {g.room && ` · каб. ${g.room}`}
+                  {g.room && tr(' · каб. {0}', g.room)}
                 </div>
                 {g.nextLessonAt && (
                   <div className="flex items-center gap-2">
@@ -49,7 +54,7 @@ export default function MyGroupsPage() {
               <div className="mt-3 text-sm font-semibold">
                 {g.studentsCount ?? 0} {plural(g.studentsCount ?? 0, ['ученик', 'ученика', 'учеников'])}
               </div>
-              <Link to="/mentor/schedule" className="absolute inset-0" aria-label={`Расписание группы ${g.name}`} />
+              <Link to="/mentor/schedule" className="absolute inset-0" aria-label={tr('Расписание группы {0}', g.name)} />
             </Card>
           ))}
         </div>

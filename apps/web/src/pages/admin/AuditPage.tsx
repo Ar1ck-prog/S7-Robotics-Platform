@@ -8,6 +8,7 @@ import { Avatar, Badge, Card } from '@/components/ui/surface';
 import { api, type Page } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 interface AuditRow {
   id: string;
@@ -22,81 +23,81 @@ interface AuditRow {
 }
 
 const VERB: Record<string, string> = {
-  create: 'создал(а)',
-  update: 'изменил(а)',
-  delete: 'удалил(а)',
-  activate: 'активировал(а)',
-  terminate: 'расторг(ла)',
-  prolong: 'продлил(а)',
-  scan: 'загрузил(а) скан',
-  cancel: 'отменил(а)',
-  restore: 'вернул(а)',
-  generate: 'сформировал(а)',
-  calculate: 'рассчитал(а)',
-  assign: 'назначил(а)',
-  enroll: 'зачислил(а) в группу',
-  unenroll: 'вывел(а) из группы',
-  transfer: 'перевёл(а) в другую группу',
-  convert: 'оформил(а) в ученики',
-  trial: 'записал(а) на пробное',
-  block: 'заблокировал(а)',
-  unblock: 'разблокировал(а)',
-  save: 'сохранил(а)',
-  link_parent: 'привязал(а) родителя',
-  unlink_parent: 'отвязал(а) родителя',
-  bulk_upload: 'загрузил(а) материалы',
-  download_original: 'скачал(а) оригинал',
-  retry: 'перезапустил(а) конвертацию',
-  release_notify: 'открыл(а) методику ментору',
-  suspicious: 'подозрительная активность',
-  login_code: 'вошёл(ла) по коду',
-  activated_by_code: 'активировал(а) аккаунт по коду',
+  create: tr('создал(а)'),
+  update: tr('изменил(а)'),
+  delete: tr('удалил(а)'),
+  activate: tr('активировал(а)'),
+  terminate: tr('расторг(ла)'),
+  prolong: tr('продлил(а)'),
+  scan: tr('загрузил(а) скан'),
+  cancel: tr('отменил(а)'),
+  restore: tr('вернул(а)'),
+  generate: tr('сформировал(а)'),
+  calculate: tr('рассчитал(а)'),
+  assign: tr('назначил(а)'),
+  enroll: tr('зачислил(а) в группу'),
+  unenroll: tr('вывел(а) из группы'),
+  transfer: tr('перевёл(а) в другую группу'),
+  convert: tr('оформил(а) в ученики'),
+  trial: tr('записал(а) на пробное'),
+  block: tr('заблокировал(а)'),
+  unblock: tr('разблокировал(а)'),
+  save: tr('сохранил(а)'),
+  link_parent: tr('привязал(а) родителя'),
+  unlink_parent: tr('отвязал(а) родителя'),
+  bulk_upload: tr('загрузил(а) материалы'),
+  download_original: tr('скачал(а) оригинал'),
+  retry: tr('перезапустил(а) конвертацию'),
+  release_notify: tr('открыл(а) методику ментору'),
+  suspicious: tr('подозрительная активность'),
+  login_code: tr('вошёл(ла) по коду'),
+  activated_by_code: tr('активировал(а) аккаунт по коду'),
 };
 
 const ENTITY: Record<string, string> = {
-  student: 'ученик',
-  group: 'группа',
-  lesson: 'занятие',
-  course: 'курс',
-  branch: 'филиал',
-  user: 'пользователь',
-  contract: 'договор',
-  invoice: 'начисление',
-  payment_reminder: 'напоминание об оплате',
-  payroll: 'зарплата',
-  expense: 'расход',
-  lead: 'заявка',
-  task: 'задача',
-  program: 'программа методики',
-  methodology_lesson: 'урок методики',
-  material: 'материал',
-  skill: 'навык',
-  settings: 'настройка',
+  student: tr('ученик'),
+  group: tr('группа'),
+  lesson: tr('занятие'),
+  course: tr('курс'),
+  branch: tr('филиал'),
+  user: tr('пользователь'),
+  contract: tr('договор'),
+  invoice: tr('начисление'),
+  payment_reminder: tr('напоминание об оплате'),
+  payroll: tr('зарплата'),
+  expense: tr('расход'),
+  lead: tr('заявка'),
+  task: tr('задача'),
+  program: tr('программа методики'),
+  methodology_lesson: tr('урок методики'),
+  material: tr('материал'),
+  skill: tr('навык'),
+  settings: tr('настройка'),
 };
 
 const ACTION_OVERRIDE: Record<string, string> = {
-  'payment.create': 'принял(а) оплату',
-  'payment.delete': 'удалил(а) оплату',
-  'recalc.create': 'добавил(а) перерасчёт',
-  'invoices.generate': 'сформировал(а) начисления',
-  'lesson.generate': 'создал(а) расписание занятий',
-  'payscheme.save': 'изменил(а) схему оплаты',
-  'auth.login': 'вошёл(ла) в систему',
-  'auth.locked': 'вход заблокирован после неверных паролей',
-  'auth.registered': 'зарегистрировался(ась)',
-  'user.invite': 'отправил(а) приглашение',
-  'user.invite_accepted': 'принял(а) приглашение',
-  'user.password_changed': 'сменил(а) пароль',
-  'user.password_reset': 'сбросил(а) пароль',
-  'user.password_reset_link': 'выдал(а) ссылку для сброса пароля',
-  'user.password_set': 'задал(а) пароль',
-  'user.telegram_linked': 'подключил(а) Telegram',
-  'attendance.mark': 'отметил(а) посещаемость',
-  'attendance.correct': 'исправил(а) отметку',
-  'attendance.absent': 'сообщил(а) родителям о пропуске',
-  'feedback.send': 'отправил(а) фидбэк родителям',
-  'feedback.sent': 'отправил(а) фидбэк родителям',
-  'feedback.resend': 'повторно отправил(а) фидбэк',
+  'payment.create': tr('принял(а) оплату'),
+  'payment.delete': tr('удалил(а) оплату'),
+  'recalc.create': tr('добавил(а) перерасчёт'),
+  'invoices.generate': tr('сформировал(а) начисления'),
+  'lesson.generate': tr('создал(а) расписание занятий'),
+  'payscheme.save': tr('изменил(а) схему оплаты'),
+  'auth.login': tr('вошёл(ла) в систему'),
+  'auth.locked': tr('вход заблокирован после неверных паролей'),
+  'auth.registered': tr('зарегистрировался(ась)'),
+  'user.invite': tr('отправил(а) приглашение'),
+  'user.invite_accepted': tr('принял(а) приглашение'),
+  'user.password_changed': tr('сменил(а) пароль'),
+  'user.password_reset': tr('сбросил(а) пароль'),
+  'user.password_reset_link': tr('выдал(а) ссылку для сброса пароля'),
+  'user.password_set': tr('задал(а) пароль'),
+  'user.telegram_linked': tr('подключил(а) Telegram'),
+  'attendance.mark': tr('отметил(а) посещаемость'),
+  'attendance.correct': tr('исправил(а) отметку'),
+  'attendance.absent': tr('сообщил(а) родителям о пропуске'),
+  'feedback.send': tr('отправил(а) фидбэк родителям'),
+  'feedback.sent': tr('отправил(а) фидбэк родителям'),
+  'feedback.resend': tr('повторно отправил(а) фидбэк'),
 };
 
 /** Auth events are about the person themself — no object badge. */
@@ -113,39 +114,39 @@ const SELF_ACTIONS = new Set([
 ]);
 
 const SETTING_LABEL: Record<string, string> = {
-  'center.name': 'Название центра',
-  'ai.enabled': 'ИИ-помощник',
-  'center.requisites': 'Реквизиты',
-  'admins.maxActive': 'Максимум администраторов',
-  'invite.ttlHours': 'Срок приглашения',
-  'auth.maxFailedAttempts': 'Неверных паролей до блокировки',
-  'auth.lockMinutes': 'Блокировка входа',
-  'auth.otpEnabled': 'Вход по коду',
-  'auth.registrationEnabled': 'Саморегистрация родителей',
-  'methodology.releaseHoursBefore': 'Открытие методики до урока',
-  'methodology.maxPagesPerMinute': 'Порог подозрительной активности',
-  'methodology.watermarkTemplate': 'Водяной знак',
-  'attendance.mentorEditHours': 'Окно правки отметок',
-  'attendance.alertConsecutiveAbsences': 'Пропусков подряд до тревоги',
-  'payments.defaultDueDay': 'Срок оплаты',
-  'payments.reminderDaysBefore': 'Напоминания до срока',
-  'payments.remindOnOverdue': 'Напоминание после просрочки',
-  'payments.methods': 'Способы оплаты',
-  'payments.instructions': 'Как оплатить',
-  'recalc.excusedAbsence': 'Перерасчёт: уважительный пропуск',
-  'recalc.unexcusedAbsence': 'Перерасчёт: пропуск без причины',
-  'recalc.midMonthJoin': 'Перерасчёт: приход в середине месяца',
-  'notifications.quietFrom': 'Тихие часы с',
-  'notifications.quietTo': 'Тихие часы до',
-  'contracts.expiryReminderDays': 'Предупреждение о конце договора',
-  'chat.maxAttachmentMb': 'Размер вложений в чате',
-  'feedback.templates': 'Шаблоны фидбэка',
-  'tasks.dueSoonHours': 'Задача «скоро срок»',
-  'expenses.categories': 'Категории расходов',
+  'center.name': tr('Название центра'),
+  'ai.enabled': tr('ИИ-помощник'),
+  'center.requisites': tr('Реквизиты'),
+  'admins.maxActive': tr('Максимум администраторов'),
+  'invite.ttlHours': tr('Срок приглашения'),
+  'auth.maxFailedAttempts': tr('Неверных паролей до блокировки'),
+  'auth.lockMinutes': tr('Блокировка входа'),
+  'auth.otpEnabled': tr('Вход по коду'),
+  'auth.registrationEnabled': tr('Саморегистрация родителей'),
+  'methodology.releaseHoursBefore': tr('Открытие методики до урока'),
+  'methodology.maxPagesPerMinute': tr('Порог подозрительной активности'),
+  'methodology.watermarkTemplate': tr('Водяной знак'),
+  'attendance.mentorEditHours': tr('Окно правки отметок'),
+  'attendance.alertConsecutiveAbsences': tr('Пропусков подряд до тревоги'),
+  'payments.defaultDueDay': tr('Срок оплаты'),
+  'payments.reminderDaysBefore': tr('Напоминания до срока'),
+  'payments.remindOnOverdue': tr('Напоминание после просрочки'),
+  'payments.methods': tr('Способы оплаты'),
+  'payments.instructions': tr('Как оплатить'),
+  'recalc.excusedAbsence': tr('Перерасчёт: уважительный пропуск'),
+  'recalc.unexcusedAbsence': tr('Перерасчёт: пропуск без причины'),
+  'recalc.midMonthJoin': tr('Перерасчёт: приход в середине месяца'),
+  'notifications.quietFrom': tr('Тихие часы с'),
+  'notifications.quietTo': tr('Тихие часы до'),
+  'contracts.expiryReminderDays': tr('Предупреждение о конце договора'),
+  'chat.maxAttachmentMb': tr('Размер вложений в чате'),
+  'feedback.templates': tr('Шаблоны фидбэка'),
+  'tasks.dueSoonHours': tr('Задача «скоро срок»'),
+  'expenses.categories': tr('Категории расходов'),
 };
 
 const FILTERS: { value: string; label: string }[] = [
-  { value: '', label: 'Все объекты' },
+  { value: '', label: tr('Все объекты') },
   ...Object.entries(ENTITY).map(([value, label]) => ({ value, label: label[0].toUpperCase() + label.slice(1) })),
 ];
 
@@ -231,12 +232,12 @@ export default function AuditPage() {
   return (
     <>
       <PageHeader
-        title="Журнал аудита"
-        description="Кто, что и когда менял: деньги, договоры, группы, доступы, методика, настройки. Записи нельзя изменить или удалить."
+        title={tr('Журнал аудита')}
+        description={tr('Кто, что и когда менял: деньги, договоры, группы, доступы, методика, настройки. Записи нельзя изменить или удалить.')}
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Сотрудник или действие" className="w-full sm:w-64" />
-        <NativeSelect value={entityType} onChange={(e) => setEntityType(e.target.value)} className="w-full sm:w-52" aria-label="Объект">
+        <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Сотрудник или действие')} className="w-full sm:w-64" />
+        <NativeSelect value={entityType} onChange={(e) => setEntityType(e.target.value)} className="w-full sm:w-52" aria-label={tr('Объект')}>
           {FILTERS.map((f) => (
             <option key={f.value} value={f.value}>
               {f.label}
@@ -244,9 +245,9 @@ export default function AuditPage() {
           ))}
         </NativeSelect>
         <div className="flex w-full items-center gap-2 sm:w-auto">
-          <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} aria-label="С даты" className="sm:w-40" />
+          <Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} aria-label={tr('С даты')} className="sm:w-40" />
           <span className="text-fg-subtle">—</span>
-          <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} aria-label="По дату" className="sm:w-40" />
+          <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} aria-label={tr('По дату')} className="sm:w-40" />
         </div>
       </div>
 
@@ -256,7 +257,7 @@ export default function AuditPage() {
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : list.data.items.length === 0 ? (
         <Card>
-          <EmptyState icon={<History />} title="Записей нет" description="За выбранный период и с этими фильтрами никто ничего не менял." />
+          <EmptyState icon={<History />} title={tr('Записей нет')} description={tr('За выбранный период и с этими фильтрами никто ничего не менял.')} />
         </Card>
       ) : (
         <>
@@ -282,10 +283,10 @@ function Row({ r }: { r: AuditRow }) {
   return (
     <div className="px-4 py-3 sm:px-5">
       <div className="flex items-start gap-3">
-        <Avatar name={r.actorName ?? 'Система'} size={34} />
+        <Avatar name={r.actorName ?? tr('Система')} size={34} />
         <div className="min-w-0 flex-1">
           <div className="text-sm text-fg">
-            <span className="font-semibold">{r.actorName ?? 'Система'}</span> <span className="text-fg-muted">{describe(r)}</span>{' '}
+            <span className="font-semibold">{r.actorName ?? tr('Система')}</span> <span className="text-fg-muted">{describe(r)}</span>{' '}
             {!SELF_ACTIONS.has(r.action) && (
               <>
                 <Badge size="sm" tone="outline">
@@ -303,7 +304,7 @@ function Row({ r }: { r: AuditRow }) {
               ))}
             {!title && link && (
               <Link to={link} className="text-primary hover:underline">
-                открыть
+                {tr('открыть')}
               </Link>
             )}
           </div>
@@ -318,7 +319,7 @@ function Row({ r }: { r: AuditRow }) {
             onClick={() => setOpen((v) => !v)}
             className="grid size-8 shrink-0 place-items-center rounded-lg text-fg-subtle hover:bg-surface-2 hover:text-fg"
             aria-expanded={open}
-            aria-label="Подробности"
+            aria-label={tr('Подробности')}
           >
             <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
           </button>
@@ -337,11 +338,11 @@ function Details({ data }: { data: Record<string, unknown> }) {
     return (
       <div className="ml-[46px] mt-2 grid gap-2 text-xs sm:grid-cols-2">
         <div className="rounded-lg bg-danger-soft/50 p-2.5">
-          <div className="mb-1 font-semibold text-fg-muted">Было</div>
+          <div className="mb-1 font-semibold text-fg-muted">{tr('Было')}</div>
           <pre className="whitespace-pre-wrap break-words font-mono text-fg">{fmt(data.before)}</pre>
         </div>
         <div className="rounded-lg bg-success-soft/60 p-2.5">
-          <div className="mb-1 font-semibold text-fg-muted">Стало</div>
+          <div className="mb-1 font-semibold text-fg-muted">{tr('Стало')}</div>
           <pre className="whitespace-pre-wrap break-words font-mono text-fg">{fmt(data.after)}</pre>
         </div>
       </div>

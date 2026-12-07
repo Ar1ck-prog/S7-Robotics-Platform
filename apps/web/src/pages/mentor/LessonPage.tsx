@@ -11,11 +11,12 @@ import { useUser } from '@/lib/auth';
 import { useDay, useWorkspace } from '@/lib/classwork';
 import { relativeDay, time } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 const SECTIONS = [
-  { id: 'attendance', label: 'Посещаемость' },
-  { id: 'methodology', label: 'Методика' },
-  { id: 'feedback', label: 'Фидбэк' },
+  { id: 'attendance', label: tr('Посещаемость') },
+  { id: 'methodology', label: tr('Методика') },
+  { id: 'feedback', label: tr('Фидбэк') },
 ] as const;
 
 /**
@@ -43,11 +44,11 @@ function PickToday({ base }: { base: string }) {
     <Card>
       <EmptyState
         icon={<CalendarX2 />}
-        title="Сегодня занятий нет"
-        description="Ближайшие уроки — в расписании."
+        title={tr('Сегодня занятий нет')}
+        description={tr('Ближайшие уроки — в расписании.')}
         action={
           <Button asChild variant="secondary">
-            <Link to="/mentor/schedule">Открыть расписание</Link>
+            <Link to="/mentor/schedule">{tr('Открыть расписание')}</Link>
           </Button>
         }
       />
@@ -94,13 +95,13 @@ function Lesson({ lessonId, base }: { lessonId: string; base: string }) {
             to={base.startsWith('/admin') ? '/admin/schedule' : '/mentor'}
             className="inline-flex items-center gap-1 text-sm font-semibold text-fg-muted hover:text-fg"
           >
-            <ChevronLeft className="size-4" /> {base.startsWith('/admin') ? 'Расписание' : 'Сегодня'}
+            <ChevronLeft className="size-4" /> {base.startsWith('/admin') ? tr('Расписание') : tr('Сегодня')}
           </Link>
           <div className="flex gap-1">
             <Button
               size="icon-sm"
               variant="ghost"
-              aria-label="Предыдущее занятие группы"
+              aria-label={tr('Предыдущее занятие группы')}
               disabled={!nav.prev}
               onClick={() => nav.prev && navigate(`${base}/${nav.prev}`)}
             >
@@ -109,7 +110,7 @@ function Lesson({ lessonId, base }: { lessonId: string; base: string }) {
             <Button
               size="icon-sm"
               variant="ghost"
-              aria-label="Следующее занятие группы"
+              aria-label={tr('Следующее занятие группы')}
               disabled={!nav.next}
               onClick={() => nav.next && navigate(`${base}/${nav.next}`)}
             >
@@ -122,7 +123,7 @@ function Lesson({ lessonId, base }: { lessonId: string; base: string }) {
           <div className="min-w-0">
             <div className="text-xs font-semibold uppercase tracking-wide" style={{ color: group.courseColor }}>
               {group.courseName}
-              {lesson.programNumber && ` · урок ${lesson.programNumber}`}
+              {lesson.programNumber && tr(' · урок {0}', lesson.programNumber)}
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-[28px]">{group.name}</h1>
             {topic && <p className="mt-0.5 text-[15px] font-medium text-fg-muted">{topic}</p>}
@@ -132,21 +133,26 @@ function Lesson({ lessonId, base }: { lessonId: string; base: string }) {
               </span>
               {(group.branchName || lesson.room) && (
                 <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="size-4 text-fg-subtle" /> {[group.branchName, lesson.room && `каб. ${lesson.room}`].filter(Boolean).join(' · ')}
+                  <MapPin className="size-4 text-fg-subtle" /> {[group.branchName, lesson.room && tr('каб. {0}', lesson.room)].filter(Boolean).join(' · ')}
                 </span>
               )}
               {lesson.substitution && (
                 <Badge tone="warning" size="sm">
-                  <Repeat2 /> Замена · {lesson.mentorName}
+                  <Repeat2 /> {tr('Замена ·')} {lesson.mentorName}
                 </Badge>
               )}
-              {lesson.status === 'cancelled' && <Badge tone="danger">Отменено{lesson.cancelReason ? `: ${lesson.cancelReason}` : ''}</Badge>}
+              {lesson.status === 'cancelled' && (
+                <Badge tone="danger">
+                  {tr('Отменено')}
+                  {lesson.cancelReason ? `: ${lesson.cancelReason}` : ''}
+                </Badge>
+              )}
             </div>
           </div>
         </div>
 
         {siblings.length > 1 && (
-          <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" aria-label="Другие занятия этого дня">
+          <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" aria-label={tr('Другие занятия этого дня')}>
             {siblings.map((l) => (
               <Link
                 key={l.id}
@@ -167,7 +173,7 @@ function Lesson({ lessonId, base }: { lessonId: string; base: string }) {
       {/* section switcher */}
       <nav
         className="sticky top-14 z-20 -mx-4 mt-4 border-b border-line bg-bg/90 px-4 py-2 backdrop-blur-md sm:mx-0 sm:rounded-xl sm:border sm:px-1.5 lg:top-[68px]"
-        aria-label="Разделы урока"
+        aria-label={tr('Разделы урока')}
       >
         <div className="grid grid-cols-3 gap-1">
           {SECTIONS.map((s) => (
@@ -194,11 +200,11 @@ function Lesson({ lessonId, base }: { lessonId: string; base: string }) {
           <AttendanceSection ws={ws.data} />
         </section>
         <section id="methodology" className="scroll-mt-32">
-          <h2 className="mb-3 text-lg font-bold">Методика урока</h2>
+          <h2 className="mb-3 text-lg font-bold">{tr('Методика урока')}</h2>
           <MethodologySection state={ws.data.methodology} lessonId={lesson.id} />
         </section>
         <section id="feedback" className="scroll-mt-32">
-          <h2 className="mb-3 text-lg font-bold">Фидбэк</h2>
+          <h2 className="mb-3 text-lg font-bold">{tr('Фидбэк')}</h2>
           <FeedbackSection key={`${lesson.id}-${ws.data.feedback.sentAt ?? ''}`} ws={ws.data} />
         </section>
       </div>

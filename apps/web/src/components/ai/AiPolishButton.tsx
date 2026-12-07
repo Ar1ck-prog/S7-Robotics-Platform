@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { api, ApiError } from '@/lib/api';
 import { useAi } from '@/lib/ai';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 /**
  * «Сделать красиво»: the mentor jots a few words, the assistant turns them into a warm report.
@@ -31,9 +32,9 @@ export function AiPolishButton({
     onSuccess: (r) => {
       const before = text;
       onResult(r.text);
-      toast.success('Готово — проверьте текст перед отправкой', { action: { label: 'Вернуть', onClick: () => onResult(before) }, duration: 8000 });
+      toast.success(tr('Готово — проверьте текст перед отправкой'), { action: { label: tr('Вернуть'), onClick: () => onResult(before) }, duration: 8000 });
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'ИИ сейчас недоступен'),
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : tr('ИИ сейчас недоступен')),
   });
   if (!ai.enabled) return null;
   const tooShort = text.trim().length < 3;
@@ -45,10 +46,10 @@ export function AiPolishButton({
       className={cn('ai-shimmer', className)}
       loading={draft.isPending}
       disabled={tooShort}
-      title={tooShort ? 'Напишите пару слов — ИИ превратит их в отчёт' : undefined}
+      title={tooShort ? tr('Напишите пару слов — ИИ превратит их в отчёт') : undefined}
       onClick={() => draft.mutate()}
     >
-      <WandSparkles /> {draft.isPending ? 'Пишу…' : 'Сделать красиво'}
+      <WandSparkles /> {draft.isPending ? tr('Пишу…') : tr('Сделать красиво')}
     </Button>
   );
 }

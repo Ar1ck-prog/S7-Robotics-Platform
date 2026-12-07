@@ -115,28 +115,53 @@ export class DemoAiEngine extends AiEngine {
     const debtors = num(/Должники с просрочкой: (\d+)/);
     const leads = num(/ждут ответа больше суток (\d+)/);
     const absent = num(/несколько занятий подряд: (\d+)/);
+    const lang = /Язык ответа: (казах|англ)/.exec(p.system)?.[1];
+    const T = lang === 'казах' ? DEMO_KK : lang === 'англ' ? DEMO_EN : DEMO_RU;
     return schema.parse({
-      headline: 'Демо-сводка: так будет выглядеть утренний разбор от ИИ',
+      headline: T.headline,
       items: [
-        {
-          tone: debtors ? 'danger' : 'success',
-          title: 'Оплаты',
-          text: debtors ? `Просрочка у ${debtors} семей — стоит напомнить сегодня.` : 'Просроченных оплат нет.',
-          link: '/admin/finance',
-        },
-        {
-          tone: leads ? 'warning' : 'info',
-          title: 'Заявки',
-          text: leads ? `${leads} заявок ждут ответа больше суток.` : 'Все новые заявки в работе.',
-          link: '/admin/leads',
-        },
-        {
-          tone: absent ? 'warning' : 'success',
-          title: 'Посещаемость',
-          text: absent ? `${absent} детей пропускают подряд — позвоните родителям.` : 'Пропусков подряд нет.',
-          link: '/admin',
-        },
+        { tone: debtors ? 'danger' : 'success', title: T.payTitle, text: debtors ? T.pay(debtors) : T.payOk, link: '/admin/finance' },
+        { tone: leads ? 'warning' : 'info', title: T.leadTitle, text: leads ? T.lead(leads) : T.leadOk, link: '/admin/leads' },
+        { tone: absent ? 'warning' : 'success', title: T.attTitle, text: absent ? T.att(absent) : T.attOk, link: '/admin' },
       ],
     });
   }
 }
+
+/** Demo briefing texts in the three interface languages. */
+const DEMO_RU = {
+  headline: 'Демо-сводка: так будет выглядеть утренний разбор от ИИ',
+  payTitle: 'Оплаты',
+  pay: (n: number) => `Просрочка у ${n} семей — стоит напомнить сегодня.`,
+  payOk: 'Просроченных оплат нет.',
+  leadTitle: 'Заявки',
+  lead: (n: number) => `${n} заявок ждут ответа больше суток.`,
+  leadOk: 'Все новые заявки в работе.',
+  attTitle: 'Посещаемость',
+  att: (n: number) => `${n} детей пропускают подряд — позвоните родителям.`,
+  attOk: 'Пропусков подряд нет.',
+};
+const DEMO_KK: typeof DEMO_RU = {
+  headline: 'Демо-шолу: ЖИ-дің таңғы талдауы осылай көрінеді',
+  payTitle: 'Төлемдер',
+  pay: (n) => `${n} отбасының төлемі кешіктірілген — бүгін еске салған жөн.`,
+  payOk: 'Мерзімі өткен төлемдер жоқ.',
+  leadTitle: 'Өтінімдер',
+  lead: (n) => `${n} өтінім бір тәуліктен астам жауап күтуде.`,
+  leadOk: 'Барлық жаңа өтінімдер жұмыста.',
+  attTitle: 'Қатысу',
+  att: (n) => `${n} бала қатарынан жіберіп жүр — ата-аналарына қоңырау шалыңыз.`,
+  attOk: 'Қатарынан жіберулер жоқ.',
+};
+const DEMO_EN: typeof DEMO_RU = {
+  headline: 'Demo summary: this is how the AI morning briefing will look',
+  payTitle: 'Payments',
+  pay: (n) => `${n} families are overdue — worth a reminder today.`,
+  payOk: 'No overdue payments.',
+  leadTitle: 'Leads',
+  lead: (n) => `${n} leads have waited over a day for a reply.`,
+  leadOk: 'All new leads are being handled.',
+  attTitle: 'Attendance',
+  att: (n) => `${n} children are missing lessons in a row — call their parents.`,
+  attOk: 'No repeated absences.',
+};
