@@ -118,6 +118,40 @@ docker compose exec api npm run db:admin-links:prod
 
 Методику WeDo в репозиторий не кладём: это собственность центра. Файл передаётся отдельно, импорт: `docker compose cp wedo.docx api:/tmp/wedo.docx`, затем `docker compose exec api npm run db:import-methodology:prod -- /tmp/wedo.docx --program "LEGO WeDo"`.
 
+### Менторы и ученики из таблицы
+
+Телефоны менторов и список детей тоже не лежат в репозитории (он публичный). Их передают лично, файлом.
+
+**Менторы.** Имена и филиалы менторов записаны в `center-data.ts`. Телефоны лежат в `center.local.json` (в git он не попадает):
+
+```json
+{ "mentors": [ { "fullName": "Расул", "phone": "+7 7xx xxx xx xx" } ] }
+```
+
+```bash
+docker compose cp center.local.json api:/app/apps/api/center.local.json
+docker compose exec api npm run db:center:prod          # создаст или обновит менторов
+docker compose exec api npm run db:admin-links:prod -- --mentors
+```
+
+**Ученики.** В Google-таблице откройте вкладку «Ученик» и выберите Файл → Скачать → CSV. Колонки: ФИО ученика, Программа (A/B), Группа, Телефон, Дата оплаты, Стоимость, Когда оплачен, Использовано, примечание.
+
+```bash
+docker compose cp students.csv api:/tmp/students.csv
+docker compose exec api npm run db:import-students:prod -- /tmp/students.csv --dry-run   # сначала посмотреть
+docker compose exec api npm run db:import-students:prod -- /tmp/students.csv
+docker compose exec api rm /tmp/students.csv
+```
+
+Что делает импорт с каждой строкой:
+- создаёт ребёнка и зачисляет в группу. Группу ищет по началу названия: «A1» найдёт «A1 · WeDo». Если группы нет, создаёт её в курсе из колонки «Программа»;
+- на каждый номер телефона создаёт один аккаунт родителя. У братьев и сестёр он общий;
+- создаёт активный договор с ценой и днём оплаты. «Перерасчет» и «Когда оплачен» записываются в заметку договора.
+
+Счета импорт не выставляет, чтобы родителям сразу не пришли уведомления. Они появятся 1-го числа, либо нажмите «Начислить» в «Оплатах». Если в группе детей больше, чем мест, вместимость поднимается.
+
+Повторный запуск безопасен: ребёнок, который уже есть в этой группе, пропускается. Флаг `--start 2026-12-01` задаёт дату начала (по умолчанию 1-е число текущего месяца).
+
 ### Вариант 2. Supabase как база и хранилище
 
 1. Создайте проект Supabase (регион ближе к Казахстану, например Frankfurt).

@@ -49,11 +49,17 @@ export const CENTER_COURSES = [
   { key: 'B', name: 'LEGO B · SPIKE', direction: 'LEGO', level: 'B', color: '#1E9BE6', program: 'LEGO SPIKE', lessons: 0 },
 ] as const;
 
-/** Mentors by first name (surnames and phones come later: Пользователи → edit). */
-export const CENTER_MENTORS = [
-  { fullName: 'Аружан', course: 'A' },
-  { fullName: 'Расул', course: 'B' },
-] as const;
+/**
+ * Mentors by first name and branch (index in CENTER_BRANCHES). Phones are not here: they come from center.local.json
+ * «mentors», otherwise a placeholder to replace in Пользователи. `course` makes the mentor the default one of its groups.
+ */
+export const CENTER_MENTORS: readonly { fullName: string; branch: number; course?: 'A' | 'B' }[] = [
+  { fullName: 'Аружан', branch: 0, course: 'A' },
+  { fullName: 'Расул', branch: 0, course: 'B' },
+  { fullName: 'Жұмагүл', branch: 2 },
+  { fullName: 'Асель', branch: 3 },
+  { fullName: 'Маржан', branch: 1 },
+];
 
 export const CENTER_GROUPS = [
   { name: 'A1 · WeDo', course: 'A' },
