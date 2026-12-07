@@ -22,7 +22,10 @@ async function main() {
   const ifEmpty = process.argv.includes('--if-empty');
   const ds = await new DataSource(buildDataSourceOptions()).initialize();
   try {
-    const [{ count }] = await ds.query(`SELECT count(*)::int AS count FROM students`);
+    // real courses/groups without students (after db:clean-demo + db:center) also count as data — never seed over them
+    const [{ count }] = await ds.query(
+      `SELECT ((SELECT count(*) FROM students) + (SELECT count(*) FROM groups) + (SELECT count(*) FROM courses))::int AS count`,
+    );
     if (count > 0) {
       console.log(ifEmpty ? '[seed] data already present — skipped' : '[seed] database is not empty — refusing to seed');
       if (!ifEmpty) process.exitCode = 1;

@@ -1,0 +1,65 @@
+import { cardToLesson, docxParagraphs, parseLessonCards, planStage } from './docx-import';
+
+const p = (text: string, style = '') =>
+  `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
+
+const XML = [
+  p('Программа на 96 уроков', 'Heading2'),
+  p('Уровень 1 (уроки 1–24)', 'Heading3'),
+  p('1'),
+  p('Урок 1. Улитка-фонарик', 'Heading3'),
+  ...['Тема', 'Первый робот &amp; свет', 'Цель урока', 'Собрать модель', 'Подготовить', 'Улитку, паспорта'].map((t) => p(t)),
+  p('Ход урока', 'Heading4'),
+  p('0–10. Знакомство по кругу. Учитель спрашивает, какие роботы дети видели дома, на улице и в магазине.'),
+  p('22–32. Игра «Найди деталь».'),
+  p('62–72. Сделай сам.'),
+  p('72–82. Игра «Цветная эстафета».'),
+  p('Сделай сам', 'Heading4'),
+  p('Достроить раковину.'),
+  p('Игра', 'Heading4'),
+  p('«Цветная эстафета». Кто первым поменял цвет, получает очко.'),
+  p('Как привлекаем новых учеников', 'Heading4'),
+  p('Видео родителям. Домашнее задание-секрет: найти дома предмет с мотором. Конец.'),
+  p('Урок 2. Вентилятор', 'Heading3'),
+  p('Тема'),
+  p('Мощность мотора'),
+  p('Работа с родителями', 'Heading1'),
+  p('Не урок'),
+].join('');
+
+describe('methodology .docx import', () => {
+  const cards = parseLessonCards(docxParagraphs(XML));
+
+  it('finds lesson cards and their label/value fields, ignoring the overview', () => {
+    expect(cards.map((c) => [c.number, c.title])).toEqual([
+      [1, 'Улитка-фонарик'],
+      [2, 'Вентилятор'],
+    ]);
+    expect(cards[0].fields['Тема']).toBe('Первый робот & свет');
+    expect(cards[1].sections).toEqual([]);
+  });
+
+  it('turns the timed plan into stages and hangs sections on the matching stage', () => {
+    const l = cardToLesson(cards[0]);
+    expect(l.plan.map((s) => [s.title, s.minutes])).toEqual([
+      ['Знакомство по кругу', 10],
+      ['Игра «Найди деталь»', 10],
+      ['Сделай сам', 10],
+      ['Игра «Цветная эстафета»', 10],
+    ]);
+    expect(l.plan[0].description).toMatch(/^Учитель спрашивает/);
+    expect(l.plan[2].description).toBe('Сделай сам: Достроить раковину.');
+    expect(l.plan[3].description).toMatch(/^Игра: «Цветная эстафета»/);
+    expect(l.plan[1].description).toBeUndefined();
+    expect(l.goals).toContain('Тема: Первый робот & свет\nЦель: Собрать модель');
+    expect(l.goals).toContain('Как привлекаем новых учеников:\nВидео родителям.');
+    expect(l.equipment).toBe('Подготовить: Улитку, паспорта');
+    expect(l.parentSummary).toBe('Первый робот & свет');
+    expect(l.homework).toBe('найти дома предмет с мотором.');
+  });
+
+  it('reads plan lines with any dash and leaves other lines out', () => {
+    expect(planStage('45-50. Пауза.')).toEqual({ title: 'Пауза', minutes: 5 });
+    expect(planStage('Просто текст')).toBeNull();
+  });
+});

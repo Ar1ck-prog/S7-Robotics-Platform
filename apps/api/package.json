@@ -17,6 +17,10 @@
     "db:seed:prod": "node dist/database/seed/run-seed.js",
     "db:center": "ts-node src/database/setup-center.ts",
     "db:center:prod": "node dist/database/setup-center.js",
+    "db:clean-demo": "ts-node src/database/clean-demo.ts",
+    "db:clean-demo:prod": "node dist/database/clean-demo.js",
+    "db:import-methodology": "ts-node src/database/import-methodology.ts",
+    "db:import-methodology:prod": "node dist/database/import-methodology.js",
     "test": "jest --config jest.config.js",
     "test:e2e": "jest --config test/jest-e2e.config.js --runInBand"
   },
@@ -43,6 +47,7 @@
     "class-validator": "^0.14.2",
     "cookie-parser": "^1.4.7",
     "exceljs": "^4.4.0",
+    "fflate": "^0.8.4",
     "helmet": "^8.3.0",
     "ioredis": "^5.6.1",
     "multer": "^2.0.2",
