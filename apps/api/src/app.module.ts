@@ -17,6 +17,7 @@ import { MethodologyModule } from './methodology/methodology.module';
 import { ClassworkModule } from './classwork/classwork.module';
 import { ParentModule } from './parent/parent.module';
 import { ChatModule } from './chat/chat.module';
+import { TasksModule } from './tasks/tasks.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { QueueModule } from './queue/queue.module';
 import { SettingsModule } from './settings/settings.module';
@@ -44,6 +45,7 @@ import { StorageModule } from './storage/storage.module';
     ClassworkModule,
     ParentModule,
     ChatModule,
+    TasksModule,
   ],
   controllers: [HealthController, MeController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, { provide: APP_GUARD, useExisting: AuthGuard }, BootstrapAdminService],

@@ -12,6 +12,7 @@ import { buildDataSourceOptions } from '../data-source';
 import { DEMO_PHONES, seedCenter, seedLessons, seedStudents, seedUsers } from './center.seed';
 import { seedChats } from './chat.seed';
 import { seedClasswork } from './classwork.seed';
+import { seedTasks } from './tasks.seed';
 import { seedMethodology } from './methodology.seed';
 import { rng, type SeedContext } from './seed-context';
 
@@ -47,6 +48,7 @@ async function main() {
       await seedMethodology(ctx);
       await seedClasswork(ctx);
       await seedChats(ctx);
+      await seedTasks(ctx);
     });
     console.log('[seed] done');
     console.log(`  admin  ${DEMO_PHONES.admin}  (password from BOOTSTRAP_ADMIN_PASSWORD if it existed, else ${password})`);
