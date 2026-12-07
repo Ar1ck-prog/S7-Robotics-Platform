@@ -3,11 +3,11 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as argon2 from 'argon2';
 import { randomUUID } from 'node:crypto';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { DataSource, IsNull, Not, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { Actor } from '../common/actor';
 import { randomToken, sha256 } from '../common/crypto';
-import { normalizePhone } from '../common/phone';
+import { isPlaceholderPhone, normalizePhone } from '../common/phone';
 import { loadEnv } from '../config/env';
 import { SettingsService } from '../settings/settings.service';
 import { AdminLimitService } from '../users/admin-limit.service';
@@ -172,7 +172,10 @@ export class AuthService {
       purpose: invite.purpose,
       fullName: invite.user.fullName,
       role: invite.user.role,
-      phone: invite.user.phone,
+      // a placeholder number is nobody's login: the invitation asks for the real one
+      phone: isPlaceholderPhone(invite.user.phone) ? null : invite.user.phone,
+      email: invite.user.email,
+      needsPhone: invite.purpose === InvitePurpose.INVITE && isPlaceholderPhone(invite.user.phone),
       expiresAt: invite.expiresAt,
       requiresConsent: invite.purpose === InvitePurpose.INVITE && !invite.user.consentAt,
     };
@@ -188,9 +191,30 @@ export class AuthService {
     if (user.role === Role.ADMIN && user.status !== UserStatus.ACTIVE) {
       await this.adminLimit.assertCanActivate(user.id);
     }
+    // on an invitation the person confirms their own contacts: phone (login) and email
+    const contacts: Partial<User> = {};
+    if (invite.purpose === InvitePurpose.INVITE) {
+      if (dto.phone !== undefined && dto.phone !== '') {
+        const phone = normalizePhone(dto.phone);
+        if (!phone || isPlaceholderPhone(phone)) throw new BadRequestException('Укажите номер в формате +7 7XX XXX XX XX');
+        if (phone !== user.phone) {
+          if (await this.users.exists({ where: { phone, id: Not(user.id) } })) throw new BadRequestException('Этот номер уже занят другим аккаунтом');
+          contacts.phone = phone;
+        }
+      } else if (isPlaceholderPhone(user.phone)) {
+        throw new BadRequestException('Укажите свой номер телефона — он будет логином');
+      }
+      if (dto.email !== undefined) {
+        const email = dto.email?.trim().toLowerCase() || null;
+        if (email && email !== user.email && (await this.users.exists({ where: { email, id: Not(user.id) } })))
+          throw new BadRequestException('Этот email уже занят другим аккаунтом');
+        contacts.email = email;
+      }
+    }
     const passwordHash = await AuthService.hashPassword(dto.password);
     await this.ds.transaction(async (m) => {
       await m.update(User, user.id, {
+        ...contacts,
         passwordHash,
         status: UserStatus.ACTIVE,
         failedLoginCount: 0,
@@ -201,7 +225,9 @@ export class AuthService {
     });
     await this.revokeAllSessions(user.id);
     const actor = { ...this.asActor(user), ip: meta.ip };
-    await this.audit.log(actor, invite.purpose === InvitePurpose.INVITE ? 'user.invite_accepted' : 'user.password_reset', 'user', user.id);
+    await this.audit.log(actor, invite.purpose === InvitePurpose.INVITE ? 'user.invite_accepted' : 'user.password_reset', 'user', user.id, {
+      changed: Object.keys(contacts),
+    });
     const fresh = await this.users.findOneOrFail({ where: { id: user.id } });
     return this.issueSession(fresh, meta, randomUUID());
   }

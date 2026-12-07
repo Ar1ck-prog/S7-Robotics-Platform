@@ -17,3 +17,10 @@ export function formatPhone(p: string): string {
   if (d.length !== 11) return p;
   return `+${d[0]} ${d.slice(1, 4)} ${d.slice(4, 7)} ${d.slice(7, 9)} ${d.slice(9, 11)}`;
 }
+
+/**
+ * Accounts created before the person's real number is known get +7 000 000 …: such a number is never a login,
+ * and the invitation asks the person to enter their own.
+ */
+export const PLACEHOLDER_PHONE_PREFIX = '+7000000';
+export const isPlaceholderPhone = (p: string | null | undefined) => !!p && p.startsWith(PLACEHOLDER_PHONE_PREFIX);

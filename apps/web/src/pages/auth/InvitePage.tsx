@@ -7,7 +7,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/data';
-import { Checkbox, Field, PasswordInput } from '@/components/ui/form';
+import { formatPhoneInput, PhoneInput, phoneComplete } from '@/components/auth/otp';
+import { Checkbox, Field, Input, PasswordInput } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/surface';
 import { api, ApiError } from '@/lib/api';
 import { homeFor, useAuth } from '@/lib/auth';
@@ -20,7 +21,11 @@ interface InviteInfo {
   purpose: 'invite' | 'reset';
   fullName: string;
   role: Role;
-  phone: string;
+  /** null while the account has a placeholder number */
+  phone: string | null;
+  email?: string | null;
+  /** the person must enter their own number (it becomes the login) */
+  needsPhone?: boolean;
   expiresAt: string;
   requiresConsent: boolean;
 }
@@ -54,6 +59,14 @@ export function InvitePage() {
   const pw = watch('password') ?? '';
   const consent = watch('consent');
   const s = strength(pw);
+  const [tel, setTel] = React.useState('');
+  const [email, setEmail] = React.useState('');
+  const isInvite = info.data?.purpose === 'invite';
+  React.useEffect(() => {
+    if (!info.data) return;
+    setTel(info.data.phone ? formatPhoneInput(info.data.phone) : '');
+    setEmail(info.data.email ?? '');
+  }, [info.data]);
 
   const onSubmit = handleSubmit(async (v) => {
     setError(null);
@@ -61,10 +74,14 @@ export function InvitePage() {
       setError(tr('Отметьте согласие на обработку персональных данных'));
       return;
     }
+    if (isInvite && !phoneComplete(tel)) {
+      setError(tr('Укажите свой номер телефона — он будет логином'));
+      return;
+    }
     try {
       const res = await api<{ accessToken: string; user: User }>(`/auth/invite/${token}/accept`, {
         method: 'POST',
-        body: { password: v.password, consent: v.consent },
+        body: { password: v.password, consent: v.consent, ...(isInvite ? { phone: tel, email: email.trim() || null } : {}) },
       });
       acceptSession(res);
       navigate(homeFor(res.user.role), { replace: true });
@@ -105,13 +122,28 @@ export function InvitePage() {
                 {info.data.purpose === 'invite' ? tr('Здравствуйте, {0}!', info.data.fullName.split(' ')[0]) : tr('Новый пароль')}
               </h1>
               <p className="mt-2 text-[15px] text-fg-muted">
-                {info.data.purpose === 'invite' ? tr('Придумайте пароль, чтобы активировать аккаунт.') : tr('Задайте новый пароль для входа.')} {tr('Логин —')}{' '}
-                <span className="font-semibold text-fg">{phone(info.data.phone)}</span>.
+                {info.data.purpose === 'invite' ? (
+                  tr('Проверьте свой телефон и почту и придумайте пароль — так вы активируете аккаунт.')
+                ) : (
+                  <>
+                    {tr('Задайте новый пароль для входа.')} {tr('Логин —')} <span className="font-semibold text-fg">{phone(info.data.phone)}</span>.
+                  </>
+                )}
               </p>
             </div>
             <form onSubmit={onSubmit} className="mt-8 grid gap-4" noValidate>
+              {isInvite && (
+                <>
+                  <Field label={tr('Ваш телефон')} htmlFor="tel" hint={tr('Это ваш логин. Пароль восстанавливается по нему.')} required>
+                    <PhoneInput id="tel" value={tel} onValueChange={setTel} autoFocus={!!info.data.needsPhone} />
+                  </Field>
+                  <Field label={tr('Email')} htmlFor="email" hint={tr('Необязательно: можно входить и по нему')}>
+                    <Input id="email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@mail.kz" />
+                  </Field>
+                </>
+              )}
               <Field label={tr('Пароль')} htmlFor="pw" error={formState.errors.password?.message}>
-                <PasswordInput id="pw" autoComplete="new-password" autoFocus aria-invalid={!!formState.errors.password} {...register('password')} />
+                <PasswordInput id="pw" autoComplete="new-password" autoFocus={!info.data.needsPhone} aria-invalid={!!formState.errors.password} {...register('password')} />
                 <div className="mt-1 grid grid-cols-4 gap-1" aria-hidden>
                   {[0, 1, 2, 3].map((i) => (
                     <span

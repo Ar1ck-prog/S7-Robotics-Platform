@@ -1271,7 +1271,6 @@
  "Восстановление пароля": "Password recovery",
  "Здравствуйте, {0}!": "Hello, {0}!",
  "Новый пароль": "New password",
- "Придумайте пароль, чтобы активировать аккаунт.": "Create a password to activate your account.",
  "Задайте новый пароль для входа.": "Set a new password to sign in.",
  "Логин —": "Login —",
  "Пароль": "Password",
@@ -1885,5 +1884,14 @@
  "Куда переместить?": "Where to move it?",
  "Сообщение о поломке отправляется отдельно": "Problem reports are sent separately",
  "Сообщение не найдено": "Report not found",
- "Задайте вопрос…": "Ask a question…"
+ "Задайте вопрос…": "Ask a question…",
+ "Укажите свой номер телефона — он будет логином": "Enter your own phone number — it will be your login",
+ "Проверьте свой телефон и почту и придумайте пароль — так вы активируете аккаунт.": "Check your phone and email and choose a password — this activates your account.",
+ "Ваш телефон": "Your phone",
+ "Это ваш логин. Пароль восстанавливается по нему.": "This is your login. Your password is recovered through it.",
+ "Email": "Email",
+ "Необязательно: можно входить и по нему": "Optional: you can sign in with it too",
+ "Укажите номер в формате +7 7XX XXX XX XX": "Enter the number as +7 7XX XXX XX XX",
+ "Этот номер уже занят другим аккаунтом": "This number is already used by another account",
+ "Этот email уже занят другим аккаунтом": "This email is already used by another account"
 }

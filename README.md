@@ -88,14 +88,35 @@ npm run dev:worker              # очереди: конвертация мат�
 
 ```bash
 cp .env.example .env
-# обязательно: APP_URL, CORS_ORIGINS, JWT_ACCESS_SECRET, POSTGRES_PASSWORD,
-# STORAGE_SECRET_KEY, BOOTSTRAP_ADMIN_PHONE / BOOTSTRAP_ADMIN_PASSWORD
+# обязательно: APP_URL (адрес сайта, из него строятся ссылки), CORS_ORIGINS, JWT_ACCESS_SECRET,
+# POSTGRES_PASSWORD, STORAGE_SECRET_KEY
 docker compose up --build -d
 ```
 
-Поднимутся Postgres, Redis, MinIO, API (миграции применяются при старте), worker, web (статическая сборка в nginx) и общий nginx на порту `HTTP_PORT` (80). Первый админ создаётся из `BOOTSTRAP_ADMIN_*`, если админов ещё нет. HTTPS лучше терминировать перед nginx (Caddy, Cloudflare, certbot) и выставить `COOKIE_SECURE=true`.
+Поднимутся Postgres, Redis, MinIO, API (миграции применяются при старте), worker, web (статическая сборка в nginx) и общий nginx на порту `HTTP_PORT` (80). HTTPS лучше терминировать перед nginx (Caddy, Cloudflare, certbot) и выставить `COOKIE_SECURE=true`.
 
 Резервные копии: `docker compose exec postgres pg_dump -U s7 s7_platform > backup.sql` по cron и том `minio_data`.
+
+### Первый запуск: центр и аккаунты админов
+
+Паролей и номеров админов в репозитории нет. Каждый админ сам заходит по личной одноразовой ссылке и вводит свой телефон (это логин), почту и пароль.
+
+```bash
+# 1. филиалы, курсы, группы, программы и админы-партнёры из apps/api/src/database/center-data.ts
+docker compose exec api npm run db:center:prod
+# 2. личные ссылки (действуют 7 дней, каждая открывает один аккаунт)
+docker compose exec api npm run db:admin-links:prod
+```
+
+Команда печатает «имя — ссылка». Отправьте каждому его ссылку лично, не в общий чат. Человек открывает ссылку, вводит свой номер, email и пароль, и аккаунт готов. Флаги команды:
+- `--mentors` — ссылки ещё и менторам;
+- `--name Арлан` — только одному человеку;
+- `--all` — новые ссылки и тем, кто уже активен: например, человек потерял доступ или хочет сменить номер;
+- `--days 3` — другой срок жизни ссылки.
+
+Потом ссылку можно выдать и из интерфейса: «Пользователи» → «Пригласить снова».
+
+Методику WeDo в репозиторий не кладём: это собственность центра. Файл передаётся отдельно, импорт: `docker compose cp wedo.docx api:/tmp/wedo.docx`, затем `docker compose exec api npm run db:import-methodology:prod -- /tmp/wedo.docx --program "LEGO WeDo"`.
 
 ### Вариант 2. Supabase как база и хранилище
 
