@@ -10,12 +10,17 @@ import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 import { RefreshToken, UserInvite } from './auth-token.entity';
+import { Lead } from '../leads/lead.entity';
+import { OtpCode } from './otp.entity';
+import { OtpSenderService } from './otp-sender.service';
+import { OtpService } from './otp.service';
+import { TelegramController, TelegramService } from './telegram';
 
 /** Accounts, sessions, invitations. Global so other modules can inject the User repo & guard deps. */
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, RefreshToken, UserInvite]),
+    TypeOrmModule.forFeature([User, RefreshToken, UserInvite, OtpCode, Lead]),
     JwtModule.registerAsync({
       global: true,
       useFactory: () => {
@@ -24,8 +29,8 @@ import { RefreshToken, UserInvite } from './auth-token.entity';
       },
     }),
   ],
-  controllers: [AuthController, UsersController],
-  providers: [AuthService, UsersService, AdminLimitService, AuthGuard],
-  exports: [AuthService, UsersService, AdminLimitService, AuthGuard, TypeOrmModule],
+  controllers: [AuthController, UsersController, TelegramController],
+  providers: [AuthService, UsersService, AdminLimitService, AuthGuard, OtpService, OtpSenderService, TelegramService],
+  exports: [AuthService, UsersService, AdminLimitService, AuthGuard, OtpSenderService, TypeOrmModule],
 })
 export class IdentityModule {}

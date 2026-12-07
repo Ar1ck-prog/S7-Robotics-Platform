@@ -9,7 +9,9 @@ import { CurrentUser, Public } from '../common/decorators';
 import { loadEnv } from '../config/env';
 import { toPublicUser, User } from '../users/user.entity';
 import { clientIp } from './auth.guard';
-import { AcceptInviteDto, ChangePasswordDto, LoginDto } from './auth.dto';
+import { AcceptInviteDto, LoginDto, OtpRequestDto, OtpVerifyDto, RegisterDto, SetPasswordDto } from './auth.dto';
+import { OtpPurpose } from './otp.entity';
+import { OtpService } from './otp.service';
 import { AuthService, IssuedSession } from './auth.service';
 
 export const REFRESH_COOKIE = 's7_refresh';
@@ -21,6 +23,7 @@ export class AuthController {
 
   constructor(
     private readonly auth: AuthService,
+    private readonly otp: OtpService,
     @InjectRepository(User) private readonly users: Repository<User>,
   ) {}
 
@@ -72,12 +75,13 @@ export class AuthController {
   @ApiBearerAuth()
   @Get('me')
   async me(@CurrentUser() actor: Actor) {
-    return toPublicUser(await this.users.findOneOrFail({ where: { id: actor.id } }));
+    const user = await this.users.createQueryBuilder('u').addSelect('u.passwordHash').where('u.id = :id', { id: actor.id }).getOneOrFail();
+    return { ...toPublicUser(user), hasPassword: !!user.passwordHash, telegramLinked: !!user.telegramChatId };
   }
 
   @ApiBearerAuth()
   @Patch('me/password')
-  changePassword(@CurrentUser() actor: Actor, @Body() dto: ChangePasswordDto) {
+  changePassword(@CurrentUser() actor: Actor, @Body() dto: SetPasswordDto) {
     return this.auth.changePassword(actor, dto);
   }
 
@@ -94,5 +98,38 @@ export class AuthController {
   @HttpCode(200)
   async accept(@Param('token') token: string, @Body() dto: AcceptInviteDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     return this.respond(res, await this.auth.acceptInvite(token, dto, this.meta(req)));
+  }
+
+  // ---------- one-time codes & registration ----------
+
+  /** What the login screen may offer: code login, registration, delivery channels. */
+  @Public()
+  @Get('options')
+  options() {
+    return this.otp.options();
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('otp/request')
+  @HttpCode(200)
+  requestCode(@Body() dto: OtpRequestDto, @Req() req: Request) {
+    return this.otp.request(dto.phone, dto.purpose === 'register' ? OtpPurpose.REGISTER : OtpPurpose.LOGIN, this.meta(req));
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('otp/verify')
+  @HttpCode(200)
+  async verifyCode(@Body() dto: OtpVerifyDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.respond(res, await this.otp.verifyLogin(dto.phone, dto.code, dto.consent, this.meta(req)));
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('register')
+  @HttpCode(200)
+  async register(@Body() dto: RegisterDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.respond(res, await this.otp.register(dto, this.meta(req)));
   }
 }

@@ -4,6 +4,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { FullscreenLoader, HomeRedirect, RequireAuth } from '@/components/layout/guards';
 import { InvitePage } from '@/pages/auth/InvitePage';
 import { LoginPage } from '@/pages/auth/LoginPage';
+import { RegisterPage } from '@/pages/auth/RegisterPage';
 
 const P = (factory: () => Promise<{ default: React.ComponentType }>) => {
   const C = React.lazy(factory);
@@ -28,6 +29,7 @@ const placeholder = () => import('@/pages/Placeholder');
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/register', element: <RegisterPage /> },
   { path: '/invite/:token', element: <InvitePage /> },
   { path: '/reset/:token', element: <InvitePage /> },
   { path: '/', element: <HomeRedirect /> },

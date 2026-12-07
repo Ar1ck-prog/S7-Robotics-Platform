@@ -13,7 +13,7 @@ import { SettingsService } from '../settings/settings.service';
 import { AdminLimitService } from '../users/admin-limit.service';
 import { Role, toPublicUser, User, UserStatus } from '../users/user.entity';
 import { AccessPayload } from './auth.guard';
-import { AcceptInviteDto, ChangePasswordDto, LoginDto } from './auth.dto';
+import { AcceptInviteDto, LoginDto, SetPasswordDto } from './auth.dto';
 import { InvitePurpose, RefreshToken, UserInvite } from './auth-token.entity';
 
 export interface ClientMeta {
@@ -125,7 +125,7 @@ export class AuthService {
     await this.refreshTokens.update({ userId, revokedAt: IsNull() }, { revokedAt: new Date() });
   }
 
-  private async issueSession(user: User, meta: ClientMeta, familyId: string): Promise<IssuedSession> {
+  async issueSession(user: User, meta: ClientMeta, familyId: string): Promise<IssuedSession> {
     const payload: AccessPayload = { sub: user.id, role: user.role };
     const accessToken = await this.jwt.signAsync(payload);
     const refreshToken = randomToken(48);
@@ -206,17 +206,19 @@ export class AuthService {
     return this.issueSession(fresh, meta, randomUUID());
   }
 
-  async changePassword(actor: Actor, dto: ChangePasswordDto) {
+  /** Changes the password; users who only ever logged in by code set their first password without the current one. */
+  async changePassword(actor: Actor, dto: SetPasswordDto) {
     const user = await this.users.createQueryBuilder('u').addSelect('u.passwordHash').where('u.id = :id', { id: actor.id }).getOne();
-    if (!user?.passwordHash || !(await argon2.verify(user.passwordHash, dto.currentPassword).catch(() => false))) {
+    if (!user) throw new BadRequestException('Аккаунт не найден');
+    if (user.passwordHash && !(await argon2.verify(user.passwordHash, dto.currentPassword ?? '').catch(() => false))) {
       throw new BadRequestException('Текущий пароль указан неверно');
     }
     await this.users.update(user.id, { passwordHash: await AuthService.hashPassword(dto.newPassword) });
-    await this.audit.log(actor, 'user.password_changed', 'user', user.id);
+    await this.audit.log(actor, user.passwordHash ? 'user.password_changed' : 'user.password_set', 'user', user.id);
     return { ok: true };
   }
 
-  private asActor(user: User): Actor {
+  asActor(user: User): Actor {
     return { id: user.id, role: user.role, fullName: user.fullName, phone: user.phone };
   }
 }

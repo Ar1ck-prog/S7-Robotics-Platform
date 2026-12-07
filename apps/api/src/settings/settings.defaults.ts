@@ -21,6 +21,14 @@ export const SETTINGS_DEFAULTS = {
   'invite.ttlHours': 72,
   'auth.maxFailedAttempts': 5,
   'auth.lockMinutes': 15,
+  /** Login by one-time code (SMS / Telegram). */
+  'auth.otpEnabled': true,
+  'auth.otpTtlMinutes': 5,
+  'auth.otpResendSeconds': 60,
+  'auth.otpMaxPerHour': 5,
+  'auth.otpMaxAttempts': 5,
+  /** Parents can register themselves by phone + code; admins see them as new leads. */
+  'auth.registrationEnabled': true,
 
   /** Methodology of a lesson opens for the mentor N hours before the lesson start. */
   'methodology.releaseHoursBefore': 12,

@@ -38,7 +38,20 @@ export const envSchema = z.object({
   BOOTSTRAP_ADMIN_PASSWORD: z.string().optional(),
   BOOTSTRAP_ADMIN_NAME: z.string().optional(),
 
+  /** Telegram bot: login codes and notifications for users who linked the bot. */
   TELEGRAM_BOT_TOKEN: z.string().optional(),
+  TELEGRAM_BOT_NAME: z.string().optional(),
+  TELEGRAM_WEBHOOK_SECRET: z.string().optional(),
+
+  /** SMS gateway for login codes: none | mobizon | smsc */
+  SMS_PROVIDER: z.enum(['none', 'mobizon', 'smsc']).default('none'),
+  SMS_API_KEY: z.string().optional(),
+  SMS_API_HOST: z.string().optional(),
+  SMS_LOGIN: z.string().optional(),
+  SMS_PASSWORD: z.string().optional(),
+  SMS_SENDER: z.string().optional(),
+  /** Development: return the login code in the API response so it can be shown on screen. Ignored in production. */
+  OTP_DEV_ECHO: bool.default(true),
 });
 
 export type Env = z.infer<typeof envSchema>;

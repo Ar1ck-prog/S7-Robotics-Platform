@@ -1,11 +1,12 @@
-import { useMutation } from '@tanstack/react-query';
-import { KeyRound, Moon, Sun } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, KeyRound, Moon, Send, Sun } from 'lucide-react';
+import { useAuthOptions } from '@/components/auth/otp';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { KeyValue, PageHeader } from '@/components/ui/data';
 import { Field, Input, PasswordInput, Switch } from '@/components/ui/form';
-import { Avatar, Card, CardBody, CardHeader } from '@/components/ui/surface';
+import { Avatar, Badge, Card, CardBody, CardHeader } from '@/components/ui/surface';
 import { api, ApiError } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { dateTime, phone } from '@/lib/format';
@@ -19,6 +20,24 @@ export default function ProfilePage() {
   const [fullName, setFullName] = React.useState(user.fullName);
   const [email, setEmail] = React.useState(user.email ?? '');
   const [pw, setPw] = React.useState({ current: '', next: '' });
+  const qc = useQueryClient();
+  const me = useQuery({ queryKey: ['auth-me'], queryFn: () => api<User & { hasPassword: boolean; telegramLinked: boolean }>('/auth/me') });
+  const options = useAuthOptions();
+  const hasPassword = me.data?.hasPassword ?? true;
+  const linkTg = useMutation({
+    mutationFn: () => api<{ url: string }>('/telegram/link', { method: 'POST' }),
+    onSuccess: ({ url }) => {
+      window.open(url, '_blank', 'noopener');
+      toast.info('Нажмите «Start» в Telegram, затем вернитесь сюда', { duration: 8000 });
+      // the bot links the chat within seconds
+      setTimeout(() => qc.invalidateQueries({ queryKey: ['auth-me'] }), 8000);
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Не удалось открыть Telegram'),
+  });
+  const unlinkTg = useMutation({
+    mutationFn: () => api('/telegram/link', { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['auth-me'] }),
+  });
 
   const save = useMutation({
     mutationFn: () => api<User>('/users/me', { method: 'PATCH', body: { fullName, email: email || undefined } }),
@@ -28,10 +47,11 @@ export default function ProfilePage() {
     },
   });
   const changePw = useMutation({
-    mutationFn: () => api('/auth/me/password', { method: 'PATCH', body: { currentPassword: pw.current, newPassword: pw.next } }),
+    mutationFn: () => api('/auth/me/password', { method: 'PATCH', body: { currentPassword: hasPassword ? pw.current : undefined, newPassword: pw.next } }),
     onSuccess: () => {
       setPw({ current: '', next: '' });
-      toast.success('Пароль изменён');
+      toast.success(hasPassword ? 'Пароль изменён' : 'Пароль задан — теперь можно входить и по паролю');
+      void qc.invalidateQueries({ queryKey: ['auth-me'] });
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Не удалось сменить пароль'),
   });
@@ -75,7 +95,11 @@ export default function ProfilePage() {
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="Смена пароля" icon={<KeyRound />} />
+            <CardHeader
+              title={hasPassword ? 'Смена пароля' : 'Задать пароль'}
+              description={hasPassword ? undefined : 'Вы входите по коду из SMS. Пароль — запасной способ входа.'}
+              icon={<KeyRound />}
+            />
             <CardBody>
               <form
                 className="grid gap-4 sm:grid-cols-2"
@@ -84,15 +108,17 @@ export default function ProfilePage() {
                   changePw.mutate();
                 }}
               >
-                <Field label="Текущий пароль" htmlFor="p-cur">
-                  <PasswordInput id="p-cur" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
-                </Field>
+                {hasPassword && (
+                  <Field label="Текущий пароль" htmlFor="p-cur">
+                    <PasswordInput id="p-cur" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
+                  </Field>
+                )}
                 <Field label="Новый пароль" htmlFor="p-new" hint="Минимум 8 символов">
                   <PasswordInput id="p-new" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
                 </Field>
                 <div className="sm:col-span-2">
-                  <Button type="submit" variant="secondary" loading={changePw.isPending} disabled={!pw.current || pw.next.length < 8}>
-                    Сменить пароль
+                  <Button type="submit" variant="secondary" loading={changePw.isPending} disabled={(hasPassword && !pw.current) || pw.next.length < 8}>
+                    {hasPassword ? 'Сменить пароль' : 'Задать пароль'}
                   </Button>
                 </div>
               </form>
@@ -109,6 +135,35 @@ export default function ProfilePage() {
               <KeyValue label="Согласие на обработку ПД">{user.consentAt ? dateTime(user.consentAt) : '—'}</KeyValue>
             </CardBody>
           </Card>
+          {options.data?.telegramBot && (
+            <Card>
+              <CardBody className="grid gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-9 place-items-center rounded-xl bg-[#229ED9]/12 text-[#229ED9]">
+                    <Send className="size-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="font-semibold">Telegram</div>
+                    <div className="text-[13px] text-fg-subtle">Коды для входа и уведомления — бесплатно и мгновенно</div>
+                  </div>
+                  {me.data?.telegramLinked && (
+                    <Badge tone="success" size="sm">
+                      <CheckCircle2 className="size-3" /> Подключён
+                    </Badge>
+                  )}
+                </div>
+                {me.data?.telegramLinked ? (
+                  <Button variant="ghost" size="sm" className="justify-self-start" loading={unlinkTg.isPending} onClick={() => unlinkTg.mutate()}>
+                    Отключить
+                  </Button>
+                ) : (
+                  <Button variant="secondary" size="sm" className="justify-self-start" loading={linkTg.isPending} onClick={() => linkTg.mutate()}>
+                    <Send /> Подключить Telegram
+                  </Button>
+                )}
+              </CardBody>
+            </Card>
+          )}
           <Card>
             <CardBody className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">

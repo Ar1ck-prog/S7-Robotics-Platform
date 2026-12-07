@@ -55,6 +55,10 @@ export class User extends AppBaseEntity {
 
   @Column({ type: 'varchar', length: 5, default: 'ru' })
   locale: string;
+
+  /** Telegram chat linked through the S7 bot: login codes and notifications go there. */
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  telegramChatId: string | null;
 }
 
 export type PublicUser = Omit<User, 'passwordHash' | 'failedLoginCount' | 'lockedUntil' | 'deletedAt'>;

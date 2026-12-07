@@ -1,5 +1,7 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { AppBaseEntity } from '../common/entities/base.entity';
+import type { Relation as Rel } from 'typeorm';
+import type { Program } from '../methodology/methodology.entities';
 import { User } from '../users/user.entity';
 
 @Entity('branches')
@@ -44,6 +46,11 @@ export class Course extends AppBaseEntity {
 
   @Column({ type: 'uuid', nullable: true })
   defaultProgramId: string | null;
+
+  // string target avoids a circular import with methodology.entities
+  @ManyToOne('Program', { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'default_program_id', foreignKeyConstraintName: 'FK_courses_default_program' })
+  defaultProgram?: Rel<Program> | null;
 
   @Column({ type: 'boolean', default: true })
   isActive: boolean;
@@ -100,6 +107,10 @@ export class Group extends AppBaseEntity {
   @Index()
   @Column({ type: 'uuid', nullable: true })
   programId: string | null;
+
+  @ManyToOne('Program', { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'program_id', foreignKeyConstraintName: 'FK_groups_program' })
+  program?: Rel<Program> | null;
 
   /** Program lesson number the group starts from (e.g. a group continuing mid-program). */
   @Column({ type: 'int', default: 1 })
