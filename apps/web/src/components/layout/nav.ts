@@ -1,6 +1,7 @@
 import {
   BarChart3,
   BookOpenCheck,
+  Bot,
   CalendarDays,
   ClipboardList,
   CreditCard,
@@ -12,6 +13,7 @@ import {
   LayoutGrid,
   ListChecks,
   MessagesSquare,
+  Package,
   PlayCircle,
   ReceiptText,
   ScrollText,
@@ -32,6 +34,8 @@ export interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
+  /** shorter label for the phone tab bar */
+  short?: string;
   /** key used for unread badges */
   badge?: 'chats' | 'tasks' | 'notifications';
   end?: boolean;
@@ -44,24 +48,30 @@ export interface NavSection {
 
 export const NAV: Record<Role, NavSection[]> = {
   ADMIN: [
-    { items: [{ to: '/admin', label: tr('Дашборд'), icon: Gauge, end: true }] },
+    {
+      items: [
+        { to: '/admin', label: tr('Дашборд'), icon: Gauge, end: true },
+        { to: '/admin/assistant', label: tr('ИИ-помощник'), short: tr('ИИ'), icon: Bot },
+      ],
+    },
     {
       title: tr('Центр'),
       items: [
-        { to: '/admin/students', label: tr('Ученики и семьи'), icon: UsersRound },
+        { to: '/admin/students', label: tr('Ученики и семьи'), short: tr('Ученики'), icon: UsersRound },
         { to: '/admin/leads', label: tr('Заявки'), icon: Inbox },
         { to: '/admin/groups', label: tr('Группы'), icon: LayoutGrid },
         { to: '/admin/schedule', label: tr('Расписание'), icon: CalendarDays },
         { to: '/admin/mentors', label: tr('Менторы'), icon: GraduationCap },
         { to: '/admin/tasks', label: tr('Задачи менторам'), icon: ListChecks, badge: 'tasks' },
         { to: '/admin/methodology', label: tr('Методика'), icon: BookOpenCheck },
+        { to: '/admin/inventory', label: tr('Инвентарь'), icon: Package },
         { to: '/admin/chats', label: tr('Чаты'), icon: MessagesSquare, badge: 'chats' },
       ],
     },
     {
       title: tr('Деньги'),
       items: [
-        { to: '/admin/finance', label: tr('Начисления и оплаты'), icon: CreditCard },
+        { to: '/admin/finance', label: tr('Начисления и оплаты'), short: tr('Оплаты'), icon: CreditCard },
         { to: '/admin/contracts', label: tr('Договоры'), icon: FileSignature },
         { to: '/admin/payroll', label: tr('Зарплаты'), icon: Wallet },
         { to: '/admin/expenses', label: tr('Расходы'), icon: ReceiptText },
@@ -83,7 +93,7 @@ export const NAV: Record<Role, NavSection[]> = {
         { to: '/mentor', label: tr('Сегодня'), icon: Sun, end: true },
         { to: '/mentor/lesson', label: tr('Урок'), icon: PlayCircle },
         { to: '/mentor/schedule', label: tr('Расписание'), icon: CalendarDays },
-        { to: '/mentor/groups', label: tr('Мои группы'), icon: Users },
+        { to: '/mentor/groups', label: tr('Мои группы'), short: tr('Группы'), icon: Users },
         { to: '/mentor/tasks', label: tr('Задачи'), icon: ClipboardList, badge: 'tasks' },
         { to: '/mentor/chats', label: tr('Чаты'), icon: MessagesSquare, badge: 'chats' },
         { to: '/mentor/pay', label: tr('Мои начисления'), icon: Wallet },
@@ -93,7 +103,7 @@ export const NAV: Record<Role, NavSection[]> = {
   PARENT: [
     {
       items: [
-        { to: '/parent', label: tr('Мой ребёнок'), icon: Sparkles, end: true },
+        { to: '/parent', label: tr('Мой ребёнок'), short: tr('Ребёнок'), icon: Sparkles, end: true },
         { to: '/parent/progress', label: tr('Прогресс'), icon: TrendingUp },
         { to: '/parent/schedule', label: tr('Расписание'), icon: CalendarDays },
         { to: '/parent/payments', label: tr('Оплата'), icon: FileText },
@@ -105,7 +115,7 @@ export const NAV: Record<Role, NavSection[]> = {
 
 /** Bottom tab bar on phones: at most 5 items. */
 export const MOBILE_TABS: Record<Role, string[]> = {
-  ADMIN: ['/admin', '/admin/students', '/admin/groups', '/admin/finance'],
+  ADMIN: ['/admin', '/admin/assistant', '/admin/students', '/admin/finance'],
   MENTOR: ['/mentor', '/mentor/lesson', '/mentor/groups', '/mentor/tasks', '/mentor/chats'],
   PARENT: ['/parent', '/parent/progress', '/parent/schedule', '/parent/payments', '/parent/chats'],
 };

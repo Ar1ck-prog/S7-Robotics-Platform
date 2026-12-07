@@ -16,6 +16,7 @@ import {
   Send,
   ShieldAlert,
   UserX,
+  Wrench,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -54,6 +55,7 @@ const ICONS: Record<string, { icon: LucideIcon; cls: string }> = {
   'lesson.moved': { icon: CalendarX2, cls: 'bg-warning-soft text-warning' },
   'contract.expiring': { icon: FileSignature, cls: 'bg-warning-soft text-warning' },
   'lead.new': { icon: Inbox, cls: 'bg-primary-soft text-primary-soft-fg' },
+  'inventory.report': { icon: Wrench, cls: 'bg-warning-soft text-warning' },
 };
 
 /** Notification center: everything that happened, grouped by day; a tap opens the related screen. */

@@ -1,10 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { CornerDownLeft, Inbox, Languages, LogOut, Moon, PlayCircle, Search, Sun, User as UserIcon, UserPlus, type LucideIcon } from 'lucide-react';
+import { CornerDownLeft, Inbox, Languages, LogOut, Moon, PlayCircle, Search, Sparkles, Sun, User as UserIcon, UserPlus, type LucideIcon } from 'lucide-react';
 import { Dialog as D } from 'radix-ui';
 import * as React from 'react';
 import { useNavigate } from 'react-router';
 import { Avatar } from '@/components/ui/surface';
 import { api } from '@/lib/api';
+import { useAi } from '@/lib/ai';
 import { useAuth, useUser } from '@/lib/auth';
 import type { Student } from '@/lib/domain';
 import { useTheme } from '@/lib/theme';
@@ -32,6 +33,8 @@ export function usePaletteHotkey(open: () => void) {
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      // autofill fires keydown without a key
+      if (!e.key) return;
       if ((e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey)) {
         e.preventDefault();
         open();
@@ -66,6 +69,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [active, setActive] = React.useState(0);
   const listRef = React.useRef<HTMLDivElement>(null);
   const admin = user.role === 'ADMIN';
+  const ai = useAi();
 
   React.useEffect(() => {
     const t = setTimeout(() => setDq(q.trim()), 200);
@@ -160,8 +164,15 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     // sections and actions filter on every keystroke (Enter right after typing must hit them); only the student search is debounced
     const term = q.trim();
     const filter = (list: Item[]) => (term ? list.filter((i) => matches(term, i.label, i.keywords)) : list);
-    return [...out, ...filter(pages), ...filter(actions)];
-  }, [admin, q, dq, students.data, user.role, theme, toggle, logout, go, onOpenChange]);
+    // a question rather than a place: hand it to the assistant
+    const ask: Item[] =
+      admin && ai.enabled && term.length >= 3
+        ? [{ id: 'ai-ask', group: tr('ИИ-помощник'), label: tr('Спросить ИИ: «{0}»', term), icon: Sparkles, run: () => go(`/admin/assistant?q=${encodeURIComponent(term)}`) }]
+        : [];
+    const found = [...out, ...filter(pages), ...filter(actions)];
+    // nothing matched: the question goes first; otherwise after the matches
+    return found.length ? [...found, ...ask] : ask;
+  }, [admin, ai.enabled, q, dq, students.data, user.role, theme, toggle, logout, go, onOpenChange]);
 
   React.useEffect(() => setActive(0), [q, dq, items.length]);
   React.useEffect(() => {

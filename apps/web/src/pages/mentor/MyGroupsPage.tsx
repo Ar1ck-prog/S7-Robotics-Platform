@@ -1,5 +1,6 @@
 import { CalendarDays, Clock, Layers, MapPin } from 'lucide-react';
 import { Link } from 'react-router';
+import { ReportProblemButton } from '@/components/inventory/ReportProblemButton';
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/data';
 import { Card, Skeleton } from '@/components/ui/surface';
 import { scheduleLabel } from '@/lib/domain';
@@ -12,7 +13,11 @@ export default function MyGroupsPage() {
   const items = (groups.data?.items ?? []).filter((g) => g.status !== 'archived');
   return (
     <>
-      <PageHeader title={tr('Мои группы')} description={groups.data ? `${items.length} ${plural(items.length, ['группа', 'группы', 'групп'])}` : undefined} />
+      <PageHeader
+        title={tr('Мои группы')}
+        description={groups.data ? `${items.length} ${plural(items.length, ['группа', 'группы', 'групп'])}` : undefined}
+        actions={<ReportProblemButton />}
+      />
       {groups.isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <Skeleton className="h-40 rounded-2xl" />

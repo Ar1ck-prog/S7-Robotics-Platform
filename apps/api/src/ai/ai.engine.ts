@@ -1,7 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import { betaZodOutputFormat, betaZodTool } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { Logger } from '@nestjs/common';
 import { z } from 'zod';
+import { demoJson } from './ai.demo';
+
+/** What a structured request is for — the demo engine picks its canned answer by it; Claude ignores it. */
+export type AiTask = 'briefing' | 'lesson' | 'outline' | 'slides' | 'contract' | 'review' | 'digest';
 
 export interface AiPrompt {
   /** Stable instructions: role, tone, rules. */
@@ -11,6 +15,33 @@ export interface AiPrompt {
   /** How hard the model thinks: rewriting a note needs little, the daily briefing a bit more. */
   effort?: 'low' | 'medium' | 'high';
   maxTokens?: number;
+  task?: AiTask;
+}
+
+/** A read-only function the assistant may call: it gets validated input and returns plain text for the model. */
+export interface AgentTool<I extends Record<string, unknown> = Record<string, unknown>> {
+  name: string;
+  description: string;
+  input: z.ZodType<I>;
+  run(input: I): Promise<string>;
+}
+
+export interface AgentTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface AgentRequest {
+  system: string;
+  messages: AgentTurn[];
+  tools: AgentTool[];
+  effort?: 'low' | 'medium' | 'high';
+}
+
+export interface AgentResult {
+  text: string;
+  /** names of the tools the model called, in order */
+  toolsUsed: string[];
 }
 
 export class AiUnavailableError extends Error {}
@@ -24,6 +55,10 @@ export abstract class AiEngine {
   abstract readonly available: boolean;
   abstract text(p: AiPrompt): Promise<string>;
   abstract json<T>(p: AiPrompt, schema: z.ZodType<T>): Promise<T>;
+  /** A conversation in which the model may call the given tools (several rounds) before it answers. */
+  agent(_r: AgentRequest): Promise<AgentResult> {
+    throw new AiUnavailableError();
+  }
 }
 
 /** No API key on the server: every AI feature is hidden. */
@@ -34,6 +69,15 @@ export class DisabledAiEngine extends AiEngine {
   }
   json<T>(): Promise<T> {
     throw new AiUnavailableError();
+  }
+}
+
+/** A tool error goes back to the model as text, so it can explain or try another way instead of failing the chat. */
+async function safeRun(t: AgentTool, input: Record<string, unknown>) {
+  try {
+    return await t.run(input);
+  } catch (e) {
+    return `Ошибка инструмента ${t.name}: ${(e as Error).message}`;
   }
 }
 
@@ -89,6 +133,41 @@ export class AnthropicAiEngine extends AiEngine {
     if (r.stop_reason === 'refusal' || !r.parsed_output) throw new AiRefusalError();
     return r.parsed_output as T;
   }
+
+  /** The SDK tool runner runs the loop: call tools → feed results back → until the model answers in text. */
+  async agent(r: AgentRequest): Promise<AgentResult> {
+    const toolsUsed: string[] = [];
+    const tools = r.tools.map((t) =>
+      betaZodTool({
+        name: t.name,
+        description: t.description,
+        inputSchema: t.input as z.ZodObject,
+        run: async (input) => {
+          toolsUsed.push(t.name);
+          // the runner parsed the input; re-validate so a silently truncated object never reaches a query
+          const parsed = t.input.safeParse(input);
+          return parsed.success ? safeRun(t, parsed.data) : `Неверные параметры для ${t.name}: ${parsed.error.message}`;
+        },
+      }),
+    );
+    const final = await this.client.beta.messages.toolRunner({
+      model: this.model,
+      max_tokens: 16000,
+      max_iterations: 8,
+      system: r.system,
+      messages: r.messages.map((m) => ({ role: m.role, content: m.content })),
+      tools,
+      output_config: { effort: r.effort ?? 'medium' },
+    });
+    this.usage('agent', final);
+    if (final.stop_reason === 'refusal') throw new AiRefusalError();
+    const text = final.content
+      .flatMap((b) => (b.type === 'text' ? [b.text] : []))
+      .join('')
+      .trim();
+    if (!text) throw new AiRefusalError();
+    return { text, toolsUsed };
+  }
 }
 
 /**
@@ -110,7 +189,42 @@ export class DemoAiEngine extends AiEngine {
     return `Здравствуйте${parent && parent !== 'имя' ? `, ${parent}` : ''}! Это ${center}. Спасибо, что обратились к нам 🙂 Приглашаем на бесплатное пробное занятие — подскажите, какие дни вам удобны? (Демо-режим ИИ.)`;
   }
 
+  /** Picks tools by keywords of the last question, runs them and shows what they found. */
+  async agent(r: AgentRequest): Promise<AgentResult> {
+    const q = (r.messages.filter((m) => m.role === 'user').at(-1)?.content ?? '').toLowerCase();
+    const want: [RegExp, string][] = [
+      [/долг|оплат|долж/, 'debts'],
+      [/групп|заполн|мест/, 'groups'],
+      [/расписан|завтра|сегодня|занят|недел/, 'schedule'],
+      [/склад|инвентар|набор|ремонт|слома|планшет/, 'inventory'],
+      [/заявк|лид|пробн/, 'leads'],
+      [/урок\s*\d+|методик/, 'methodology_lesson'],
+      [/деньг|прибыл|выручк|расход|финанс/, 'finance_month'],
+      [/ученик|ребён|ребен|найди|найти/, 'find_students'],
+    ];
+    const names = want.filter(([re]) => re.test(q)).map(([, n]) => n);
+    const picked = (names.length ? names : ['center_snapshot']).slice(0, 2);
+    const parts: string[] = [];
+    for (const name of picked) {
+      const tool = r.tools.find((t) => t.name === name);
+      if (!tool) continue;
+      const input: Record<string, unknown> =
+        name === 'find_students'
+          ? { query: q.replace(/найди|найти|ученик[а-я]*|ребён[а-я]*|ребен[а-я]*|[?.,!]/g, ' ').trim().split(/\s+/)[0] ?? '' }
+          : name === 'methodology_lesson'
+            ? { number: Number(/урок\s*(\d+)/.exec(q)?.[1] ?? 1) }
+            : {};
+      const parsed = tool.input.safeParse(input);
+      parts.push(parsed.success ? await safeRun(tool, parsed.data) : `(${name}: не хватает данных для демо)`);
+    }
+    return {
+      text: `${parts.join('\n\n')}\n\n_Демо-режим ИИ: ответ собран из данных центра по шаблону. С ключом Claude ассистент будет рассуждать и отвечать своими словами._`,
+      toolsUsed: picked,
+    };
+  }
+
   async json<T>(p: AiPrompt, schema: z.ZodType<T>): Promise<T> {
+    if (p.task && p.task !== 'briefing') return schema.parse(demoJson(p.task, p.prompt));
     const num = (re: RegExp) => Number(re.exec(p.prompt)?.[1] ?? 0);
     const debtors = num(/Должники с просрочкой: (\d+)/);
     const leads = num(/ждут ответа больше суток (\d+)/);

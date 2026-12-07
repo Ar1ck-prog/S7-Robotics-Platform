@@ -4,7 +4,7 @@
  *   npm run db:clean-demo:prod -- --yes     (built)
  *
  * Kept: administrators, branches, settings (incl. partner shares), contract templates, skills, the audit log.
- * Removed: students, parents, mentors, groups, lessons, methodology, money, tasks, chats, leads, notifications.
+ * Removed: students, parents, mentors, groups, lessons, methodology, money, tasks, chats, leads, notifications, inventory.
  * Then run `npm run db:center` to create the real courses, groups and mentors.
  * Uploaded files stay in object storage (unreferenced); nothing there is served without a database row.
  */
@@ -43,6 +43,8 @@ const WIPE = [
   'methodology_lessons',
   'programs',
   'courses',
+  'inventory_moves',
+  'inventory_items',
   'otp_codes',
   'user_invites',
 ];

@@ -19,6 +19,7 @@ export type NotificationType =
   | 'lesson.moved'
   | 'contract.expiring'
   | 'lead.new'
+  | 'inventory.report'
   | 'system';
 
 /** In-app notification. External channels (Telegram/SMS) are delivered by the notifications queue. */

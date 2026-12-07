@@ -9,6 +9,7 @@ import { Avatar } from '@/components/ui/surface';
 import { api } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
 import { setBranchId, useBranchId } from '@/lib/branch';
+import { InstallMenuItem, IosInstallDialog } from './InstallApp';
 import { useBranches } from '@/lib/queries';
 import { useRealtime } from '@/lib/realtime';
 import { useTheme } from '@/lib/theme';
@@ -96,37 +97,42 @@ function ProfileMenu() {
   const { logout } = useAuth();
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();
+  const [iosHelp, setIosHelp] = React.useState(false);
   return (
-    <Menu>
-      <MenuTrigger asChild>
-        <button className="flex items-center gap-2.5 rounded-xl p-1 pr-2 transition-colors hover:bg-surface-2" aria-label={tr('Профиль')}>
-          <Avatar name={user.fullName} size={34} />
-          <div className="hidden text-left leading-tight lg:block">
-            <div className="max-w-40 truncate text-sm font-bold">{user.fullName}</div>
-            <div className="max-w-40 truncate text-xs text-fg-subtle">{user.position || ROLE_LABEL[user.role]}</div>
-          </div>
-        </button>
-      </MenuTrigger>
-      <MenuContent className="w-60">
-        <MenuLabel>
-          <div className="truncate text-sm font-bold text-fg">{user.fullName}</div>
-          <div className="font-medium">{user.position || ROLE_LABEL[user.role]}</div>
-        </MenuLabel>
-        <MenuSeparator />
-        <MenuItem onSelect={() => navigate('/profile')}>
-          <UserIcon /> {tr('Профиль')}
-        </MenuItem>
-        <MenuItem onSelect={(e) => (e.preventDefault(), toggle())}>
-          {theme === 'dark' ? <Sun /> : <Moon />} {theme === 'dark' ? tr('Светлая тема') : tr('Тёмная тема')}
-        </MenuItem>
-        <MenuSeparator />
-        <LanguageMenuItems />
-        <MenuSeparator />
-        <MenuItem danger onSelect={() => logout().then(() => navigate('/login'))}>
-          <LogOut /> {tr('Выйти')}
-        </MenuItem>
-      </MenuContent>
-    </Menu>
+    <>
+      <Menu>
+        <MenuTrigger asChild>
+          <button className="flex items-center gap-2.5 rounded-xl p-1 pr-2 transition-colors hover:bg-surface-2" aria-label={tr('Профиль')}>
+            <Avatar name={user.fullName} size={34} />
+            <div className="hidden text-left leading-tight lg:block">
+              <div className="max-w-40 truncate text-sm font-bold">{user.fullName}</div>
+              <div className="max-w-40 truncate text-xs text-fg-subtle">{user.position || ROLE_LABEL[user.role]}</div>
+            </div>
+          </button>
+        </MenuTrigger>
+        <MenuContent className="w-60">
+          <MenuLabel>
+            <div className="truncate text-sm font-bold text-fg">{user.fullName}</div>
+            <div className="font-medium">{user.position || ROLE_LABEL[user.role]}</div>
+          </MenuLabel>
+          <MenuSeparator />
+          <MenuItem onSelect={() => navigate('/profile')}>
+            <UserIcon /> {tr('Профиль')}
+          </MenuItem>
+          <MenuItem onSelect={(e) => (e.preventDefault(), toggle())}>
+            {theme === 'dark' ? <Sun /> : <Moon />} {theme === 'dark' ? tr('Светлая тема') : tr('Тёмная тема')}
+          </MenuItem>
+          <InstallMenuItem onIosHelp={() => setIosHelp(true)} />
+          <MenuSeparator />
+          <LanguageMenuItems />
+          <MenuSeparator />
+          <MenuItem danger onSelect={() => logout().then(() => navigate('/login'))}>
+            <LogOut /> {tr('Выйти')}
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+      <IosInstallDialog open={iosHelp} onOpenChange={setIosHelp} />
+    </>
   );
 }
 
@@ -240,7 +246,7 @@ function BottomTabs() {
                     <span className={cn('grid h-7 w-12 place-items-center rounded-full transition-colors', isActive && 'bg-primary-soft')}>
                       <Icon className="size-5" />
                     </span>
-                    <span className="max-w-full truncate px-1">{t.label}</span>
+                    <span className="max-w-full truncate px-1">{t.short ?? t.label}</span>
                     {count ? <span className="absolute right-[calc(50%-20px)] top-2 size-2 rounded-full bg-brand-500 ring-2 ring-surface" /> : null}
                   </>
                 )}
