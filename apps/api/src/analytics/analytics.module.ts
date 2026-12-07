@@ -134,5 +134,6 @@ export class LeadsController {
   imports: [CenterModule, FinanceModule],
   controllers: [AnalyticsController, LeadsController],
   providers: [AnalyticsService, ExportService, LeadsService],
+  exports: [AnalyticsService],
 })
 export class AnalyticsModule {}

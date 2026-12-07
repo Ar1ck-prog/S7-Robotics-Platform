@@ -77,6 +77,8 @@ export const SETTINGS_DEFAULTS = {
     'Немного отвлекался(ась), но к концу урока включился(ась).',
     'Помогал(а) другим ребятам — молодец!',
   ] as string[],
+  /** AI assistant: drafts of reports to parents, replies to enquiries, the dashboard briefing. Works only when the server has an API key. */
+  'ai.enabled': true,
   'tasks.dueSoonHours': 24,
   'expenses.categories': ['Аренда', 'Оборудование и наборы', 'Расходники', 'Реклама', 'Коммунальные', 'Налоги', 'Прочее'] as string[],
 } as const;

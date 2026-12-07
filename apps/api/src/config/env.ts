@@ -52,6 +52,12 @@ export const envSchema = z.object({
   SMS_SENDER: z.string().optional(),
   /** Development: return the login code in the API response so it can be shown on screen. Ignored in production. */
   OTP_DEV_ECHO: bool.default(true),
+
+  /** AI assistant (Claude). Without a key every AI feature is hidden; admins can also switch it off in Settings. */
+  ANTHROPIC_API_KEY: z.string().optional(),
+  AI_MODEL: z.string().default('claude-opus-5-5'),
+  /** Development only: canned AI answers without a key, to try the screens. Ignored in production. */
+  AI_DEMO: bool.default(false),
 });
 
 export type Env = z.infer<typeof envSchema>;

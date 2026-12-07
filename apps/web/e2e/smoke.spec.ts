@@ -34,7 +34,7 @@ async function visit(page: Page, path: string, heading: string | RegExp) {
   expect(overflow, `horizontal overflow on ${path}`).toBeLessThanOrEqual(1);
 }
 
-test('admin: every section opens', async ({ page }) => {
+test('admin: every section opens, command palette works', async ({ page }) => {
   await login(page, USERS.admin);
   await visit(page, '/admin', 'Дашборд');
   await expect(page.getByText('Начислено').first()).toBeVisible();
@@ -60,6 +60,22 @@ test('admin: every section opens', async ({ page }) => {
   for (const col of ['Новые', 'Связались', 'Пробное', 'Договор', 'Отказ']) {
     await expect(page.getByRole('heading', { level: 2, name: col })).toBeVisible();
   }
+
+  // command palette (same session: logins are limited to 10 a minute)
+  await visit(page, '/admin', 'Дашборд');
+  await page.keyboard.press('Control+k');
+  const box = page.getByRole('combobox', { name: 'Поиск и команды' });
+  await expect(box).toBeFocused();
+  await box.fill('заявк');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/admin\/leads/);
+
+  await page.keyboard.press('Control+k');
+  await box.fill('ал');
+  const student = page.getByRole('option').filter({ hasText: /Ал/ }).first();
+  await expect(student).toBeVisible();
+  await student.click();
+  await expect(page).toHaveURL(/\/admin\/students\/[0-9a-f-]{36}/);
 });
 
 test('admin: a settings change is saved and lands in the audit log', async ({ page }) => {
@@ -107,6 +123,16 @@ test('mentor: today, schedule, pay and a student card', async ({ page }) => {
   await page.getByRole('tab', { name: 'Прогресс' }).click();
   await expect(page.getByText('Посещаемость').first()).toBeVisible();
 
+  // a past lesson with the report form: nothing sticks out on a phone
+  const past: { id: string; status: string; groupName?: string }[] = await (
+    await page.request.get(`/api/lessons?from=${day(-7)}&to=${day(-1)}`, { headers: auth })
+  ).json();
+  const done = past.find((l) => l.status === 'done');
+  if (done) {
+    await visit(page, `/mentor/lesson/${done.id}`, /./);
+    await expect(page.getByRole('heading', { name: 'Отчёт для родителей' })).toBeVisible();
+  }
+
   // money of the centre is not for mentors
   await page.goto('/admin/finance');
   await expect(page).not.toHaveURL(/\/admin\/finance/);
@@ -117,4 +143,36 @@ test('parent: child, schedule and payments', async ({ page }) => {
   await expect(page).toHaveURL(/\/parent/);
   await visit(page, '/parent/payments', /Оплат/);
   await visit(page, '/parent/schedule', /Расписание/);
+});
+
+test('AI assistant: briefing and a reply to an enquiry (needs a key or AI_DEMO)', async ({ page }) => {
+  const token = await login(page, USERS.admin);
+  const res = await page.request.get('/api/ai/status', { headers: { Authorization: `Bearer ${token}` } });
+  expect(res.ok(), 'AI status must always answer').toBe(true);
+  const status = await res.json();
+  test.skip(!status.enabled, 'AI is off on this server');
+
+  await visit(page, '/admin', 'Дашборд');
+  await expect(page.getByRole('heading', { name: 'Сводка на сегодня' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Открыть/ }).first()).toBeVisible({ timeout: 30_000 });
+
+  await visit(page, '/admin/leads', 'Заявки');
+  await page.getByRole('button', { name: 'Заявка', exact: true }).click();
+  await page.getByLabel('Родитель').fill('Тестовая Мама');
+  await page.getByLabel('Телефон').fill('+77009998877');
+  await page.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(page.getByText('Заявка добавлена')).toBeVisible();
+  await page
+    .getByRole('button', { name: /Тестовая Мама/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Написать сообщение с ИИ' }).click();
+  const text = page.getByLabel('Текст сообщения');
+  await expect(text).not.toHaveValue('', { timeout: 30_000 });
+  await expect(page.getByRole('link', { name: 'В WhatsApp' })).toHaveAttribute('href', /wa\.me\/77009998877\?text=/);
+
+  // clean up through the API
+  const leads: { id: string; name: string }[] = await (await page.request.get('/api/leads', { headers: { Authorization: `Bearer ${token}` } })).json();
+  for (const l of leads.filter((x) => x.name === 'Тестовая Мама'))
+    await page.request.delete(`/api/leads/${l.id}`, { headers: { Authorization: `Bearer ${token}` } });
 });

@@ -12,6 +12,7 @@ import { useRealtime } from '@/lib/realtime';
 import { useTheme } from '@/lib/theme';
 import { ROLE_LABEL } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { CommandPalette, PALETTE_SHORTCUT, usePaletteHotkey } from './CommandPalette';
 import { allItems, MOBILE_TABS, NAV, type NavItem } from './nav';
 
 interface Counters {
@@ -125,9 +126,9 @@ function ProfileMenu() {
 
 function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   const user = useUser();
-  const navigate = useNavigate();
   const { data: counters } = useCounters();
-  const [q, setQ] = React.useState('');
+  const [paletteOpen, setPaletteOpen] = React.useState(false);
+  usePaletteHotkey(React.useCallback(() => setPaletteOpen(true), []));
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/80 backdrop-blur-md no-print">
       <div className="flex h-14 items-center gap-2 px-3 sm:h-16 sm:px-6">
@@ -137,25 +138,19 @@ function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         <Link to="/" className="lg:hidden" aria-label="На главную">
           <LogoMark className="h-6" />
         </Link>
-        {user.role === 'ADMIN' && (
-          <form
-            className="relative ml-1 hidden max-w-md flex-1 md:block"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (q.trim()) navigate(`/admin/students?q=${encodeURIComponent(q.trim())}`);
-            }}
-          >
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-subtle" aria-hidden />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Поиск ученика, родителя, телефона…"
-              aria-label="Поиск"
-              className="h-10 w-full rounded-xl border border-line bg-surface pl-9 pr-3 text-sm shadow-xs placeholder:text-fg-subtle focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
-            />
-          </form>
-        )}
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className="group relative ml-1 hidden h-10 max-w-md flex-1 items-center gap-2 rounded-xl border border-line bg-surface pl-3 pr-2 text-left text-sm text-fg-subtle shadow-xs transition-colors hover:border-line-strong md:flex"
+        >
+          <Search className="size-4 shrink-0" aria-hidden />
+          <span className="flex-1 truncate">{user.role === 'ADMIN' ? 'Поиск ученика, раздела, действия…' : 'Поиск раздела или действия…'}</span>
+          <kbd className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold">{PALETTE_SHORTCUT}</kbd>
+        </button>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setPaletteOpen(true)} aria-label="Поиск и команды">
+            <Search className="size-5" />
+          </Button>
           <Button variant="ghost" size="icon" asChild aria-label="Уведомления">
             <Link to="/notifications" className="relative">
               <Bell className="size-5" />
@@ -169,6 +164,7 @@ function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
           <ProfileMenu />
         </div>
       </div>
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </header>
   );
 }

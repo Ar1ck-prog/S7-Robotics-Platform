@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { Test, TestingModuleBuilder } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
@@ -13,8 +13,10 @@ export interface TestCtx {
   http: () => ReturnType<typeof request>;
 }
 
-export async function createTestApp(): Promise<TestCtx> {
-  const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
+/** `configure` swaps providers, e.g. the AI engine for a fake. */
+export async function createTestApp(configure?: (b: TestingModuleBuilder) => TestingModuleBuilder): Promise<TestCtx> {
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+  const mod = await (configure ? configure(builder) : builder).compile();
   const app = mod.createNestApplication({ logger: ['error'] });
   configureApp(app);
   await app.init();

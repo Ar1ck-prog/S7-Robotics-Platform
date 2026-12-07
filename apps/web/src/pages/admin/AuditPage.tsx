@@ -114,6 +114,7 @@ const SELF_ACTIONS = new Set([
 
 const SETTING_LABEL: Record<string, string> = {
   'center.name': 'Название центра',
+  'ai.enabled': 'ИИ-помощник',
   'center.requisites': 'Реквизиты',
   'admins.maxActive': 'Максимум администраторов',
   'invite.ttlHours': 'Срок приглашения',

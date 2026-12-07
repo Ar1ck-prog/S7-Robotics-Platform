@@ -1,0 +1,247 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { CornerDownLeft, Inbox, LogOut, Moon, PlayCircle, Search, Sun, User as UserIcon, UserPlus, type LucideIcon } from 'lucide-react';
+import { Dialog as D } from 'radix-ui';
+import * as React from 'react';
+import { useNavigate } from 'react-router';
+import { Avatar } from '@/components/ui/surface';
+import { api } from '@/lib/api';
+import { useAuth, useUser } from '@/lib/auth';
+import type { Student } from '@/lib/domain';
+import { useTheme } from '@/lib/theme';
+import { cn } from '@/lib/utils';
+import { allItems } from './nav';
+
+interface Item {
+  id: string;
+  group: string;
+  label: string;
+  hint?: string;
+  icon?: LucideIcon;
+  avatar?: string;
+  keywords?: string;
+  run: () => void;
+}
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+export const PALETTE_SHORTCUT = isMac ? '⌘K' : 'Ctrl K';
+
+/** Opens the palette from anywhere: Ctrl/⌘+K, or «/» outside text fields. */
+export function usePaletteHotkey(open: () => void) {
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      if ((e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey)) {
+        e.preventDefault();
+        open();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+}
+
+/** Match every word of the query anywhere in the label or keywords (so «зарп мент» finds «Зарплаты»). */
+const matches = (q: string, ...texts: (string | undefined)[]) => {
+  const hay = texts.join(' ').toLowerCase();
+  return q
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => hay.includes(w));
+};
+
+/**
+ * One box to go anywhere: sections, students (admins), quick actions, theme, sign-out.
+ * Keyboard first — arrows, Enter, Esc — and a big tap target on phones.
+ */
+export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const user = useUser();
+  const { logout } = useAuth();
+  const { theme, toggle } = useTheme();
+  const navigate = useNavigate();
+  const [q, setQ] = React.useState('');
+  const [dq, setDq] = React.useState('');
+  const [active, setActive] = React.useState(0);
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const admin = user.role === 'ADMIN';
+
+  React.useEffect(() => {
+    const t = setTimeout(() => setDq(q.trim()), 200);
+    return () => clearTimeout(t);
+  }, [q]);
+  React.useEffect(() => {
+    if (!open) setQ('');
+  }, [open]);
+
+  const students = useQuery({
+    queryKey: ['palette-students', dq],
+    queryFn: () => api<{ items: Student[] }>('/students', { query: { q: dq, pageSize: 6 } }),
+    enabled: open && admin && dq.length >= 2,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+  });
+
+  const go = React.useCallback(
+    (to: string) => {
+      onOpenChange(false);
+      navigate(to);
+    },
+    [navigate, onOpenChange],
+  );
+
+  const items = React.useMemo(() => {
+    const out: Item[] = [];
+    if (admin && dq.length >= 2)
+      for (const s of students.data?.items ?? [])
+        out.push({
+          id: `st-${s.id}`,
+          group: 'Ученики',
+          label: s.fullName,
+          hint: s.enrollments?.find((e) => !e.endDate)?.group.name ?? (s.status === 'active' ? undefined : 'не учится'),
+          avatar: s.fullName,
+          run: () => go(`/admin/students/${s.id}`),
+        });
+
+    const actions: Item[] = [];
+    if (admin) {
+      actions.push(
+        { id: 'a-lead', group: 'Действия', label: 'Новая заявка', icon: Inbox, keywords: 'лид запись родитель', run: () => go('/admin/leads?new=1') },
+        {
+          id: 'a-student',
+          group: 'Действия',
+          label: 'Добавить ученика',
+          icon: UserPlus,
+          keywords: 'ребёнок семья создать',
+          run: () => go('/admin/students?new=1'),
+        },
+      );
+    }
+    if (user.role === 'MENTOR')
+      actions.push({
+        id: 'a-lesson',
+        group: 'Действия',
+        label: 'Открыть текущий урок',
+        icon: PlayCircle,
+        keywords: 'посещаемость отчёт фидбэк',
+        run: () => go('/mentor/lesson'),
+      });
+    actions.push(
+      {
+        id: 'a-theme',
+        group: 'Действия',
+        label: theme === 'dark' ? 'Светлая тема' : 'Тёмная тема',
+        icon: theme === 'dark' ? Sun : Moon,
+        keywords: 'тема оформление ночь',
+        run: () => (toggle(), onOpenChange(false)),
+      },
+      { id: 'a-profile', group: 'Действия', label: 'Мой профиль', icon: UserIcon, keywords: 'пароль телеграм аккаунт', run: () => go('/profile') },
+      { id: 'a-logout', group: 'Действия', label: 'Выйти', icon: LogOut, keywords: 'выход', run: () => void logout().then(() => go('/login')) },
+    );
+
+    const pages: Item[] = allItems(user.role)
+      .filter((i) => !i.to.endsWith('/ui-kit'))
+      .map((i) => ({ id: `p-${i.to}`, group: 'Разделы', label: i.label, icon: i.icon, run: () => go(i.to) }));
+
+    // sections and actions filter on every keystroke (Enter right after typing must hit them); only the student search is debounced
+    const term = q.trim();
+    const filter = (list: Item[]) => (term ? list.filter((i) => matches(term, i.label, i.keywords)) : list);
+    return [...out, ...filter(pages), ...filter(actions)];
+  }, [admin, q, dq, students.data, user.role, theme, toggle, logout, go, onOpenChange]);
+
+  React.useEffect(() => setActive(0), [q, dq, items.length]);
+  React.useEffect(() => {
+    listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive((a) => (items.length ? (a + 1) % items.length : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((a) => (items.length ? (a - 1 + items.length) % items.length : 0));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      items[active]?.run();
+    }
+  };
+
+  let lastGroup = '';
+  return (
+    <D.Root open={open} onOpenChange={onOpenChange}>
+      <D.Portal>
+        <D.Overlay className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-[2px] data-[state=open]:animate-fade-in" />
+        <D.Content
+          className="fixed inset-x-3 top-[8dvh] z-50 mx-auto flex max-h-[76dvh] max-w-xl flex-col overflow-hidden rounded-2xl border border-line bg-elevated shadow-pop outline-none data-[state=open]:animate-scale-in"
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).querySelector('input')?.focus();
+          }}
+        >
+          <D.Title className="sr-only">Поиск и команды</D.Title>
+          <D.Description className="sr-only">Начните печатать: раздел, ученик или действие. Стрелки — выбор, Enter — открыть.</D.Description>
+          <div className="flex items-center gap-3 border-b border-line px-4">
+            <Search className="size-5 shrink-0 text-fg-subtle" aria-hidden />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder={admin ? 'Ученик, раздел или действие…' : 'Раздел или действие…'}
+              className="h-14 min-w-0 flex-1 bg-transparent text-base text-fg outline-none placeholder:text-fg-subtle"
+              role="combobox"
+              aria-expanded
+              aria-controls="palette-list"
+              aria-activedescendant={items[active] ? `palette-${items[active].id}` : undefined}
+              aria-label="Поиск и команды"
+              autoComplete="off"
+            />
+            <kbd className="hidden rounded-md border border-line px-1.5 py-0.5 text-[11px] font-semibold text-fg-subtle sm:block">Esc</kbd>
+          </div>
+          <div ref={listRef} id="palette-list" role="listbox" className="min-h-0 flex-1 overflow-y-auto p-2">
+            {items.length === 0 && (
+              <p className="px-3 py-10 text-center text-sm text-fg-subtle">{students.isFetching ? 'Ищу…' : `Ничего не нашлось по «${q}»`}</p>
+            )}
+            {items.map((it, i) => {
+              const header = it.group !== lastGroup ? it.group : null;
+              lastGroup = it.group;
+              const Icon = it.icon;
+              return (
+                <React.Fragment key={it.id}>
+                  {header && <div className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wide text-fg-subtle first:pt-1">{header}</div>}
+                  <div
+                    id={`palette-${it.id}`}
+                    role="option"
+                    aria-selected={i === active}
+                    data-index={i}
+                    onMouseMove={() => setActive(i)}
+                    onClick={() => it.run()}
+                    className={cn(
+                      'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors',
+                      i === active ? 'bg-primary-soft text-primary-soft-fg' : 'text-fg',
+                    )}
+                  >
+                    {it.avatar ? (
+                      <Avatar name={it.avatar} size={28} />
+                    ) : Icon ? (
+                      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-surface-2 text-fg-muted">
+                        <Icon className="size-4" />
+                      </span>
+                    ) : null}
+                    <span className="min-w-0 flex-1 truncate font-medium">{it.label}</span>
+                    {it.hint && <span className="hidden shrink-0 truncate text-xs text-fg-subtle sm:block">{it.hint}</span>}
+                    {i === active && <CornerDownLeft className="size-4 shrink-0 opacity-70" aria-hidden />}
+                  </div>
+                </React.Fragment>
+              );
+            })}
+          </div>
+          <div className="hidden items-center gap-4 border-t border-line px-4 py-2 text-[11px] text-fg-subtle sm:flex">
+            <span>↑↓ выбрать</span>
+            <span>Enter открыть</span>
+            <span className="ml-auto">{PALETTE_SHORTCUT} — открыть отовсюду</span>
+          </div>
+        </D.Content>
+      </D.Portal>
+    </D.Root>
+  );
+}

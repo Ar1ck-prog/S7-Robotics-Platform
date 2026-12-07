@@ -22,6 +22,7 @@ import {
 import * as React from 'react';
 import { Link } from 'react-router';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { AiBriefingCard } from '@/components/ai/AiBriefingCard';
 import { MonthPicker } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { ErrorState, PageHeader, Segmented, StatTile } from '@/components/ui/data';
@@ -113,6 +114,8 @@ export default function DashboardPage() {
         description={`Центр за ${monthLabel(period, false).toLowerCase()}: люди, деньги и то, что требует внимания.`}
         actions={<MonthPicker value={period} onChange={setPeriod} max={currentPeriod()} />}
       />
+
+      <AiBriefingCard />
 
       {/* slices: one row above the charts */}
       <div className="mb-5 grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center">

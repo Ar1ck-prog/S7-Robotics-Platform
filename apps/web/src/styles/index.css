@@ -238,3 +238,29 @@
     display: none !important;
   }
 }
+
+/* AI actions: a slow light sweep so the assistant is easy to spot, never distracting */
+.ai-shimmer {
+  background-image: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+  background-size: 250% 100%;
+  animation: ai-sweep 4s ease-in-out infinite;
+}
+.dark .ai-shimmer {
+  background-image: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.12) 50%, transparent 65%);
+}
+@keyframes ai-sweep {
+  0%,
+  60% {
+    background-position: 130% 0;
+  }
+  100% {
+    background-position: -130% 0;
+  }
+}
+/* the briefing card: soft brand aurora behind the text */
+.ai-aurora {
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(71 177 238 / 0.16), transparent 55%),
+    radial-gradient(90% 120% at 100% 100%, rgb(124 92 255 / 0.12), transparent 60%),
+    var(--s7-surface);
+}
