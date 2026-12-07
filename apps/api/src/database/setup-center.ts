@@ -10,6 +10,9 @@
  *    An admin already there with the same name only gets the phone (and keeps the password).
  *    Others are created as «приглашён» without a password; then in Пользователи press «Пригласить снова»
  *    and send the link, or the person signs in by an SMS/Telegram code.
+ *    Without the file the administrators from center-data.ts are created with placeholder numbers
+ *    (+7 000 000 01 0N): run `npm run db:admin-links` and send each person their link — they enter
+ *    their own phone, email and password there.
  * 4. Creates the courses (A · WeDo, B · SPIKE), their methodology programs (WeDo: empty lessons 1…96),
  *    the mentors and the 6 groups from center-data.ts, matched by name. Mentor phones come from
  *    center.local.json «mentors»; without one a mentor gets a placeholder +7 000 000 00 0N (status «приглашён»)
@@ -22,7 +25,7 @@ import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { Branch, Course, Group, GroupStatus } from '../center/center.entities';
 import { MethodologyLesson, Program } from '../methodology/methodology.entities';
-import { normalizePhone } from '../common/phone';
+import { normalizePhone, PLACEHOLDER_PHONE_PREFIX } from '../common/phone';
 import { Setting } from '../settings/setting.entity';
 import type { PartnerShare } from '../settings/settings.defaults';
 import { Role, User, UserStatus } from '../users/user.entity';
@@ -49,7 +52,16 @@ async function main() {
       const users = m.getRepository(User);
       const file = join(process.cwd(), 'center.local.json');
       const local: LocalFile = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-      if (!local.admins?.length) console.log('[center] center.local.json not found or empty — no admins invited');
+      if (!local.admins?.length) {
+        console.log('[center] center.local.json not found — administrators get placeholder numbers, send them links: npm run db:admin-links');
+        for (const [i, p] of CENTER_PARTNERS.filter((x) => x.admin).entries()) {
+          if (await users.findOne({ where: { role: Role.ADMIN, fullName: p.fullName } })) continue;
+          const phone = `${PLACEHOLDER_PHONE_PREFIX}010${i}`;
+          if (await users.findOne({ where: { phone } })) continue;
+          await users.save(users.create({ role: Role.ADMIN, fullName: p.fullName, position: p.position, phone, status: UserStatus.INVITED }));
+          console.log(`[center] admin created (needs a link): ${p.fullName}`);
+        }
+      }
       for (const a of local.admins ?? []) {
         const phone = normalizePhone(a.phone);
         if (!phone) throw new Error(`bad phone for ${a.fullName}: ${a.phone}`);

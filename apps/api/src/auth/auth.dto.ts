@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 
 export class LoginDto {
   @ApiProperty({ example: '+77010000001', description: 'Телефон или email' })
@@ -26,6 +26,21 @@ export class AcceptInviteDto {
   @IsOptional()
   @IsBoolean()
   consent?: boolean;
+
+  /** Invitation only: the person's own phone (the login). Required when the account was created with a placeholder number. */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  phone?: string;
+
+  /** Invitation only: email for sign-in and notices; null clears it. */
+  @ApiProperty({ required: false, nullable: true })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsEmail({}, { message: 'Некорректный email' })
+  @MaxLength(160)
+  email?: string | null;
 }
 
 export class OtpRequestDto {

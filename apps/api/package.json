@@ -17,6 +17,8 @@
     "db:seed:prod": "node dist/database/seed/run-seed.js",
     "db:center": "ts-node src/database/setup-center.ts",
     "db:center:prod": "node dist/database/setup-center.js",
+    "db:admin-links": "ts-node src/database/admin-links.ts",
+    "db:admin-links:prod": "node dist/database/admin-links.js",
     "db:clean-demo": "ts-node src/database/clean-demo.ts",
     "db:clean-demo:prod": "node dist/database/clean-demo.js",
     "db:import-methodology": "ts-node src/database/import-methodology.ts",
