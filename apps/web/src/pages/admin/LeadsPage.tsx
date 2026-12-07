@@ -1,13 +1,14 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, Check, Copy, Inbox, Phone, Plus, Sparkles, Trash2, UserPlus, X } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarCheck, Check, Copy, Inbox, MessageCircle, Phone, Plus, RefreshCw, Sparkles, Trash2, UserPlus, WandSparkles, X } from 'lucide-react';
 import * as React from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ErrorState, PageHeader } from '@/components/ui/data';
 import { Field, Input, NativeSelect, SearchInput, Textarea } from '@/components/ui/form';
 import { ConfirmDialog, Dialog, DialogContent } from '@/components/ui/overlay';
 import { Badge, Card, Skeleton } from '@/components/ui/surface';
+import { LEAD_GOALS, type LeadGoal, useAi } from '@/lib/ai';
 import { api, ApiError } from '@/lib/api';
 import { useDiscounts, useTariffs } from '@/lib/finance';
 import { ago, dateTime, money, phone, relativeDay, time } from '@/lib/format';
@@ -51,6 +52,14 @@ export default function LeadsPage() {
   const qc = useQueryClient();
   const [q, setQ] = React.useState('');
   const [open, setOpen] = React.useState<Lead | 'new' | null>(null);
+  const [params, setParams] = useSearchParams();
+  // «Новая заявка» from the command palette
+  React.useEffect(() => {
+    if (params.get('new')) {
+      setOpen('new');
+      setParams({}, { replace: true });
+    }
+  }, [params, setParams]);
   const [drag, setDrag] = React.useState<{ id: string; over: Status | null } | null>(null);
   const list = useQuery({ queryKey: ['leads'], queryFn: () => api<Lead[]>('/leads') });
   const leads = React.useMemo(() => {
@@ -202,7 +211,8 @@ function LeadCard({
 function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null; onClose: () => void; onChanged: () => void }) {
   const lead = value && value !== 'new' ? value : null;
   const courses = useCourses();
-  const [mode, setMode] = React.useState<'details' | 'trial' | 'convert' | 'reject' | 'done'>('details');
+  const [mode, setMode] = React.useState<'details' | 'trial' | 'convert' | 'reject' | 'reply' | 'done'>('details');
+  const ai = useAi();
   const [f, setF] = React.useState({ name: '', phone: '', childName: '', childAge: '', source: 'Instagram', courseId: '', comment: '' });
   const [busy, setBusy] = React.useState(false);
   const [removeOpen, setRemoveOpen] = React.useState(false);
@@ -257,11 +267,13 @@ function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null;
         ? 'Оформить ученика'
         : mode === 'reject'
           ? 'Отказ'
-          : mode === 'done'
-            ? 'Готово!'
-            : lead
-              ? (lead.childName ?? lead.name)
-              : 'Новая заявка';
+          : mode === 'reply'
+            ? 'Сообщение родителю'
+            : mode === 'done'
+              ? 'Готово!'
+              : lead
+                ? (lead.childName ?? lead.name)
+                : 'Новая заявка';
 
   return (
     <Dialog open={!!value} onOpenChange={(o) => !o && onClose()}>
@@ -284,6 +296,11 @@ function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null;
                   <X /> Отказ
                 </Button>
               </div>
+            )}
+            {lead && ai.enabled && lead.status !== 'contract' && (
+              <Button type="button" variant="soft" className="ai-shimmer" onClick={() => setMode('reply')}>
+                <WandSparkles /> Написать сообщение с ИИ
+              </Button>
             )}
             {lead?.trialAt && (
               <p className="rounded-xl bg-warning-soft px-4 py-2.5 text-sm text-warning">
@@ -386,6 +403,7 @@ function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null;
             }}
           />
         )}
+        {mode === 'reply' && lead && <LeadReply lead={lead} onBack={() => setMode('details')} />}
         {mode === 'reject' && lead && <RejectForm lead={lead} onBack={() => setMode('details')} onDone={() => (onChanged(), onClose())} />}
         {mode === 'done' && result && (
           <div className="grid gap-4 text-center">
@@ -420,6 +438,86 @@ function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null;
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A WhatsApp-ready message drafted by the assistant for the lead's current stage; the admin edits and sends it. */
+function LeadReply({ lead, onBack }: { lead: Lead; onBack: () => void }) {
+  const [goal, setGoal] = React.useState<LeadGoal>('auto');
+  const [text, setText] = React.useState('');
+  const draft = useMutation({
+    mutationFn: (g: LeadGoal) => api<{ goal: LeadGoal; text: string }>(`/ai/leads/${lead.id}/reply`, { method: 'POST', body: { goal: g } }),
+    onSuccess: (r) => setText(r.text),
+    onError: (e) => toast.error(errText(e)),
+  });
+  const run = draft.mutate;
+  // one paid draft on open, also under StrictMode's double effects
+  const started = React.useRef(false);
+  React.useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    run('auto');
+  }, [run]);
+  const digits = lead.phone.replace(/\D/g, '');
+
+  return (
+    <div className="grid gap-4">
+      <Field label="О чём написать">
+        <NativeSelect
+          value={goal}
+          onChange={(e) => {
+            const g = e.target.value as LeadGoal;
+            setGoal(g);
+            draft.mutate(g);
+          }}
+        >
+          {LEAD_GOALS.map((g) => (
+            <option key={g.value} value={g.value}>
+              {g.label}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      <Field label="Текст сообщения" hint="ИИ видит только имена, возраст, курс и этап заявки — без телефонов и фамилий. Проверьте текст перед отправкой.">
+        {draft.isPending && !text ? (
+          <div className="grid gap-2 rounded-xl border border-line p-3" aria-busy>
+            <Skeleton className="h-4 w-11/12" />
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-4 w-2/3" />
+          </div>
+        ) : (
+          <Textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} className={cn(draft.isPending && 'opacity-60')} />
+        )}
+      </Field>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={onBack}>
+          Назад
+        </Button>
+        <Button type="button" variant="secondary" size="sm" onClick={() => draft.mutate(goal)} loading={draft.isPending} className="ml-auto">
+          <RefreshCw /> Другой вариант
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={!text.trim()}
+          onClick={() => navigator.clipboard.writeText(text).then(() => toast.success('Текст скопирован'))}
+        >
+          <Copy /> Копировать
+        </Button>
+        <Button size="sm" variant="success" asChild className={cn('w-full sm:w-auto', !text.trim() && 'pointer-events-none opacity-50')}>
+          <a
+            href={`https://wa.me/${digits}?text=${encodeURIComponent(text)}`}
+            target="_blank"
+            rel="noreferrer"
+            aria-disabled={!text.trim()}
+            tabIndex={text.trim() ? undefined : -1}
+          >
+            <MessageCircle /> В WhatsApp
+          </a>
+        </Button>
+      </div>
+    </div>
   );
 }
 

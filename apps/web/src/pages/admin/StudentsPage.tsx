@@ -33,6 +33,13 @@ export default function StudentsPage() {
   const groups = useGroups();
 
   React.useEffect(() => setQ(params.get('q') ?? ''), [params]);
+  // «Добавить ученика» from the command palette
+  React.useEffect(() => {
+    if (params.get('new')) {
+      setCreating(true);
+      setParams({}, { replace: true });
+    }
+  }, [params, setParams]);
   React.useEffect(() => setPage(1), [dq, status, groupId]);
 
   const query = useQuery({

@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, Building2, Calculator, GraduationCap, Plus, RotateCcw, ShieldCheck, Wallet, X } from 'lucide-react';
+import { BellRing, Building2, Calculator, GraduationCap, Plus, RotateCcw, ShieldCheck, Sparkles, Wallet, X } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ErrorState, PageHeader } from '@/components/ui/data';
 import { Field, Input, NativeSelect, Switch, Textarea } from '@/components/ui/form';
 import { Card, CardBody, CardHeader, Skeleton } from '@/components/ui/surface';
+import { useAi } from '@/lib/ai';
 import { api, ApiError } from '@/lib/api';
 
 type Settings = Record<string, unknown>;
@@ -17,6 +18,7 @@ const SECTIONS = [
   { id: 'recalc', label: 'Перерасчёты', icon: Calculator },
   { id: 'lessons', label: 'Занятия и методика', icon: GraduationCap },
   { id: 'access', label: 'Вход и доступ', icon: ShieldCheck },
+  { id: 'ai', label: 'ИИ-помощник', icon: Sparkles },
   { id: 'notify', label: 'Уведомления и прочее', icon: BellRing },
 ] as const;
 
@@ -26,6 +28,7 @@ export default function SettingsPage() {
   const q = useQuery({ queryKey: ['settings'], queryFn: () => api<Settings>('/settings') });
   const [draft, setDraft] = React.useState<Settings>({});
   const [saving, setSaving] = React.useState(false);
+  const ai = useAi();
   React.useEffect(() => {
     if (q.data) setDraft(q.data);
   }, [q.data]);
@@ -44,6 +47,7 @@ export default function SettingsPage() {
       const next = await api<Settings>('/settings', { method: 'PATCH', body: patch });
       qc.setQueryData(['settings'], next);
       void qc.invalidateQueries({ queryKey: ['settings', 'public'] });
+      void qc.invalidateQueries({ queryKey: ['ai-status'] });
       toast.success(changed.length === 1 ? 'Настройка сохранена' : `Сохранено настроек: ${changed.length}`);
     } catch (e) {
       const msg = e instanceof ApiError ? e.message : 'Не получилось сохранить';
@@ -198,6 +202,20 @@ export default function SettingsPage() {
             <Num label="Повторная отправка кода через, секунд" value={v('auth.otpResendSeconds')} onChange={set('auth.otpResendSeconds')} />
             <Num label="Кодов в час на один номер" value={v('auth.otpMaxPerHour')} onChange={set('auth.otpMaxPerHour')} min={1} />
             <Num label="Попыток ввести код" value={v('auth.otpMaxAttempts')} onChange={set('auth.otpMaxAttempts')} min={1} />
+          </Section>
+
+          <Section
+            id="ai"
+            title="ИИ-помощник"
+            description="Пишет отчёты родителям из коротких заметок ментора, готовит ответы на заявки и утреннюю сводку. В ИИ уходят только имена (без фамилий), тема урока и общие цифры центра — без телефонов и дат рождения."
+            icon={<Sparkles />}
+          >
+            <Toggle
+              label="Включить ИИ-помощника"
+              hint={ai.configured ? 'Подключён к Claude' : 'На сервере не задан ключ ANTHROPIC_API_KEY — помощник появится после его добавления'}
+              checked={v<boolean>('ai.enabled')}
+              onChange={set('ai.enabled')}
+            />
           </Section>
 
           <Section id="notify" title="Уведомления и прочее" icon={<BellRing />}>

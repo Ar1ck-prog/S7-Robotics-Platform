@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, ChevronDown, ImagePlus, Loader2, PlayCircle, Plus, Send, Sparkles, Trash2 } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
+import { AiPolishButton } from '@/components/ai/AiPolishButton';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/form';
 import { Avatar, Badge, Card, Progress } from '@/components/ui/surface';
@@ -97,7 +98,8 @@ export function FeedbackSection({ ws }: { ws: Workspace }) {
   const otherSkills = ws.skills.filter((s) => !ws.lessonSkillIds.includes(s.id));
 
   return (
-    <div className="grid gap-4">
+    // minmax(0,1fr): the scrolling row of templates must not stretch the card past the phone screen
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <Card className="p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -115,6 +117,9 @@ export function FeedbackSection({ ws }: { ws: Workspace }) {
           maxLength={5000}
           aria-label="Общий текст для группы"
         />
+        <div className="mt-2 flex items-center gap-2">
+          <AiPolishButton lessonId={lessonId} skillIds={skillIds} text={text} onResult={(t) => update({ text: t })} />
+        </div>
         {ws.feedback.templates.length > 0 && (
           <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
             {ws.feedback.templates.map((t) => (
@@ -156,6 +161,7 @@ export function FeedbackSection({ ws }: { ws: Workspace }) {
               <StudentNote
                 key={s.id}
                 s={s}
+                lessonId={lessonId}
                 skills={ws.skills}
                 lessonSkillIds={ws.lessonSkillIds}
                 save={save}
@@ -313,12 +319,14 @@ function MediaGrid({ lessonId, initial, onChange }: { lessonId: string; initial:
 
 function StudentNote({
   s,
+  lessonId,
   skills,
   lessonSkillIds,
   save,
   onChange,
 }: {
   s: WorkspaceStudent;
+  lessonId: string;
   skills: Skill[];
   lessonSkillIds: string[];
   save: (body: object) => Promise<unknown>;
@@ -376,7 +384,10 @@ function StudentNote({
             value={skillIds}
             onChange={(v) => push({ skillIds: v })}
           />
-          <SaveIndicator state={auto.state} />
+          <div className="flex flex-wrap items-center gap-2">
+            <AiPolishButton lessonId={lessonId} studentId={s.id} skillIds={skillIds} text={text} onResult={(t) => push({ text: t })} />
+            <SaveIndicator state={auto.state} />
+          </div>
         </div>
       )}
     </li>
