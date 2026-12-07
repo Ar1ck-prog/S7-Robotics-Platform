@@ -1,11 +1,13 @@
 import { BookOpenCheck, CalendarCheck2, MessageCircleHeart } from 'lucide-react';
 import type * as React from 'react';
 import { Logo, LogoMark } from '@/components/brand/Logo';
+import { LanguagePills } from '@/components/layout/LanguageSwitcher';
+import { tr } from '@/lib/i18n';
 
 const FEATURES = [
-  { icon: CalendarCheck2, title: 'Посещаемость в одно касание', text: 'Ментор отмечает детей прямо на уроке, с телефона.' },
-  { icon: BookOpenCheck, title: 'Методика под рукой', text: 'План урока, цели и слайды открываются к занятию.' },
-  { icon: MessageCircleHeart, title: 'Родители в курсе', text: 'Что прошли сегодня, фидбэк ментора и оплата — в кабинете.' },
+  { icon: CalendarCheck2, title: tr('Посещаемость в одно касание'), text: tr('Ментор отмечает детей прямо на уроке, с телефона.') },
+  { icon: BookOpenCheck, title: tr('Методика под рукой'), text: tr('План урока, цели и слайды открываются к занятию.') },
+  { icon: MessageCircleHeart, title: tr('Родители в курсе'), text: tr('Что прошли сегодня, фидбэк ментора и оплата — в кабинете.') },
 ];
 
 export function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -22,10 +24,13 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
         </div>
         <div className="relative mt-auto max-w-lg">
           <h2 className="text-4xl font-extrabold leading-[1.1] tracking-tight">
-            Всё о занятиях —<br />
-            <span className="bg-gradient-to-r from-brand-300 to-brand-100 bg-clip-text text-transparent">в одном месте</span>
+            {tr('Всё о занятиях —')}
+            <br />
+            <span className="bg-gradient-to-r from-brand-300 to-brand-100 bg-clip-text text-transparent">{tr('в одном месте')}</span>
           </h2>
-          <p className="mt-4 text-[15px] leading-relaxed text-brand-100/80">Рабочая платформа центра робототехники для администрации, менторов и родителей.</p>
+          <p className="mt-4 text-[15px] leading-relaxed text-brand-100/80">
+            {tr('Рабочая платформа центра робототехники для администрации, менторов и родителей.')}
+          </p>
           <ul className="mt-10 grid gap-5">
             {FEATURES.map(({ icon: Icon, title, text }) => (
               <li key={title} className="flex gap-4">
@@ -40,11 +45,14 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
             ))}
           </ul>
         </div>
-        <div className="relative mt-12 text-xs text-brand-100/50">© {new Date().getFullYear()} S7 Robotics · Казахстан</div>
+        <div className="relative mt-12 text-xs text-brand-100/50">
+          © {new Date().getFullYear()} {tr('S7 Robotics · Казахстан')}
+        </div>
       </aside>
       <main className="flex flex-col px-5 py-8 sm:px-10">
-        <div className="lg:hidden">
-          <Logo />
+        <div className="flex items-center justify-between gap-3">
+          <Logo className="lg:invisible" />
+          <LanguagePills />
         </div>
         <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-10">{children}</div>
       </main>

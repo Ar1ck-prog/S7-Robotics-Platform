@@ -10,6 +10,7 @@ import { api, download } from '@/lib/api';
 import { CONTRACT_STATUS, type ContractStatus, type Invoice, monthLabel, usePublicSettings } from '@/lib/finance';
 import { date, money } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 interface MyFinance {
   invoices: Invoice[];
@@ -26,11 +27,11 @@ export default function PaymentsPage() {
   const [open, setOpen] = React.useState<string | null>(null);
   const d = q.data;
   const req = settings.data?.['center.requisites'];
-  const copy = (text: string, label: string) => navigator.clipboard.writeText(text).then(() => toast.success(`${label} скопирован`));
+  const copy = (text: string, label: string) => navigator.clipboard.writeText(text).then(() => toast.success(tr('{0} скопирован', label)));
 
   return (
     <>
-      <PageHeader title="Оплаты" description="Начисления по договору, история оплат и документы." />
+      <PageHeader title={tr('Оплаты')} description={tr('Начисления по договору, история оплат и документы.')} />
       {q.isLoading ? (
         <div className="grid gap-3">
           <Skeleton className="h-40 rounded-2xl" />
@@ -51,14 +52,14 @@ export default function PaymentsPage() {
               <div className="pointer-events-none absolute -right-10 -top-10 size-48 rounded-full bg-white/15 blur-2xl" aria-hidden />
               <div className="flex items-center gap-2 text-sm font-semibold text-white/85">
                 {d.overdue ? <AlertTriangle className="size-4" /> : <Wallet className="size-4" />}
-                {d.overdue ? 'Есть просроченная оплата' : d.nearestDueDate ? `К оплате до ${date(d.nearestDueDate, 'd MMMM')}` : 'К оплате'}
+                {d.overdue ? tr('Есть просроченная оплата') : d.nearestDueDate ? tr('К оплате до {0}', date(d.nearestDueDate, 'd MMMM')) : tr('К оплате')}
               </div>
               <div className="tabular mt-2 text-4xl font-extrabold tracking-tight">{money(d.due)}</div>
               {settings.data?.['payments.instructions'] && <p className="mt-3 max-w-xl text-sm text-white/85">{settings.data['payments.instructions']}</p>}
               {req && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
-                    onClick={() => copy(req.kaspiPhone, 'Номер Kaspi')}
+                    onClick={() => copy(req.kaspiPhone, tr('Номер Kaspi'))}
                     className="inline-flex h-10 items-center gap-2 rounded-xl bg-white/15 px-3 text-sm font-semibold backdrop-blur transition hover:bg-white/25"
                   >
                     Kaspi {req.kaspiPhone} <Copy className="size-4" />
@@ -78,18 +79,18 @@ export default function PaymentsPage() {
                 <PartyPopper className="size-6" />
               </span>
               <div>
-                <div className="font-bold text-fg">Всё оплачено</div>
-                <div className="text-sm text-fg-subtle">Спасибо! Новое начисление придёт уведомлением в начале месяца.</div>
+                <div className="font-bold text-fg">{tr('Всё оплачено')}</div>
+                <div className="text-sm text-fg-subtle">{tr('Спасибо! Новое начисление придёт уведомлением в начале месяца.')}</div>
               </div>
             </Card>
           )}
 
           {/* invoices */}
           <section>
-            <SectionTitle>Начисления</SectionTitle>
+            <SectionTitle>{tr('Начисления')}</SectionTitle>
             {d.invoices.length === 0 ? (
               <Card>
-                <EmptyState compact icon={<Wallet />} title="Начислений пока нет" />
+                <EmptyState compact icon={<Wallet />} title={tr('Начислений пока нет')} />
               </Card>
             ) : (
               <div className="grid gap-3">
@@ -108,7 +109,7 @@ export default function PaymentsPage() {
                             <InvoiceStatusBadge status={i.status} size="sm" />
                           </div>
                           <div className="mt-0.5 truncate text-sm text-fg-subtle">
-                            {i.studentName} · {i.status === 'paid' ? 'оплачено' : `до ${date(i.dueDate, 'd MMMM')}`}
+                            {i.studentName} · {i.status === 'paid' ? tr('оплачено') : tr('до {0}', date(i.dueDate, 'd MMMM'))}
                           </div>
                           {i.status !== 'paid' && i.status !== 'cancelled' && i.paidAmount > 0 && (
                             <PaidBar paid={i.paidAmount} amount={i.amount} className="mt-2 max-w-xs" />
@@ -117,7 +118,9 @@ export default function PaymentsPage() {
                         <div className="text-right">
                           <div className="tabular text-lg font-extrabold text-fg">{money(i.amount)}</div>
                           {i.paidAmount > 0 && i.paidAmount < i.amount && (
-                            <div className="tabular text-xs text-fg-subtle">осталось {money(i.amount - i.paidAmount)}</div>
+                            <div className="tabular text-xs text-fg-subtle">
+                              {tr('осталось')} {money(i.amount - i.paidAmount)}
+                            </div>
                           )}
                         </div>
                         <ChevronDown className={cn('size-5 shrink-0 text-fg-subtle transition-transform', expanded && 'rotate-180')} />
@@ -126,8 +129,9 @@ export default function PaymentsPage() {
                         <div className="border-t border-line bg-surface-2/40 p-4 sm:p-5">
                           <BreakdownList lines={i.breakdown.lines} total={i.amount} className="bg-surface" />
                           <p className="mt-3 text-xs text-fg-subtle">
-                            Стоимость занятия = абонемент / число занятий в месяце. Пропуски по уважительной причине и отменённые центром занятия засчитываются
-                            в следующем месяце.
+                            {tr(
+                              'Стоимость занятия = абонемент / число занятий в месяце. Пропуски по уважительной причине и отменённые центром занятия засчитываются в следующем месяце.',
+                            )}
                           </p>
                         </div>
                       )}
@@ -140,10 +144,10 @@ export default function PaymentsPage() {
 
           <div className="grid gap-6 lg:grid-cols-2">
             <section>
-              <SectionTitle>История оплат</SectionTitle>
+              <SectionTitle>{tr('История оплат')}</SectionTitle>
               <Card className="divide-y divide-line">
                 {d.payments.length === 0 ? (
-                  <p className="px-5 py-6 text-center text-sm text-fg-subtle">Оплат пока нет</p>
+                  <p className="px-5 py-6 text-center text-sm text-fg-subtle">{tr('Оплат пока нет')}</p>
                 ) : (
                   d.payments.map((p) => (
                     <div key={p.id} className="flex items-center gap-3 px-5 py-3">
@@ -161,10 +165,10 @@ export default function PaymentsPage() {
               </Card>
             </section>
             <section>
-              <SectionTitle>Договоры</SectionTitle>
+              <SectionTitle>{tr('Договоры')}</SectionTitle>
               <Card className="divide-y divide-line">
                 {d.contracts.length === 0 ? (
-                  <p className="px-5 py-6 text-center text-sm text-fg-subtle">Договоров пока нет</p>
+                  <p className="px-5 py-6 text-center text-sm text-fg-subtle">{tr('Договоров пока нет')}</p>
                 ) : (
                   d.contracts.map((c) => (
                     <div key={c.id} className="flex items-center gap-3 px-5 py-3">
@@ -175,13 +179,13 @@ export default function PaymentsPage() {
                         </div>
                         <div className="truncate text-xs text-fg-subtle">
                           {c.tariffName} · {CONTRACT_STATUS[c.status].label.toLowerCase()}
-                          {c.endDate ? ` до ${date(c.endDate, 'dd.MM.yyyy')}` : ''}
+                          {c.endDate ? tr(' до {0}', date(c.endDate, 'dd.MM.yyyy')) : ''}
                         </div>
                       </div>
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => download(`/contracts/${c.id}/pdf`, `Договор ${c.number}.pdf`).catch(() => toast.error('Не удалось скачать'))}
+                        onClick={() => download(`/contracts/${c.id}/pdf`, tr('Договор {0}.pdf', c.number)).catch(() => toast.error(tr('Не удалось скачать')))}
                       >
                         <Download /> PDF
                       </Button>
@@ -193,7 +197,9 @@ export default function PaymentsPage() {
                 <Card className="mt-3 p-5 text-sm">
                   <div className="font-bold text-fg">{req.legalName}</div>
                   <div className="mt-1 grid gap-0.5 text-fg-subtle">
-                    <span>БИН {req.bin}</span>
+                    <span>
+                      {tr('БИН')} {req.bin}
+                    </span>
                     <span>
                       {req.bank}, IBAN {req.iban}
                     </span>

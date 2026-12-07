@@ -11,8 +11,9 @@ import { Card, Skeleton } from '@/components/ui/surface';
 import { api, ApiError } from '@/lib/api';
 import { currentPeriod, type Expense, monthLabel, periodEnd } from '@/lib/finance';
 import { date, money } from '@/lib/format';
+import { tr } from '@/lib/i18n';
 
-const errText = (e: unknown) => (e instanceof ApiError ? e.message : 'Не получилось');
+const errText = (e: unknown) => (e instanceof ApiError ? e.message : tr('Не получилось'));
 const PALETTE = ['bg-brand-500', 'bg-violet-500', 'bg-amber-500', 'bg-emerald-500', 'bg-rose-500', 'bg-cyan-500', 'bg-slate-400'];
 
 export default function ExpensesPage() {
@@ -20,7 +21,7 @@ export default function ExpensesPage() {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ['expenses', period], queryFn: () => api<Expense[]>('/expenses', { query: { from: period, to: periodEnd(period) } }) });
   const settings = useQuery({ queryKey: ['settings'], queryFn: () => api<Record<string, unknown>>('/settings'), staleTime: 60_000 });
-  const categories = (settings.data?.['expenses.categories'] as string[] | undefined) ?? ['Аренда', 'Прочее'];
+  const categories = (settings.data?.['expenses.categories'] as string[] | undefined) ?? ['Аренда', 'Прочее']; // i18n-ignore: stored values
   const [edit, setEdit] = React.useState<Expense | 'new' | null>(null);
   const [remove, setRemove] = React.useState<Expense | null>(null);
 
@@ -35,13 +36,13 @@ export default function ExpensesPage() {
   return (
     <>
       <PageHeader
-        title="Расходы"
-        description="Аренда, наборы, реклама — всё, что нужно для расчёта прибыли центра."
+        title={tr('Расходы')}
+        description={tr('Аренда, наборы, реклама — всё, что нужно для расчёта прибыли центра.')}
         actions={
           <>
             <MonthPicker value={period} onChange={setPeriod} max={currentPeriod()} />
             <Button onClick={() => setEdit('new')}>
-              <Plus /> Расход
+              <Plus /> {tr('Расход')}
             </Button>
           </>
         }
@@ -49,7 +50,9 @@ export default function ExpensesPage() {
 
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
         <Card className="h-fit p-5">
-          <div className="text-[13px] font-semibold text-fg-subtle">Всего за {monthLabel(period, false).toLowerCase()}</div>
+          <div className="text-[13px] font-semibold text-fg-subtle">
+            {tr('Всего за')} {monthLabel(period, false).toLowerCase()}
+          </div>
           <div className="tabular mt-1 text-3xl font-extrabold tracking-tight text-fg">{money(total)}</div>
           {byCat.length > 0 && (
             <>
@@ -62,7 +65,7 @@ export default function ExpensesPage() {
                 {byCat.map(([c, v], i) => (
                   <li key={c} className="flex items-center gap-2 text-sm">
                     <span className={`size-2.5 shrink-0 rounded-full ${PALETTE[i % PALETTE.length]}`} />
-                    <span className="min-w-0 flex-1 truncate text-fg-muted">{c}</span>
+                    <span className="min-w-0 flex-1 truncate text-fg-muted">{tr(c)}</span>
                     <span className="tabular font-semibold text-fg">{money(v)}</span>
                     <span className="tabular w-10 text-right text-xs text-fg-subtle">{Math.round((v / total) * 100)}%</span>
                   </li>
@@ -82,15 +85,19 @@ export default function ExpensesPage() {
           ) : list.error ? (
             <ErrorState error={list.error} onRetry={() => list.refetch()} />
           ) : items.length === 0 ? (
-            <EmptyState icon={<ReceiptText />} title="Расходов за месяц нет" action={<Button onClick={() => setEdit('new')}>Добавить расход</Button>} />
+            <EmptyState
+              icon={<ReceiptText />}
+              title={tr('Расходов за месяц нет')}
+              action={<Button onClick={() => setEdit('new')}>{tr('Добавить расход')}</Button>}
+            />
           ) : (
             <Table>
               <thead>
                 <tr>
-                  <Th>Дата</Th>
-                  <Th>Категория</Th>
-                  <Th className="hidden sm:table-cell">Комментарий</Th>
-                  <Th className="text-right">Сумма</Th>
+                  <Th>{tr('Дата')}</Th>
+                  <Th>{tr('Категория')}</Th>
+                  <Th className="hidden sm:table-cell">{tr('Комментарий')}</Th>
+                  <Th className="text-right">{tr('Сумма')}</Th>
                   <Th className="w-20" />
                 </tr>
               </thead>
@@ -103,10 +110,10 @@ export default function ExpensesPage() {
                     <Td className="tabular text-right font-bold text-fg">{money(e.amount)}</Td>
                     <Td>
                       <div className="flex justify-end">
-                        <Button variant="ghost" size="icon-sm" aria-label="Изменить" onClick={() => setEdit(e)}>
+                        <Button variant="ghost" size="icon-sm" aria-label={tr('Изменить')} onClick={() => setEdit(e)}>
                           <Pencil />
                         </Button>
-                        <Button variant="ghost" size="icon-sm" aria-label="Удалить" onClick={() => setRemove(e)}>
+                        <Button variant="ghost" size="icon-sm" aria-label={tr('Удалить')} onClick={() => setRemove(e)}>
                           <Trash2 />
                         </Button>
                       </div>
@@ -124,13 +131,13 @@ export default function ExpensesPage() {
         open={!!remove}
         onOpenChange={(o) => !o && setRemove(null)}
         tone="danger"
-        title="Удалить расход?"
+        title={tr('Удалить расход?')}
         description={remove ? `${remove.category} · ${money(remove.amount)}` : undefined}
-        confirmText="Удалить"
+        confirmText={tr('Удалить')}
         onConfirm={async () => {
           try {
             await api(`/expenses/${remove!.id}`, { method: 'DELETE' });
-            toast.success('Удалено');
+            toast.success(tr('Удалено'));
             qc.invalidateQueries({ queryKey: ['expenses'] });
             setRemove(null);
           } catch (e) {
@@ -167,11 +174,11 @@ function ExpenseDialog({
   const options = e && !categories.includes(e.category) ? [e.category, ...categories] : categories;
   const submit = async (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (!f.amount || f.amount <= 0) return toast.error('Укажите сумму');
+    if (!f.amount || f.amount <= 0) return toast.error(tr('Укажите сумму'));
     setBusy(true);
     try {
       await api(e ? `/expenses/${e.id}` : '/expenses', { method: e ? 'PATCH' : 'POST', body: { ...f, comment: f.comment || null } });
-      toast.success('Сохранено');
+      toast.success(tr('Сохранено'));
       onSaved();
       onClose();
     } catch (err) {
@@ -184,33 +191,35 @@ function ExpenseDialog({
     <Dialog open={!!value} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         size="sm"
-        title={e ? 'Расход' : 'Новый расход'}
+        title={e ? tr('Расход') : tr('Новый расход')}
         footer={
           <>
             <Button variant="secondary" onClick={onClose}>
-              Отмена
+              {tr('Отмена')}
             </Button>
             <Button type="submit" form="expense-form" loading={busy}>
-              Сохранить
+              {tr('Сохранить')}
             </Button>
           </>
         }
       >
         <form id="expense-form" onSubmit={submit} className="grid gap-4">
-          <Field label="Категория">
+          <Field label={tr('Категория')}>
             <NativeSelect value={f.category} onChange={(ev) => setF({ ...f, category: ev.target.value })}>
               {options.map((c) => (
-                <option key={c}>{c}</option>
+                <option key={c} value={c}>
+                  {tr(c)}
+                </option>
               ))}
             </NativeSelect>
           </Field>
-          <Field label="Сумма" required>
+          <Field label={tr('Сумма')} required>
             <MoneyInput value={f.amount} onChange={(v) => setF({ ...f, amount: v })} autoFocus />
           </Field>
-          <Field label="Дата">
+          <Field label={tr('Дата')}>
             <Input type="date" value={f.date} onChange={(ev) => setF({ ...f, date: ev.target.value })} />
           </Field>
-          <Field label="Комментарий">
+          <Field label={tr('Комментарий')}>
             <Input value={f.comment} onChange={(ev) => setF({ ...f, comment: ev.target.value })} />
           </Field>
         </form>

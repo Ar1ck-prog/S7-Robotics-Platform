@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
+import { getLang, intlLocale, KK_MONTHS, tr } from '@/lib/i18n';
 
 export type InvoiceStatus = 'unpaid' | 'partial' | 'paid' | 'overdue' | 'cancelled';
 export type ContractStatus = 'draft' | 'active' | 'terminated' | 'expired';
@@ -170,37 +171,37 @@ export interface PublicSettings {
 /* ---------- labels ---------- */
 
 export const INVOICE_STATUS: Record<InvoiceStatus, { label: string; tone: 'neutral' | 'success' | 'warning' | 'danger' | 'info' }> = {
-  unpaid: { label: 'К оплате', tone: 'info' },
-  partial: { label: 'Частично', tone: 'warning' },
-  paid: { label: 'Оплачено', tone: 'success' },
-  overdue: { label: 'Просрочено', tone: 'danger' },
-  cancelled: { label: 'Отменено', tone: 'neutral' },
+  unpaid: { label: tr('К оплате'), tone: 'info' },
+  partial: { label: tr('Частично'), tone: 'warning' },
+  paid: { label: tr('Оплачено'), tone: 'success' },
+  overdue: { label: tr('Просрочено'), tone: 'danger' },
+  cancelled: { label: tr('Отменено'), tone: 'neutral' },
 };
 export const CONTRACT_STATUS: Record<ContractStatus, { label: string; tone: 'neutral' | 'success' | 'warning' | 'danger' | 'brand' }> = {
-  draft: { label: 'Черновик', tone: 'neutral' },
-  active: { label: 'Действует', tone: 'success' },
-  terminated: { label: 'Расторгнут', tone: 'danger' },
-  expired: { label: 'Истёк', tone: 'warning' },
+  draft: { label: tr('Черновик'), tone: 'neutral' },
+  active: { label: tr('Действует'), tone: 'success' },
+  terminated: { label: tr('Расторгнут'), tone: 'danger' },
+  expired: { label: tr('Истёк'), tone: 'warning' },
 };
-export const TARIFF_TYPE: Record<TariffType, string> = { monthly: 'Абонемент в месяц', per_lesson: 'За занятие', package: 'Пакет занятий' };
+export const TARIFF_TYPE: Record<TariffType, string> = { monthly: tr('Абонемент в месяц'), per_lesson: tr('За занятие'), package: tr('Пакет занятий') };
 export const RECALC_REASON: Record<RecalcReason, string> = {
-  excused_absence: 'Пропуск по уважительной причине',
-  center_cancel: 'Отмена занятия центром',
-  unexcused_absence: 'Пропуск без причины',
-  mid_month: 'Вход в середине месяца',
-  transfer: 'Перевод между группами или тарифами',
-  manual: 'Корректировка',
+  excused_absence: tr('Пропуск по уважительной причине'),
+  center_cancel: tr('Отмена занятия центром'),
+  unexcused_absence: tr('Пропуск без причины'),
+  mid_month: tr('Вход в середине месяца'),
+  transfer: tr('Перевод между группами или тарифами'),
+  manual: tr('Корректировка'),
 };
 export const PAY_SCHEME: Record<PaySchemeType, { label: string; unit: string }> = {
-  per_lesson: { label: 'За занятие', unit: '₸ за занятие' },
-  per_student: { label: 'За ребёнка на занятии', unit: '₸ за посещение' },
-  salary: { label: 'Оклад', unit: '₸ в месяц' },
-  percent: { label: 'Процент от оплат групп', unit: '% от начислений' },
+  per_lesson: { label: tr('За занятие'), unit: tr('₸ за занятие') },
+  per_student: { label: tr('За ребёнка на занятии'), unit: tr('₸ за посещение') },
+  salary: { label: tr('Оклад'), unit: tr('₸ в месяц') },
+  percent: { label: tr('Процент от оплат групп'), unit: tr('% от начислений') },
 };
 export const PAYROLL_STATUS: Record<PayrollStatus, { label: string; tone: 'neutral' | 'brand' | 'success' }> = {
-  draft: { label: 'Черновик', tone: 'neutral' },
-  approved: { label: 'Утверждено', tone: 'brand' },
-  paid: { label: 'Выплачено', tone: 'success' },
+  draft: { label: tr('Черновик'), tone: 'neutral' },
+  approved: { label: tr('Утверждено'), tone: 'brand' },
+  paid: { label: tr('Выплачено'), tone: 'success' },
 };
 
 /* ---------- periods ---------- */
@@ -215,9 +216,14 @@ export function shiftPeriod(period: string, delta: number) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`;
 }
 export function monthLabel(period: string, withYear = true) {
-  const s = new Intl.DateTimeFormat('ru-RU', { month: 'long', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' })
+  if (getLang() === 'kk') {
+    const [y, m] = period.split('-').map(Number);
+    const name = KK_MONTHS[m - 1];
+    return name.charAt(0).toUpperCase() + name.slice(1) + (withYear ? ` ${y}` : '');
+  }
+  const s = new Intl.DateTimeFormat(intlLocale(), { month: 'long', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' })
     .format(new Date(`${period}T00:00:00Z`))
-    .replace(' г.', '');
+    .replace(tr(' г.'), '');
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 export function periodEnd(period: string) {

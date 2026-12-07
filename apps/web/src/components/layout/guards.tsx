@@ -2,10 +2,11 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 import { LogoMark } from '@/components/brand/Logo';
 import { homeFor, useAuth } from '@/lib/auth';
 import type { Role } from '@/lib/types';
+import { tr } from '@/lib/i18n';
 
 export function FullscreenLoader() {
   return (
-    <div className="grid min-h-dvh place-items-center" role="status" aria-label="Загрузка">
+    <div className="grid min-h-dvh place-items-center" role="status" aria-label={tr('Загрузка')}>
       <LogoMark className="h-10 animate-pulse" />
     </div>
   );

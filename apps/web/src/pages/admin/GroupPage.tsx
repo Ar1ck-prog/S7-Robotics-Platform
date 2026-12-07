@@ -1,6 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addMonths, endOfMonth, format, startOfMonth } from 'date-fns';
-import { ru } from 'date-fns/locale';
 import {
   ArrowLeft,
   ArrowRightLeft,
@@ -29,9 +28,10 @@ import { Dialog, DialogContent, Menu, MenuContent, MenuItem, MenuTrigger } from 
 import { Avatar, Badge, Card, Skeleton } from '@/components/ui/surface';
 import { api, type Page } from '@/lib/api';
 import { GROUP_STATUS, LESSON_STATUS, scheduleLabel, STUDENT_STATUS, type GroupDetails, type Student } from '@/lib/domain';
-import { age, date, phone, time, yearsLabel } from '@/lib/format';
+import { age, date, phone, time, yearsLabel, dfLocale } from '@/lib/format';
 import { useGroups, useLessons } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 export default function GroupPage() {
   const { groupId = '' } = useParams();
@@ -58,7 +58,7 @@ export default function GroupPage() {
       <PageHeader
         back={
           <Link to="/admin/groups" className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-fg-subtle hover:text-fg">
-            <ArrowLeft className="size-4" /> Группы
+            <ArrowLeft className="size-4" /> {tr('Группы')}
           </Link>
         }
         title={
@@ -76,38 +76,45 @@ export default function GroupPage() {
             <span>· {scheduleLabel(g.schedule)}</span>
             <span>
               · {g.branch.name}
-              {g.room ? `, каб. ${g.room}` : ''}
+              {g.room ? tr(', каб. {0}', g.room) : ''}
             </span>
           </span>
         }
         actions={
           <>
             <Button variant="secondary" onClick={() => setGenerate(true)}>
-              <CalendarPlus /> Построить занятия
+              <CalendarPlus /> {tr('Построить занятия')}
             </Button>
             <Button variant="secondary" onClick={() => setSettings(true)}>
-              <Settings2 /> Настройки
+              <Settings2 /> {tr('Настройки')}
             </Button>
           </>
         }
       />
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatTile label="Учеников" value={`${g.students.length}/${g.capacity}`} icon={<UsersRound />} />
-        <StatTile label="Проведено занятий" value={g.stats.done} icon={<CalendarCheck2 />} tone="success" />
-        <StatTile label="Впереди" value={g.stats.planned} icon={<CalendarDays />} hint={g.stats.cancelled ? `отменено: ${g.stats.cancelled}` : undefined} />
+        <StatTile label={tr('Учеников')} value={`${g.students.length}/${g.capacity}`} icon={<UsersRound />} />
+        <StatTile label={tr('Проведено занятий')} value={g.stats.done} icon={<CalendarCheck2 />} tone="success" />
         <StatTile
-          label="Ментор"
+          label={tr('Впереди')}
+          value={g.stats.planned}
+          icon={<CalendarDays />}
+          hint={g.stats.cancelled ? tr('отменено: {0}', g.stats.cancelled) : undefined}
+        />
+        <StatTile
+          label={tr('Ментор')}
           value={<span className="block truncate text-lg">{g.mentor?.fullName ?? '—'}</span>}
-          hint={g.stats.lastProgramNumber ? `пройдено уроков: ${g.stats.lastProgramNumber}` : 'программа ещё не начата'}
+          hint={g.stats.lastProgramNumber ? tr('пройдено уроков: {0}', g.stats.lastProgramNumber) : tr('программа ещё не начата')}
           tone="neutral"
         />
       </div>
 
       <Tabs defaultValue="students">
         <TabsList>
-          <TabsTrigger value="students">Ученики · {g.students.length}</TabsTrigger>
-          <TabsTrigger value="lessons">Занятия</TabsTrigger>
+          <TabsTrigger value="students">
+            {tr('Ученики ·')} {g.students.length}
+          </TabsTrigger>
+          <TabsTrigger value="lessons">{tr('Занятия')}</TabsTrigger>
         </TabsList>
         <TabsContent value="students">
           <Roster group={g} />
@@ -133,7 +140,7 @@ function Roster({ group }: { group: GroupDetails }) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['group', group.id] });
       qc.invalidateQueries({ queryKey: ['groups'] });
-      toast.success('Ученик выведен из группы');
+      toast.success(tr('Ученик выведен из группы'));
     },
   });
   const full = group.students.length >= group.capacity;
@@ -141,13 +148,13 @@ function Roster({ group }: { group: GroupDetails }) {
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-4">
-        <span className="text-sm text-fg-subtle">{full ? 'Группа заполнена' : `Свободно мест: ${group.capacity - group.students.length}`}</span>
+        <span className="text-sm text-fg-subtle">{full ? tr('Группа заполнена') : tr('Свободно мест: {0}', group.capacity - group.students.length)}</span>
         <div className="flex gap-2">
           <Button size="sm" variant="secondary" disabled={full} onClick={() => setAdding(true)}>
-            <UserPlus /> Из базы
+            <UserPlus /> {tr('Из базы')}
           </Button>
           <Button size="sm" disabled={full} onClick={() => setCreating(true)}>
-            <UserPlus /> Новый ученик
+            <UserPlus /> {tr('Новый ученик')}
           </Button>
         </div>
       </div>
@@ -169,12 +176,13 @@ function Roster({ group }: { group: GroupDetails }) {
                     )}
                   </div>
                   <div className="truncate text-[13px] text-fg-subtle">
-                    {a !== null ? `${yearsLabel(a)} · ` : ''}в группе с {date(s.startDate, 'd MMM yyyy')}
+                    {a !== null ? `${yearsLabel(a)} · ` : ''}
+                    {tr('в группе с')} {date(s.startDate, 'd MMM yyyy')}
                     {parent && ` · ${parent.fullName}, ${phone(parent.phone)}`}
                   </div>
                 </Link>
                 {parent?.phone && (
-                  <Button variant="soft" size="icon-sm" asChild aria-label={`Позвонить ${parent.fullName}`}>
+                  <Button variant="soft" size="icon-sm" asChild aria-label={tr('Позвонить {0}', parent.fullName)}>
                     <a href={`tel:${parent.phone}`}>
                       <Phone />
                     </a>
@@ -182,16 +190,16 @@ function Roster({ group }: { group: GroupDetails }) {
                 )}
                 <Menu>
                   <MenuTrigger asChild>
-                    <Button variant="ghost" size="icon-sm" aria-label="Действия">
+                    <Button variant="ghost" size="icon-sm" aria-label={tr('Действия')}>
                       <MoreHorizontal />
                     </Button>
                   </MenuTrigger>
                   <MenuContent>
                     <MenuItem onSelect={() => setTransfer(s)}>
-                      <ArrowRightLeft /> Перевести в другую группу
+                      <ArrowRightLeft /> {tr('Перевести в другую группу')}
                     </MenuItem>
                     <MenuItem danger onSelect={() => unenroll.mutate(s.id)}>
-                      <LogOut /> Вывести из группы
+                      <LogOut /> {tr('Вывести из группы')}
                     </MenuItem>
                   </MenuContent>
                 </Menu>
@@ -200,7 +208,11 @@ function Roster({ group }: { group: GroupDetails }) {
           })}
         </ul>
       ) : (
-        <EmptyState icon={<UsersRound />} title="В группе пока нет учеников" description="Добавьте ученика из базы или создайте нового вместе с родителем." />
+        <EmptyState
+          icon={<UsersRound />}
+          title={tr('В группе пока нет учеников')}
+          description={tr('Добавьте ученика из базы или создайте нового вместе с родителем.')}
+        />
       )}
       <AddExistingDialog group={group} open={adding} onOpenChange={setAdding} />
       <CreateStudentDialog open={creating} onOpenChange={setCreating} defaultGroupId={group.id} />
@@ -226,15 +238,15 @@ function AddExistingDialog({ group, open, onOpenChange }: { group: GroupDetails;
       qc.invalidateQueries({ queryKey: ['group', group.id] });
       qc.invalidateQueries({ queryKey: ['groups'] });
       qc.invalidateQueries({ queryKey: ['students'] });
-      toast.success('Ученик добавлен');
+      toast.success(tr('Ученик добавлен'));
     },
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="Добавить ученика из базы" footer={<Button onClick={() => onOpenChange(false)}>Готово</Button>}>
+      <DialogContent title={tr('Добавить ученика из базы')} footer={<Button onClick={() => onOpenChange(false)}>{tr('Готово')}</Button>}>
         <div className="grid gap-3">
-          <SearchInput placeholder="Имя ребёнка или телефон родителя" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-          <Field label="Дата начала занятий" hint="По умолчанию — сегодня">
+          <SearchInput placeholder={tr('Имя ребёнка или телефон родителя')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+          <Field label={tr('Дата начала занятий')} hint={tr('По умолчанию — сегодня')}>
             <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </Field>
           <ul className="grid max-h-80 gap-1 overflow-y-auto">
@@ -243,7 +255,7 @@ function AddExistingDialog({ group, open, onOpenChange }: { group: GroupDetails;
                 <Avatar name={s.fullName} size={34} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">{s.fullName}</div>
-                  <div className="truncate text-xs text-fg-subtle">{s.enrollments.map((e) => e.group.name).join(', ') || 'без группы'}</div>
+                  <div className="truncate text-xs text-fg-subtle">{s.enrollments.map((e) => e.group.name).join(', ') || tr('без группы')}</div>
                 </div>
                 <Button
                   size="sm"
@@ -252,11 +264,11 @@ function AddExistingDialog({ group, open, onOpenChange }: { group: GroupDetails;
                   loading={enroll.isPending && enroll.variables === s.id}
                   onClick={() => enroll.mutate(s.id)}
                 >
-                  {inGroup.has(s.id) ? 'Уже в группе' : 'Добавить'}
+                  {inGroup.has(s.id) ? tr('Уже в группе') : tr('Добавить')}
                 </Button>
               </li>
             ))}
-            {search.data && !search.data.items.length && <li className="py-6 text-center text-sm text-fg-subtle">Никого не нашли</li>}
+            {search.data && !search.data.items.length && <li className="py-6 text-center text-sm text-fg-subtle">{tr('Никого не нашли')}</li>}
           </ul>
         </div>
       </DialogContent>
@@ -274,25 +286,25 @@ function TransferFromGroup({ group, student, onClose }: { group: GroupDetails; s
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['group'] });
       qc.invalidateQueries({ queryKey: ['groups'] });
-      toast.success('Ученик переведён');
+      toast.success(tr('Ученик переведён'));
       onClose();
     },
   });
   return (
     <Dialog open={!!student} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        title={`Перевод: ${student?.fullName ?? ''}`}
-        description="История и посещаемость сохранятся."
+        title={tr('Перевод: {0}', student?.fullName ?? '')}
+        description={tr('История и посещаемость сохранятся.')}
         footer={
           <Button disabled={!to} loading={m.isPending} onClick={() => m.mutate()}>
-            Перевести
+            {tr('Перевести')}
           </Button>
         }
       >
         <div className="grid gap-4">
-          <Field label="Новая группа">
+          <Field label={tr('Новая группа')}>
             <NativeSelect value={to} onChange={(e) => setTo(e.target.value)}>
-              <option value="">Выберите группу</option>
+              <option value="">{tr('Выберите группу')}</option>
               {groups.data?.items
                 .filter((x) => x.id !== group.id && x.status !== 'archived')
                 .map((x) => (
@@ -302,7 +314,7 @@ function TransferFromGroup({ group, student, onClose }: { group: GroupDetails; s
                 ))}
             </NativeSelect>
           </Field>
-          <Field label="Дата перевода" hint="По умолчанию — сегодня">
+          <Field label={tr('Дата перевода')} hint={tr('По умолчанию — сегодня')}>
             <Input type="date" value={d} onChange={(e) => setD(e.target.value)} />
           </Field>
         </div>
@@ -319,11 +331,11 @@ function GroupLessons({ groupId }: { groupId: string }) {
   return (
     <Card className="overflow-hidden">
       <div className="flex items-center justify-between gap-2 border-b border-line p-3">
-        <Button variant="ghost" size="icon-sm" aria-label="Предыдущий месяц" onClick={() => setMonth((m) => addMonths(m, -1))}>
+        <Button variant="ghost" size="icon-sm" aria-label={tr('Предыдущий месяц')} onClick={() => setMonth((m) => addMonths(m, -1))}>
           <ChevronLeft />
         </Button>
-        <div className="text-sm font-bold capitalize">{format(month, 'LLLL yyyy', { locale: ru })}</div>
-        <Button variant="ghost" size="icon-sm" aria-label="Следующий месяц" onClick={() => setMonth((m) => addMonths(m, 1))}>
+        <div className="text-sm font-bold capitalize">{format(month, 'LLLL yyyy', { locale: dfLocale() })}</div>
+        <Button variant="ghost" size="icon-sm" aria-label={tr('Следующий месяц')} onClick={() => setMonth((m) => addMonths(m, 1))}>
           <ChevronRight />
         </Button>
       </div>
@@ -334,7 +346,12 @@ function GroupLessons({ groupId }: { groupId: string }) {
       ) : lessons.isError ? (
         <ErrorState error={lessons.error} onRetry={() => lessons.refetch()} />
       ) : !lessons.data?.length ? (
-        <EmptyState compact icon={<CalendarDays />} title="В этом месяце занятий нет" description="Постройте календарь кнопкой «Построить занятия» вверху." />
+        <EmptyState
+          compact
+          icon={<CalendarDays />}
+          title={tr('В этом месяце занятий нет')}
+          description={tr('Постройте календарь кнопкой «Построить занятия» вверху.')}
+        />
       ) : (
         <ul className="divide-y divide-line">
           {lessons.data.map((l) => {
@@ -353,21 +370,26 @@ function GroupLessons({ groupId }: { groupId: string }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                     {time(l.startsAt)}–{time(l.endsAt)}
-                    {l.programNumber ? <span className="font-normal text-fg-subtle">урок №{l.programNumber}</span> : null}
+                    {l.programNumber ? (
+                      <span className="font-normal text-fg-subtle">
+                        {tr('урок №')}
+                        {l.programNumber}
+                      </span>
+                    ) : null}
                     {l.isSubstitution && (
                       <Badge size="sm" tone="warning">
-                        замена
+                        {tr('замена')}
                       </Badge>
                     )}
                     {l.originalStartsAt && (
                       <Badge size="sm" tone="outline">
-                        перенос с {date(l.originalStartsAt, 'd MMM, HH:mm')}
+                        {tr('перенос с')} {date(l.originalStartsAt, 'd MMM, HH:mm')}
                       </Badge>
                     )}
                   </div>
                   <div className="truncate text-[13px] text-fg-subtle">
-                    {l.mentorName ?? 'ментор не назначен'}
-                    {l.room && ` · каб. ${l.room}`}
+                    {l.mentorName ?? tr('ментор не назначен')}
+                    {l.room && tr(' · каб. {0}', l.room)}
                     {l.cancelReason && ` · ${l.cancelReason}`}
                   </div>
                 </div>
@@ -396,36 +418,36 @@ function GenerateDialog({ group, open, onOpenChange }: { group: GroupDetails; op
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['lessons'] });
       qc.invalidateQueries({ queryKey: ['group', group.id] });
-      toast.success(`Создано занятий: ${r.created}${r.removed ? `, пересоздано: ${r.removed}` : ''}`);
+      toast.success(tr('Создано занятий: {0}{1}', r.created, r.removed ? tr(', пересоздано: {0}', r.removed) : ''));
       onOpenChange(false);
     },
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Построить календарь занятий"
-        description={`По шаблону: ${scheduleLabel(group.schedule)}. Уже существующие занятия не дублируются.`}
+        title={tr('Построить календарь занятий')}
+        description={tr('По шаблону: {0}. Уже существующие занятия не дублируются.', scheduleLabel(group.schedule))}
         footer={
           <Button loading={m.isPending} onClick={() => m.mutate()}>
-            <CalendarPlus /> Построить
+            <CalendarPlus /> {tr('Построить')}
           </Button>
         }
       >
         <div className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="С">
+            <Field label={tr('С')}>
               <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
             </Field>
-            <Field label="По">
+            <Field label={tr('По')}>
               <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
             </Field>
           </div>
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3.5">
             <Checkbox checked={replace} onCheckedChange={(v) => setReplace(v === true)} className="mt-0.5" />
             <span>
-              <Label className="cursor-pointer">Пересоздать будущие занятия</Label>
+              <Label className="cursor-pointer">{tr('Пересоздать будущие занятия')}</Label>
               <span className="block text-[13px] text-fg-subtle">
-                Нужно после смены расписания. Удалятся только будущие запланированные занятия без отметок, проведённые не затрагиваются.
+                {tr('Нужно после смены расписания. Удалятся только будущие запланированные занятия без отметок, проведённые не затрагиваются.')}
               </span>
             </span>
           </label>

@@ -17,4 +17,15 @@ describe('settings defaults & validation', () => {
     expect(validateSettingValue('notifications.quietFrom', '22-00')).not.toBeNull();
     expect(validateSettingValue('payments.remindOnOverdue', 'yes')).not.toBeNull();
   });
+
+  it('partner shares: names, 0–100 each, at most 100 in total', () => {
+    const ok = [
+      { name: 'Батырхан Амантай', userId: null, percent: 25 },
+      { name: 'Партнёр', userId: null, percent: 75 },
+    ];
+    expect(validateSettingValue('partners.shares', ok)).toBeNull();
+    expect(validateSettingValue('partners.shares', [...ok, { name: 'Ещё', userId: null, percent: 1 }])).toMatch(/больше 100/);
+    expect(validateSettingValue('partners.shares', [{ name: '', userId: null, percent: 10 }])).not.toBeNull();
+    expect(validateSettingValue('partners.shares', [{ name: 'A', userId: null, percent: -1 }])).not.toBeNull();
+  });
 });

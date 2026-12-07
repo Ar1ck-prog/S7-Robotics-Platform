@@ -9,7 +9,7 @@ import { CurrentUser, Roles } from '../common/decorators';
 import { loadEnv } from '../config/env';
 import { Role } from '../users/user.entity';
 import { AiEngine, AnthropicAiEngine, DemoAiEngine, DisabledAiEngine } from './ai.engine';
-import { AiService, type LeadGoal } from './ai.service';
+import { AiService, type BriefingLang, type LeadGoal } from './ai.service';
 
 const uuid = new ParseUUIDPipe();
 /** Every model call costs money: 20 a minute is plenty for people, not for a script. The status check stays unlimited. */
@@ -27,6 +27,8 @@ class LeadReplyDto {
 
 class BriefingQuery {
   @IsOptional() @Transform(({ value }) => value === true || value === 'true' || value === '1') @IsBoolean() refresh?: boolean;
+  /** interface language of the admin */
+  @IsOptional() @IsIn(['ru', 'kk', 'en']) lang?: BriefingLang;
 }
 
 @ApiTags('ai')
@@ -59,7 +61,7 @@ export class AiController {
   @Paid()
   @Get('briefing')
   briefing(@Query() q: BriefingQuery) {
-    return this.ai.briefing(!!q.refresh);
+    return this.ai.briefing(!!q.refresh, q.lang ?? 'ru');
   }
 }
 

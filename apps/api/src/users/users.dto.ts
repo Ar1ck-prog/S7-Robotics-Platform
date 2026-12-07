@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsEnum, IsIn, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { PageQuery } from '../common/pagination';
 import { Role, UserStatus } from './user.entity';
 
@@ -22,6 +22,13 @@ export class CreateUserDto {
   @IsOptional()
   @IsEmail({}, { message: 'Некорректный email' })
   email?: string;
+
+  @ApiPropertyOptional({ example: 'Генеральный директор (CEO)' })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @MaxLength(120)
+  position?: string | null;
 }
 
 export class UpdateUserDto extends PartialType(CreateUserDto) {}
@@ -43,4 +50,10 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsEmail({}, { message: 'Некорректный email' })
   email?: string;
+
+  /** Interface language: ru, kk or en. */
+  @ApiPropertyOptional({ enum: ['ru', 'kk', 'en'] })
+  @IsOptional()
+  @IsIn(['ru', 'kk', 'en'])
+  locale?: string;
 }

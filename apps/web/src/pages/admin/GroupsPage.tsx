@@ -8,7 +8,9 @@ import { NativeSelect, SearchInput } from '@/components/ui/form';
 import { Badge, Card, Progress, Skeleton } from '@/components/ui/surface';
 import { GROUP_STATUS, scheduleLabel, type GroupStatus } from '@/lib/domain';
 import { relativeDay, time } from '@/lib/format';
+import { useBranchId } from '@/lib/branch';
 import { useCourses, useGroups } from '@/lib/queries';
+import { tr } from '@/lib/i18n';
 
 export default function GroupsPage() {
   const [status, setStatus] = React.useState<GroupStatus | 'current'>('current');
@@ -16,7 +18,8 @@ export default function GroupsPage() {
   const [q, setQ] = React.useState('');
   const [creating, setCreating] = React.useState(false);
   const courses = useCourses();
-  const groups = useGroups({ status: status === 'current' ? undefined : status, courseId: courseId || undefined });
+  const branchId = useBranchId(); // from the top bar
+  const groups = useGroups({ status: status === 'current' ? undefined : status, courseId: courseId || undefined, branchId: branchId || undefined });
 
   const items = (groups.data?.items ?? [])
     .filter((g) => (status === 'current' ? g.status !== 'archived' : true))
@@ -25,31 +28,31 @@ export default function GroupsPage() {
   return (
     <>
       <PageHeader
-        title="Группы"
-        description={groups.data ? `${items.length} ${items.length === 1 ? 'группа' : 'групп'}` : 'Курсы, расписание, менторы'}
+        title={tr('Группы')}
+        description={groups.data ? `${items.length} ${items.length === 1 ? tr('группа') : tr('групп')}` : tr('Курсы, расписание, менторы')}
         actions={
           <Button onClick={() => setCreating(true)}>
-            <Plus /> Новая группа
+            <Plus /> {tr('Новая группа')}
           </Button>
         }
       />
       <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <SearchInput className="lg:max-w-xs" placeholder="Группа, курс или ментор" value={q} onChange={(e) => setQ(e.target.value)} />
+        <SearchInput className="lg:max-w-xs" placeholder={tr('Группа, курс или ментор')} value={q} onChange={(e) => setQ(e.target.value)} />
         <Segmented
           size="sm"
           value={status}
           onChange={setStatus}
           className="scrollbar-none overflow-x-auto"
           options={[
-            { value: 'current', label: 'Текущие' },
-            { value: 'recruiting', label: 'Набор' },
-            { value: 'active', label: 'Идут' },
-            { value: 'paused', label: 'Пауза' },
-            { value: 'archived', label: 'Архив' },
+            { value: 'current', label: tr('Текущие') },
+            { value: 'recruiting', label: tr('Набор') },
+            { value: 'active', label: tr('Идут') },
+            { value: 'paused', label: tr('Пауза') },
+            { value: 'archived', label: tr('Архив') },
           ]}
         />
-        <NativeSelect aria-label="Курс" className="lg:ml-auto lg:w-56" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-          <option value="">Все курсы</option>
+        <NativeSelect aria-label={tr('Курс')} className="lg:ml-auto lg:w-56" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+          <option value="">{tr('Все курсы')}</option>
           {courses.data?.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
@@ -70,11 +73,11 @@ export default function GroupsPage() {
         <Card>
           <EmptyState
             icon={<Layers />}
-            title={q || courseId || status !== 'current' ? 'Ничего не нашли' : 'Групп пока нет'}
-            description="Создайте группу: курс, ментор и расписание на неделю — календарь занятий построится сам."
+            title={q || courseId || status !== 'current' ? tr('Ничего не нашли') : tr('Групп пока нет')}
+            description={tr('Создайте группу: курс, ментор и расписание на неделю — календарь занятий построится сам.')}
             action={
               <Button onClick={() => setCreating(true)}>
-                <Plus /> Новая группа
+                <Plus /> {tr('Новая группа')}
               </Button>
             }
           />
@@ -102,27 +105,27 @@ export default function GroupsPage() {
                   <dl className="mt-4 grid gap-2 text-[13px] text-fg-muted">
                     <div className="flex items-center gap-2">
                       <CalendarDays className="size-4 text-fg-subtle" />
-                      {scheduleLabel(g.schedule) || 'расписание не задано'}
+                      {scheduleLabel(g.schedule) || tr('расписание не задано')}
                     </div>
                     <div className="flex items-center gap-2">
                       <UserRound className="size-4 text-fg-subtle" />
-                      {g.mentor?.fullName ?? <span className="text-warning">ментор не назначен</span>}
+                      {g.mentor?.fullName ?? <span className="text-warning">{tr('ментор не назначен')}</span>}
                     </div>
                     <div className="flex items-center gap-2">
                       <MapPin className="size-4 text-fg-subtle" />
                       {g.branch.name}
-                      {g.room && ` · каб. ${g.room}`}
+                      {g.room && tr(' · каб. {0}', g.room)}
                     </div>
                     {g.nextLessonAt && (
                       <div className="flex items-center gap-2">
                         <Clock className="size-4 text-fg-subtle" />
-                        Следующее: {relativeDay(g.nextLessonAt)}, {time(g.nextLessonAt)}
+                        {tr('Следующее:')} {relativeDay(g.nextLessonAt)}, {time(g.nextLessonAt)}
                       </div>
                     )}
                   </dl>
                   <div className="mt-4">
                     <div className="mb-1.5 flex justify-between text-xs font-semibold">
-                      <span className="text-fg-subtle">Заполненность</span>
+                      <span className="text-fg-subtle">{tr('Заполненность')}</span>
                       <span className="tabular">
                         {count}/{g.capacity}
                       </span>

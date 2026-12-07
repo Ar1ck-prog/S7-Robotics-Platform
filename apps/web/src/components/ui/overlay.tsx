@@ -3,6 +3,7 @@ import { Dialog as D, DropdownMenu as DM, Popover as P, Tooltip as T } from 'rad
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
+import { tr } from '@/lib/i18n';
 
 /* ---------------- Dialog (centered on desktop, bottom sheet on phones) ---------------- */
 
@@ -44,11 +45,11 @@ export function DialogContent({
             {description ? (
               <D.Description className="mt-1 text-sm text-fg-subtle">{description}</D.Description>
             ) : (
-              <D.Description className="sr-only">{typeof title === 'string' ? title : 'Диалог'}</D.Description>
+              <D.Description className="sr-only">{typeof title === 'string' ? title : tr('Диалог')}</D.Description>
             )}
           </div>
           <D.Close asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Закрыть">
+            <Button variant="ghost" size="icon-sm" aria-label={tr('Закрыть')}>
               <X />
             </Button>
           </D.Close>
@@ -85,9 +86,9 @@ export function SheetContent({
       >
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <D.Title className="font-bold">{title}</D.Title>
-          <D.Description className="sr-only">{typeof title === 'string' ? title : 'Панель'}</D.Description>
+          <D.Description className="sr-only">{typeof title === 'string' ? title : tr('Панель')}</D.Description>
           <D.Close asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Закрыть">
+            <Button variant="ghost" size="icon-sm" aria-label={tr('Закрыть')}>
               <X />
             </Button>
           </D.Close>
@@ -105,7 +106,7 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmText = 'Подтвердить',
+  confirmText = tr('Подтвердить'),
   tone = 'primary',
   loading,
   onConfirm,
@@ -128,7 +129,7 @@ export function ConfirmDialog({
         footer={
           <>
             <Button variant="secondary" onClick={() => onOpenChange(false)}>
-              Отмена
+              {tr('Отмена')}
             </Button>
             <Button variant={tone === 'danger' ? 'danger' : 'primary'} loading={loading} onClick={onConfirm}>
               {confirmText}

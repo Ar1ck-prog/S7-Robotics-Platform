@@ -2,6 +2,7 @@ import { type InfiniteData, useInfiniteQuery, useQuery, useQueryClient } from '@
 import { api } from './api';
 import { useRealtimeEvent } from './realtime';
 import type { Role } from './types';
+import { tr } from '@/lib/i18n';
 
 export interface Thread {
   id: string;
@@ -73,11 +74,11 @@ export function threadTitle(t: Thread, role: Role) {
   const child = t.studentName?.split(' ')[0];
   if (t.kind === 'admin')
     return role === 'PARENT'
-      ? { title: 'Администрация S7', subtitle: 'Ответим в рабочее время' }
-      : { title: t.parentName, subtitle: 'родитель · администрация' };
-  if (role === 'PARENT') return { title: t.mentorName ?? 'Ментор', subtitle: `ментор · ${child ?? ''}` };
-  if (role === 'MENTOR') return { title: t.parentName, subtitle: `родитель · ${t.studentName ?? ''}` };
-  return { title: `${t.parentName} ↔ ${t.mentorName ?? 'ментор'}`, subtitle: `про ${t.studentName ?? 'ребёнка'}` };
+      ? { title: tr('Администрация S7'), subtitle: tr('Ответим в рабочее время') }
+      : { title: t.parentName, subtitle: tr('родитель · администрация') };
+  if (role === 'PARENT') return { title: t.mentorName ?? tr('Ментор'), subtitle: tr('ментор · {0}', child ?? '') };
+  if (role === 'MENTOR') return { title: t.parentName, subtitle: tr('родитель · {0}', t.studentName ?? '') };
+  return { title: `${t.parentName} ↔ ${t.mentorName ?? tr('ментор')}`, subtitle: tr('про {0}', t.studentName ?? tr('ребёнка')) };
 }
 
 /** Keeps the thread list and open conversations in sync with Socket.IO events. */

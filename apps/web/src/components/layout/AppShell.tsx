@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Bell, ChevronsLeft, ChevronsRight, LogOut, Menu as MenuIcon, Moon, MoreHorizontal, Search, Sun, User as UserIcon } from 'lucide-react';
+import { Bell, Building2, ChevronsLeft, ChevronsRight, LogOut, Menu as MenuIcon, Moon, MoreHorizontal, Search, Sun, User as UserIcon } from 'lucide-react';
 import * as React from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Logo, LogoMark } from '@/components/brand/Logo';
@@ -8,12 +8,16 @@ import { Dialog, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrig
 import { Avatar } from '@/components/ui/surface';
 import { api } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
+import { setBranchId, useBranchId } from '@/lib/branch';
+import { useBranches } from '@/lib/queries';
 import { useRealtime } from '@/lib/realtime';
 import { useTheme } from '@/lib/theme';
 import { ROLE_LABEL } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { LanguageMenuItems } from './LanguageSwitcher';
 import { CommandPalette, PALETTE_SHORTCUT, usePaletteHotkey } from './CommandPalette';
 import { allItems, MOBILE_TABS, NAV, type NavItem } from './nav';
+import { tr } from '@/lib/i18n';
 
 interface Counters {
   chats: number;
@@ -35,7 +39,7 @@ function CountBadge({ n, className }: { n?: number; className?: string }) {
   return (
     <span
       className={cn('tabular grid h-5 min-w-5 place-items-center rounded-full bg-brand-500 px-1.5 text-[11px] font-bold text-white', className)}
-      aria-label={`${n} новых`}
+      aria-label={tr('{0} новых', n)}
     >
       {n > 99 ? '99+' : n}
     </span>
@@ -74,7 +78,7 @@ function SideLink({ item, collapsed, count, onClick }: { item: NavItem; collapse
 function NavList({ collapsed, counters, onNavigate }: { collapsed: boolean; counters?: Counters; onNavigate?: () => void }) {
   const user = useUser();
   return (
-    <nav className="grid gap-5" aria-label="Основное меню">
+    <nav className="grid gap-5" aria-label={tr('Основное меню')}>
       {NAV[user.role].map((section, i) => (
         <div key={i} className="grid gap-0.5">
           {section.title && !collapsed && <div className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-fg-subtle">{section.title}</div>}
@@ -95,32 +99,61 @@ function ProfileMenu() {
   return (
     <Menu>
       <MenuTrigger asChild>
-        <button className="flex items-center gap-2.5 rounded-xl p-1 pr-2 transition-colors hover:bg-surface-2" aria-label="Профиль">
+        <button className="flex items-center gap-2.5 rounded-xl p-1 pr-2 transition-colors hover:bg-surface-2" aria-label={tr('Профиль')}>
           <Avatar name={user.fullName} size={34} />
           <div className="hidden text-left leading-tight lg:block">
             <div className="max-w-40 truncate text-sm font-bold">{user.fullName}</div>
-            <div className="text-xs text-fg-subtle">{ROLE_LABEL[user.role]}</div>
+            <div className="max-w-40 truncate text-xs text-fg-subtle">{user.position || ROLE_LABEL[user.role]}</div>
           </div>
         </button>
       </MenuTrigger>
       <MenuContent className="w-60">
         <MenuLabel>
           <div className="truncate text-sm font-bold text-fg">{user.fullName}</div>
-          <div className="font-medium">{ROLE_LABEL[user.role]}</div>
+          <div className="font-medium">{user.position || ROLE_LABEL[user.role]}</div>
         </MenuLabel>
         <MenuSeparator />
         <MenuItem onSelect={() => navigate('/profile')}>
-          <UserIcon /> Профиль
+          <UserIcon /> {tr('Профиль')}
         </MenuItem>
         <MenuItem onSelect={(e) => (e.preventDefault(), toggle())}>
-          {theme === 'dark' ? <Sun /> : <Moon />} {theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+          {theme === 'dark' ? <Sun /> : <Moon />} {theme === 'dark' ? tr('Светлая тема') : tr('Тёмная тема')}
         </MenuItem>
         <MenuSeparator />
+        <LanguageMenuItems />
+        <MenuSeparator />
         <MenuItem danger onSelect={() => logout().then(() => navigate('/login'))}>
-          <LogOut /> Выйти
+          <LogOut /> {tr('Выйти')}
         </MenuItem>
       </MenuContent>
     </Menu>
+  );
+}
+
+/** Admins with more than one branch pick the one they work in; pages filter by it. */
+function BranchSwitcher() {
+  const branches = useBranches();
+  const id = useBranchId();
+  const active = (branches.data ?? []).filter((b) => b.isActive);
+  if (active.length < 2) return null;
+  return (
+    <label className="relative flex h-10 min-w-0 shrink items-center gap-2 rounded-xl border border-line bg-surface pl-2.5 pr-1 text-sm shadow-xs transition-colors hover:border-line-strong focus-within:ring-2 focus-within:ring-ring">
+      <Building2 className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+      <span className="sr-only">{tr('Филиал')}</span>
+      <select
+        value={id}
+        onChange={(e) => setBranchId(e.target.value)}
+        className="h-full min-w-0 max-w-28 cursor-pointer truncate bg-transparent pr-1 font-semibold text-fg outline-none sm:max-w-52"
+        data-testid="branch-switcher"
+      >
+        <option value="">{tr('Все филиалы')}</option>
+        {active.map((b) => (
+          <option key={b.id} value={b.id}>
+            {b.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -132,10 +165,10 @@ function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/80 backdrop-blur-md no-print">
       <div className="flex h-14 items-center gap-2 px-3 sm:h-16 sm:px-6">
-        <Button variant="ghost" size="icon" className="lg:hidden" onClick={onOpenMenu} aria-label="Открыть меню">
+        <Button variant="ghost" size="icon" className="lg:hidden" onClick={onOpenMenu} aria-label={tr('Открыть меню')}>
           <MenuIcon className="size-5" />
         </Button>
-        <Link to="/" className="lg:hidden" aria-label="На главную">
+        <Link to="/" className="lg:hidden" aria-label={tr('На главную')}>
           <LogoMark className="h-6" />
         </Link>
         <button
@@ -144,14 +177,15 @@ function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
           className="group relative ml-1 hidden h-10 max-w-md flex-1 items-center gap-2 rounded-xl border border-line bg-surface pl-3 pr-2 text-left text-sm text-fg-subtle shadow-xs transition-colors hover:border-line-strong md:flex"
         >
           <Search className="size-4 shrink-0" aria-hidden />
-          <span className="flex-1 truncate">{user.role === 'ADMIN' ? 'Поиск ученика, раздела, действия…' : 'Поиск раздела или действия…'}</span>
+          <span className="flex-1 truncate">{user.role === 'ADMIN' ? tr('Поиск ученика, раздела, действия…') : tr('Поиск раздела или действия…')}</span>
           <kbd className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold">{PALETTE_SHORTCUT}</kbd>
         </button>
-        <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setPaletteOpen(true)} aria-label="Поиск и команды">
+        <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+          {user.role === 'ADMIN' && <BranchSwitcher />}
+          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setPaletteOpen(true)} aria-label={tr('Поиск и команды')}>
             <Search className="size-5" />
           </Button>
-          <Button variant="ghost" size="icon" asChild aria-label="Уведомления">
+          <Button variant="ghost" size="icon" asChild aria-label={tr('Уведомления')}>
             <Link to="/notifications" className="relative">
               <Bell className="size-5" />
               {counters?.notifications ? (
@@ -181,7 +215,10 @@ function BottomTabs() {
 
   return (
     <>
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-safe backdrop-blur-md lg:hidden no-print" aria-label="Нижнее меню">
+      <nav
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-safe backdrop-blur-md lg:hidden no-print"
+        aria-label={tr('Нижнее меню')}
+      >
         <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${tabs.length + (hasMore ? 1 : 0)}, minmax(0, 1fr))` }}>
           {tabs.map((t) => {
             const Icon = t.icon;
@@ -221,13 +258,13 @@ function BottomTabs() {
               <span className={cn('grid h-7 w-12 place-items-center rounded-full', moreActive && 'bg-primary-soft')}>
                 <MoreHorizontal className="size-5" />
               </span>
-              Ещё
+              {tr('Ещё')}
             </button>
           )}
         </div>
       </nav>
       <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
-        <SheetContent title="Все разделы" side="right">
+        <SheetContent title={tr('Все разделы')} side="right">
           <div className="p-3">
             <NavList collapsed={false} counters={counters} onNavigate={() => setMoreOpen(false)} />
           </div>
@@ -264,7 +301,7 @@ export function AppShell() {
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:shadow-pop"
       >
-        К содержимому
+        {tr('К содержимому')}
       </a>
       <aside
         className={cn(
@@ -273,7 +310,7 @@ export function AppShell() {
         )}
       >
         <div className={cn('flex h-16 items-center', collapsed ? 'justify-center' : 'px-5')}>
-          <Link to="/" aria-label="На главную">
+          <Link to="/" aria-label={tr('На главную')}>
             <Logo compact={collapsed} />
           </Link>
         </div>
@@ -285,10 +322,10 @@ export function AppShell() {
             variant="ghost"
             className={cn('w-full', collapsed ? 'justify-center px-0' : 'justify-start')}
             onClick={() => setCollapsed((c) => !c)}
-            aria-label={collapsed ? 'Развернуть меню' : 'Свернуть меню'}
+            aria-label={collapsed ? tr('Развернуть меню') : tr('Свернуть меню')}
           >
             {collapsed ? <ChevronsRight /> : <ChevronsLeft />}
-            {!collapsed && 'Свернуть'}
+            {!collapsed && tr('Свернуть')}
           </Button>
         </div>
       </aside>

@@ -6,13 +6,14 @@ import { Card, CardHeader, Skeleton } from '@/components/ui/surface';
 import { date, plural, shortDate } from '@/lib/format';
 import { type ProgramLessonState, type Progress, useActiveChild, useProgress } from '@/lib/parent';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 const STATE: Record<ProgramLessonState, { label: string; cls: string }> = {
-  done: { label: 'Пройден', cls: 'bg-primary text-primary-fg' },
-  missed: { label: 'Пропущен', cls: 'bg-warning-soft text-warning ring-1 ring-inset ring-warning/40' },
-  unmarked: { label: 'Прошёл, без отметки', cls: 'bg-surface-2 text-fg-muted' },
-  planned: { label: 'Запланирован', cls: 'border border-dashed border-line-strong text-fg-muted' },
-  later: { label: 'Впереди', cls: 'border border-line text-fg-subtle' },
+  done: { label: tr('Пройден'), cls: 'bg-primary text-primary-fg' },
+  missed: { label: tr('Пропущен'), cls: 'bg-warning-soft text-warning ring-1 ring-inset ring-warning/40' },
+  unmarked: { label: tr('Прошёл, без отметки'), cls: 'bg-surface-2 text-fg-muted' },
+  planned: { label: tr('Запланирован'), cls: 'border border-dashed border-line-strong text-fg-muted' },
+  later: { label: tr('Впереди'), cls: 'border border-line text-fg-subtle' },
 };
 
 /** Progress (spec 5.3): mastered skills, the program map and attendance by month. */
@@ -25,14 +26,18 @@ export default function ProgressPage() {
   if (!child)
     return (
       <Card className="mx-auto max-w-2xl">
-        <EmptyState icon={<Baby />} title="Пока нечего показать" description="Прогресс появится, когда ребёнка запишут в группу и пройдут первые занятия." />
+        <EmptyState
+          icon={<Baby />}
+          title={tr('Пока нечего показать')}
+          description={tr('Прогресс появится, когда ребёнка запишут в группу и пройдут первые занятия.')}
+        />
       </Card>
     );
 
   return (
     <div className="mx-auto max-w-3xl">
       <ChildSwitcher items={children} activeId={child.id} onSelect={select} />
-      <PageHeader title={`Прогресс: ${child.fullName.split(' ')[0]}`} description="Чему научился ребёнок и сколько программы уже пройдено." />
+      <PageHeader title={tr('Прогресс: {0}', child.fullName.split(' ')[0])} description={tr('Чему научился ребёнок и сколько программы уже пройдено.')} />
       {progress.isLoading ? (
         <div className="grid gap-3">
           <Skeleton className="h-28 rounded-2xl" />
@@ -54,15 +59,15 @@ export function ProgressBody({ p }: { p: Progress }) {
     <div className="grid gap-4 animate-rise">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile
-          label="Посещаемость"
+          label={tr('Посещаемость')}
           value={s.attendancePct === null ? '—' : `${s.attendancePct}%`}
           icon={<CalendarCheck2 />}
-          hint="за полгода"
+          hint={tr('за полгода')}
           tone="success"
         />
-        <StatTile label="Занятий" value={s.lessonsAttended} icon={<GraduationCap />} hint="посещено" />
-        <StatTile label="Навыков" value={s.skills} icon={<Sparkles />} hint="освоено" tone="warning" />
-        <StatTile label="Отзывов" value={s.notes} icon={<MessageSquareQuote />} hint="лично о ребёнке" tone="neutral" />
+        <StatTile label={tr('Занятий')} value={s.lessonsAttended} icon={<GraduationCap />} hint={tr('посещено')} />
+        <StatTile label={tr('Навыков')} value={s.skills} icon={<Sparkles />} hint={tr('освоено')} tone="warning" />
+        <StatTile label={tr('Отзывов')} value={s.notes} icon={<MessageSquareQuote />} hint={tr('лично о ребёнке')} tone="neutral" />
       </div>
 
       {p.programs.map((g) => {
@@ -74,8 +79,8 @@ export function ProgressBody({ p }: { p: Progress }) {
               title={g.programName ?? g.groupName}
               description={
                 g.programName
-                  ? `${g.groupName} · пройдено ${done} из ${g.lessons.length} ${plural(g.lessons.length, ['урока', 'уроков', 'уроков'])}`
-                  : 'Программа ещё не назначена'
+                  ? tr('{0} · пройдено {1} из {2} {3}', g.groupName, done, g.lessons.length, plural(g.lessons.length, ['урока', 'уроков', 'уроков']))
+                  : tr('Программа ещё не назначена')
               }
               action={g.lessons.length > 0 && <span className="tabular text-2xl font-extrabold text-primary">{pct}%</span>}
             />
@@ -84,17 +89,19 @@ export function ProgressBody({ p }: { p: Progress }) {
                 <div className="mb-4 h-2 overflow-hidden rounded-full bg-surface-2">
                   <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${pct}%`, background: g.courseColor }} />
                 </div>
-                <ol className="grid grid-cols-8 gap-1.5 sm:grid-cols-12 sm:gap-2" aria-label="Карта программы">
+                <ol className="grid grid-cols-8 gap-1.5 sm:grid-cols-12 sm:gap-2" aria-label={tr('Карта программы')}>
                   {g.lessons.map((l) => (
                     <li key={l.number}>
-                      <Tooltip content={`Урок ${l.number}: ${l.topic} — ${STATE[l.state].label.toLowerCase()}${l.date ? `, ${shortDate(l.date)}` : ''}`}>
+                      <Tooltip
+                        content={tr('Урок {0}: {1} — {2}{3}', l.number, l.topic, STATE[l.state].label.toLowerCase(), l.date ? `, ${shortDate(l.date)}` : '')}
+                      >
                         <span
                           tabIndex={0}
                           className={cn(
                             'tabular grid aspect-square place-items-center rounded-lg text-xs font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring',
                             STATE[l.state].cls,
                           )}
-                          aria-label={`Урок ${l.number}: ${l.topic}, ${STATE[l.state].label}`}
+                          aria-label={tr('Урок {0}: {1}, {2}', l.number, l.topic, STATE[l.state].label)}
                         >
                           {l.number}
                         </span>
@@ -116,7 +123,7 @@ export function ProgressBody({ p }: { p: Progress }) {
       })}
 
       <Card>
-        <CardHeader icon={<Sparkles />} title="Освоенные навыки" description="Чем чаще навык встречался на занятиях, тем крупнее он показан." />
+        <CardHeader icon={<Sparkles />} title={tr('Освоенные навыки')} description={tr('Чем чаще навык встречался на занятиях, тем крупнее он показан.')} />
         <div className="p-5 pt-4">
           {p.skills.length ? (
             <ul className="flex flex-wrap gap-2">
@@ -124,7 +131,7 @@ export function ProgressBody({ p }: { p: Progress }) {
                 const w = sk.times / maxTimes;
                 return (
                   <li key={sk.id}>
-                    <Tooltip content={`${sk.times} ${plural(sk.times, ['раз', 'раза', 'раз'])} · впервые ${date(sk.firstAt, 'd MMMM')}`}>
+                    <Tooltip content={tr('{0} {1} · впервые {2}', sk.times, plural(sk.times, ['раз', 'раза', 'раз']), date(sk.firstAt, 'd MMMM'))}>
                       <span
                         tabIndex={0}
                         className={cn(
@@ -145,7 +152,7 @@ export function ProgressBody({ p }: { p: Progress }) {
               })}
             </ul>
           ) : (
-            <p className="text-sm text-fg-subtle">Навыки появятся после первых отчётов ментора.</p>
+            <p className="text-sm text-fg-subtle">{tr('Навыки появятся после первых отчётов ментора.')}</p>
           )}
         </div>
       </Card>
@@ -158,14 +165,14 @@ export function ProgressBody({ p }: { p: Progress }) {
 function Months({ months }: { months: Progress['months'] }) {
   const max = Math.max(1, ...months.map((m) => m.present + m.late + m.absent + m.excused));
   const parts = [
-    { key: 'present', label: 'Был', cls: 'bg-success' },
-    { key: 'late', label: 'Опоздал', cls: 'bg-warning' },
-    { key: 'excused', label: 'Уважительная', cls: 'bg-info' },
-    { key: 'absent', label: 'Пропуск', cls: 'bg-danger' },
+    { key: 'present', label: tr('Был'), cls: 'bg-success' },
+    { key: 'late', label: tr('Опоздал'), cls: 'bg-warning' },
+    { key: 'excused', label: tr('Уважительная'), cls: 'bg-info' },
+    { key: 'absent', label: tr('Пропуск'), cls: 'bg-danger' },
   ] as const;
   return (
     <Card>
-      <CardHeader icon={<CalendarCheck2 />} title="Посещаемость по месяцам" />
+      <CardHeader icon={<CalendarCheck2 />} title={tr('Посещаемость по месяцам')} />
       <div className="p-5 pt-4">
         <div className="flex h-40 items-end gap-3 sm:gap-5">
           {months.map((m) => {
@@ -177,7 +184,7 @@ function Months({ months }: { months: Progress['months'] }) {
                   className="flex w-full max-w-12 flex-col-reverse overflow-hidden rounded-lg"
                   style={{ height: `${(total / max) * 100}%` }}
                   role="img"
-                  aria-label={`${date(`${m.month}-01`, 'LLLL')}: был ${m.present + m.late}, пропустил ${m.absent + m.excused}`}
+                  aria-label={tr('{0}: был {1}, пропустил {2}', date(`${m.month}-01`, 'LLLL'), m.present + m.late, m.absent + m.excused)}
                 >
                   {parts.map((pt) => (m[pt.key] ? <div key={pt.key} className={pt.cls} style={{ flex: m[pt.key] }} /> : null))}
                 </div>

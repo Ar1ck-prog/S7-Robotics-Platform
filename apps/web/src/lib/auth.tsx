@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 import { api, refreshSession, setAccessToken, setSessionLostHandler } from './api';
+import { getLang, hasChosenLang, syncLang } from './i18n';
 import type { Role, User } from './types';
 
 interface Session {
@@ -34,13 +35,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       qc.clear();
     });
     bootOnce()
-      .then((s) => s && setUser(s.user as User))
+      .then((s) => {
+        if (!s) return;
+        setUser(s.user as User);
+        syncLang((s.user as User).locale); // the language chosen on another device
+      })
       .finally(() => setReady(true));
   }, [qc]);
 
   const acceptSession = React.useCallback((s: Session) => {
     setAccessToken(s.accessToken);
     setUser(s.user);
+    // a language picked on the login page wins and is saved to the profile; otherwise the profile's one is adopted
+    if (hasChosenLang() && s.user.locale !== getLang()) void api('/users/me', { method: 'PATCH', body: { locale: getLang() } }).catch(() => undefined);
+    else syncLang(s.user.locale);
   }, []);
 
   const login = React.useCallback(

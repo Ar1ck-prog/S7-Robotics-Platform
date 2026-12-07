@@ -20,6 +20,7 @@ import { homeFor, useAuth } from '@/lib/auth';
 import type { User } from '@/lib/types';
 import { AuthLayout } from './AuthLayout';
 import { ConsentBox } from './LoginPage';
+import { tr } from '@/lib/i18n';
 
 interface Draft {
   fullName: string;
@@ -51,10 +52,12 @@ export function RegisterPage() {
   if (options.data && !options.data.registration) {
     return (
       <AuthLayout>
-        <h1 className="text-[28px] font-extrabold tracking-tight">Регистрация закрыта</h1>
-        <p className="mt-3 text-[15px] text-fg-muted">Аккаунт для родителя создаёт администратор центра. Позвоните или напишите нам — пришлём приглашение.</p>
+        <h1 className="text-[28px] font-extrabold tracking-tight">{tr('Регистрация закрыта')}</h1>
+        <p className="mt-3 text-[15px] text-fg-muted">
+          {tr('Аккаунт для родителя создаёт администратор центра. Позвоните или напишите нам — пришлём приглашение.')}
+        </p>
         <Button asChild size="lg" variant="secondary" className="mt-8 w-full">
-          <Link to="/login">Ко входу</Link>
+          <Link to="/login">{tr('Ко входу')}</Link>
         </Button>
       </AuthLayout>
     );
@@ -64,11 +67,11 @@ export function RegisterPage() {
 
   const validate = () => {
     const e: typeof errors = {};
-    if (d.fullName.trim().length < 2) e.fullName = 'Как к вам обращаться?';
-    if (!phoneComplete(d.phone)) e.phone = 'Номер полностью: +7 7XX XXX XX XX';
+    if (d.fullName.trim().length < 2) e.fullName = tr('Как к вам обращаться?');
+    if (!phoneComplete(d.phone)) e.phone = tr('Номер полностью: +7 7XX XXX XX XX');
     const age = Number(d.childAge);
-    if (d.childAge && (!Number.isInteger(age) || age < 3 || age > 18)) e.childAge = 'От 3 до 18';
-    if (!d.consent) e.consent = 'Нужно согласие';
+    if (d.childAge && (!Number.isInteger(age) || age < 3 || age > 18)) e.childAge = tr('От 3 до 18');
+    if (!d.consent) e.consent = tr('Нужно согласие');
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -88,13 +91,13 @@ export function RegisterPage() {
       if (det.registered) {
         setError(
           <>
-            Этот номер уже зарегистрирован.{' '}
+            {tr('Этот номер уже зарегистрирован.')}{' '}
             <Link to="/login" className="underline">
-              Войти
+              {tr('Войти')}
             </Link>
           </>,
         );
-      } else setError(errorText(e, 'Не удалось отправить код'));
+      } else setError(errorText(e, tr('Не удалось отправить код')));
     } finally {
       setBusy(false);
     }
@@ -119,7 +122,7 @@ export function RegisterPage() {
       acceptSession(s);
       navigate(homeFor(s.user.role), { replace: true, state: { welcome: true } });
     } catch (e) {
-      setError(errorText(e, 'Не удалось зарегистрироваться'));
+      setError(errorText(e, tr('Не удалось зарегистрироваться')));
       setCode('');
     } finally {
       setBusy(false);
@@ -130,12 +133,12 @@ export function RegisterPage() {
     <AuthLayout>
       <div className="animate-rise">
         <div className="mb-4 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
-          <span className={sent ? 'text-fg-subtle' : ''}>1. О вас</span>
+          <span className={sent ? 'text-fg-subtle' : ''}>{tr('1. О вас')}</span>
           <span className="h-px w-6 bg-line-strong" />
-          <span className={sent ? '' : 'text-fg-subtle'}>2. Код</span>
+          <span className={sent ? '' : 'text-fg-subtle'}>{tr('2. Код')}</span>
         </div>
-        <h1 className="text-[28px] font-extrabold tracking-tight">{sent ? 'Подтвердите номер' : 'Регистрация родителя'}</h1>
-        {!sent && <p className="mt-2 text-[15px] text-fg-muted">Расписание, успехи ребёнка, фидбэк ментора и оплата — в одном кабинете.</p>}
+        <h1 className="text-[28px] font-extrabold tracking-tight">{sent ? tr('Подтвердите номер') : tr('Регистрация родителя')}</h1>
+        {!sent && <p className="mt-2 text-[15px] text-fg-muted">{tr('Расписание, успехи ребёнка, фидбэк ментора и оплата — в одном кабинете.')}</p>}
       </div>
 
       {!sent ? (
@@ -147,29 +150,29 @@ export function RegisterPage() {
           className="mt-8 grid gap-4"
           noValidate
         >
-          <Field label="Ваше имя и фамилия" htmlFor="fullName" error={errors.fullName} required>
+          <Field label={tr('Ваше имя и фамилия')} htmlFor="fullName" error={errors.fullName} required>
             <Input
               id="fullName"
               autoComplete="name"
-              placeholder="Айгерим Нурланова"
+              placeholder={tr('Айгерим Нурланова')}
               value={d.fullName}
               onChange={(e) => patch({ fullName: e.target.value })}
               aria-invalid={!!errors.fullName}
               autoFocus
             />
           </Field>
-          <Field label="Телефон" htmlFor="phone" error={errors.phone} required>
+          <Field label={tr('Телефон')} htmlFor="phone" error={errors.phone} required>
             <PhoneInput id="phone" value={d.phone} onValueChange={(phone) => patch({ phone })} aria-invalid={!!errors.phone} />
           </Field>
           <div className="rounded-2xl border border-line p-4">
             <div className="mb-3 flex items-center gap-2 text-sm font-bold">
-              <Baby className="size-4 text-primary" /> Ребёнок <span className="font-medium text-fg-subtle">— необязательно</span>
+              <Baby className="size-4 text-primary" /> {tr('Ребёнок')} <span className="font-medium text-fg-subtle">{tr('— необязательно')}</span>
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
-              <Field label="Имя" htmlFor="childName">
-                <Input id="childName" placeholder="Алихан" value={d.childName} onChange={(e) => patch({ childName: e.target.value })} />
+              <Field label={tr('Имя')} htmlFor="childName">
+                <Input id="childName" placeholder={tr('Алихан')} value={d.childName} onChange={(e) => patch({ childName: e.target.value })} />
               </Field>
-              <Field label="Возраст" htmlFor="childAge" error={errors.childAge}>
+              <Field label={tr('Возраст')} htmlFor="childAge" error={errors.childAge}>
                 <Input
                   id="childAge"
                   inputMode="numeric"
@@ -191,12 +194,12 @@ export function RegisterPage() {
             </div>
           )}
           <Button type="submit" size="lg" loading={busy} className="mt-1 w-full">
-            Получить код <ArrowRight />
+            {tr('Получить код')} <ArrowRight />
           </Button>
           <p className="text-center text-sm text-fg-muted">
-            Уже есть аккаунт?{' '}
+            {tr('Уже есть аккаунт?')}{' '}
             <Link to="/login" className="font-semibold text-primary hover:underline">
-              Войти
+              {tr('Войти')}
             </Link>
           </p>
         </form>
@@ -224,7 +227,7 @@ export function RegisterPage() {
             </div>
           )}
           <Button type="submit" size="lg" loading={busy} disabled={code.length !== 6} className="w-full">
-            <CheckCircle2 /> Создать аккаунт
+            <CheckCircle2 /> {tr('Создать аккаунт')}
           </Button>
           <div className="flex items-center justify-between text-sm">
             <button
@@ -235,13 +238,15 @@ export function RegisterPage() {
               }}
               className="inline-flex items-center gap-1.5 font-semibold text-fg-muted hover:text-fg"
             >
-              <ArrowLeft className="size-4" /> Изменить данные
+              <ArrowLeft className="size-4" /> {tr('Изменить данные')}
             </button>
             {left > 0 ? (
-              <span className="tabular text-fg-subtle">Новый код через {left} с</span>
+              <span className="tabular text-fg-subtle">
+                {tr('Новый код через')} {left} {tr('с')}
+              </span>
             ) : (
               <button type="button" onClick={() => void request()} className="font-semibold text-primary hover:underline" disabled={busy}>
-                Отправить ещё раз
+                {tr('Отправить ещё раз')}
               </button>
             )}
           </div>

@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import type { MaterialKind, MediaSession } from '@/lib/domain';
 import { cn } from '@/lib/utils';
+import { numberLocale, tr } from '@/lib/i18n';
 
 /**
  * Protected methodology viewer.
@@ -89,7 +90,7 @@ export function ProtectedViewer({
         full && 'rounded-none',
         className,
       )}
-      aria-label={title ? `Методика: ${title}` : 'Методика'}
+      aria-label={title ? tr('Методика: {0}', title) : tr('Методика')}
     >
       <div className={cn('relative flex min-h-56 flex-1 items-center justify-center', full ? 'h-full' : 'aspect-video')}>
         {session.isLoading ? (
@@ -99,26 +100,26 @@ export function ProtectedViewer({
             <TriangleAlert className="size-6 text-warning" />
             {(session.error as Error).message}
             <Button size="sm" variant="secondary" onClick={() => session.refetch()}>
-              Повторить
+              {tr('Повторить')}
             </Button>
           </div>
         ) : s && s.status !== 'ready' ? (
           <div className="grid place-items-center gap-2 p-6 text-center text-sm text-white/80">
             <Loader2 className="size-6 animate-spin" />
-            Материал ещё обрабатывается. Обычно это занимает до минуты.
+            {tr('Материал ещё обрабатывается. Обычно это занимает до минуты.')}
           </div>
         ) : kind === 'video' && s?.hls ? (
           <ProtectedVideo src={s.hls} />
         ) : s && pages > 0 ? (
           <>
-            <PageCanvas key={`${materialId}-${page}`} src={s.urls[page - 1]} label={`Страница ${page} из ${pages}`} onError={() => session.refetch()} />
+            <PageCanvas key={`${materialId}-${page}`} src={s.urls[page - 1]} label={tr('Страница {0} из {1}', page, pages)} onError={() => session.refetch()} />
             {/* warm up the next page (one extra logged view) */}
             {page < pages && <link rel="prefetch" href={s.urls[page]} />}
             {/* transparent shield: long-press / right click hit this, not the image */}
             <div className="absolute inset-0" aria-hidden />
             <button
               type="button"
-              aria-label="Предыдущая страница"
+              aria-label={tr('Предыдущая страница')}
               disabled={page <= 1}
               onClick={() => go(-1)}
               className="absolute inset-y-0 left-0 flex w-1/5 items-center justify-start pl-3 opacity-0 transition-opacity disabled:hidden group-hover/viewer:opacity-100"
@@ -129,7 +130,7 @@ export function ProtectedViewer({
             </button>
             <button
               type="button"
-              aria-label="Следующая страница"
+              aria-label={tr('Следующая страница')}
               disabled={page >= pages}
               onClick={() => go(1)}
               className="absolute inset-y-0 right-0 flex w-1/5 items-center justify-end pr-3 opacity-0 transition-opacity disabled:hidden group-hover/viewer:opacity-100"
@@ -140,13 +141,13 @@ export function ProtectedViewer({
             </button>
           </>
         ) : (
-          <span className="text-sm text-white/60">Нет страниц</span>
+          <span className="text-sm text-white/60">{tr('Нет страниц')}</span>
         )}
       </div>
 
       <div className="flex items-center gap-2 border-t border-white/10 bg-black/40 px-3 py-2 text-xs">
         <ShieldCheck className="size-4 shrink-0 text-brand-300" />
-        <span className="hidden truncate text-white/70 sm:inline">Защищённый просмотр · водяной знак · просмотры фиксируются</span>
+        <span className="hidden truncate text-white/70 sm:inline">{tr('Защищённый просмотр · водяной знак · просмотры фиксируются')}</span>
         <div className="ml-auto flex items-center gap-1">
           {kind !== 'video' && pages > 0 && (
             <>
@@ -154,7 +155,7 @@ export function ProtectedViewer({
                 size="icon-sm"
                 variant="ghost"
                 className="text-white hover:bg-white/10 hover:text-white"
-                aria-label="Назад"
+                aria-label={tr('Назад')}
                 disabled={page <= 1}
                 onClick={() => go(-1)}
               >
@@ -167,7 +168,7 @@ export function ProtectedViewer({
                 size="icon-sm"
                 variant="ghost"
                 className="text-white hover:bg-white/10 hover:text-white"
-                aria-label="Вперёд"
+                aria-label={tr('Вперёд')}
                 disabled={page >= pages}
                 onClick={() => go(1)}
               >
@@ -179,7 +180,7 @@ export function ProtectedViewer({
             size="icon-sm"
             variant="ghost"
             className="text-white hover:bg-white/10 hover:text-white"
-            aria-label={full ? 'Выйти из полноэкранного режима' : 'Во весь экран'}
+            aria-label={full ? tr('Выйти из полноэкранного режима') : tr('Во весь экран')}
             onClick={toggleFull}
           >
             {full ? <Minimize2 /> : <Maximize2 />}
@@ -282,7 +283,7 @@ function ProtectedVideo({ src }: { src: string }) {
         style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
         aria-hidden
       >
-        {user.fullName} · {user.phone} · {new Date().toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}
+        {user.fullName} · {user.phone} · {new Date().toLocaleString(numberLocale(), { dateStyle: 'short', timeStyle: 'short' })}
       </div>
     </div>
   );

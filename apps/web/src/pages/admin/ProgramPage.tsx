@@ -13,6 +13,7 @@ import { fileSize, lessonNumberFromName, type Material, type ProgramDetails } fr
 import { plural } from '@/lib/format';
 import { useGroups } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 export const kindIcon = (k: Material['kind']) => (k === 'video' ? <Film /> : k === 'image' ? <ImageIcon /> : <FileText />);
 
@@ -45,7 +46,7 @@ export default function ProgramPage() {
     mutationFn: () => api(`/programs/${programId}`, { method: 'DELETE' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['programs'] });
-      toast.success('Программа удалена');
+      toast.success(tr('Программа удалена'));
       navigate('/admin/methodology');
     },
   });
@@ -78,18 +79,18 @@ export default function ProgramPage() {
       <PageHeader
         back={
           <Link to="/admin/methodology" className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-fg-subtle hover:text-fg">
-            <ArrowLeft className="size-4" /> Методика
+            <ArrowLeft className="size-4" /> {tr('Методика')}
           </Link>
         }
         title={p.name}
-        description={p.course ? `Курс ${p.course.name}` : 'Программа без курса'}
+        description={p.course ? tr('Курс {0}', p.course.name) : tr('Программа без курса')}
         actions={
           <>
             <Button variant="secondary" onClick={() => setAssign(true)}>
-              <Layers /> Группы
+              <Layers /> {tr('Группы')}
             </Button>
             <Button onClick={() => fileInput.current?.click()}>
-              <UploadCloud /> Загрузить файлы
+              <UploadCloud /> {tr('Загрузить файлы')}
             </Button>
             <input ref={fileInput} type="file" multiple hidden onChange={(e) => (onFiles(e.target.files), (e.target.value = ''))} />
           </>
@@ -97,23 +98,23 @@ export default function ProgramPage() {
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Уроков" value={p.lessons.length} icon={<Layers />} />
-        <StatTile label="С материалами" value={`${withMaterials}/${p.lessons.length}`} tone="success" icon={<CheckCircle2 />} />
+        <StatTile label={tr('Уроков')} value={p.lessons.length} icon={<Layers />} />
+        <StatTile label={tr('С материалами')} value={`${withMaterials}/${p.lessons.length}`} tone="success" icon={<CheckCircle2 />} />
         <StatTile
-          label="Файлов"
+          label={tr('Файлов')}
           value={all.length}
           hint={
             all.some((m) => m.status !== 'ready')
-              ? `в обработке: ${all.filter((m) => m.status === 'pending' || m.status === 'processing').length}`
-              : 'все готовы'
+              ? tr('в обработке: {0}', all.filter((m) => m.status === 'pending' || m.status === 'processing').length)
+              : tr('все готовы')
           }
           icon={<FileText />}
           tone="neutral"
         />
         <StatTile
-          label="Группы"
+          label={tr('Группы')}
           value={p.groups.length}
-          hint={p.groups.length ? p.groups.map((g) => g.name).join(', ') : 'не назначена'}
+          hint={p.groups.length ? p.groups.map((g) => g.name).join(', ') : tr('не назначена')}
           icon={<Layers />}
           tone={p.groups.length ? 'brand' : 'warning'}
         />
@@ -131,22 +132,22 @@ export default function ProgramPage() {
           <UploadCloud className="size-6" />
         </span>
         <span>
-          <span className="block font-bold">Перетащите сюда файлы всей программы</span>
+          <span className="block font-bold">{tr('Перетащите сюда файлы всей программы')}</span>
           <span className="block text-sm text-fg-subtle">
-            Номер урока берётся из названия: «05 Механизмы.pptx», «Урок 12.pdf», «lesson_096.mp4». PowerPoint, PDF, Word, картинки и видео.
+            {tr('Номер урока берётся из названия: «05 Механизмы.pptx», «Урок 12.pdf», «lesson_096.mp4». PowerPoint, PDF, Word, картинки и видео.')}
           </span>
         </span>
       </button>
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
-          <SearchInput className="sm:max-w-xs" placeholder="Номер или тема урока" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <SearchInput className="sm:max-w-xs" placeholder={tr('Номер или тема урока')} value={search} onChange={(e) => setSearch(e.target.value)} />
           <Button variant="ghost" size="sm" className="ml-auto" loading={addLesson.isPending} onClick={() => addLesson.mutate()}>
-            <Plus /> Урок
+            <Plus /> {tr('Урок')}
           </Button>
         </div>
         {!lessons.length ? (
-          <EmptyState icon={<Search />} title={search ? 'Ничего не нашли' : 'Уроков нет'} />
+          <EmptyState icon={<Search />} title={search ? tr('Ничего не нашли') : tr('Уроков нет')} />
         ) : (
           <ul className="divide-y divide-line">
             {lessons.map((l) => {
@@ -179,12 +180,13 @@ export default function ProgramPage() {
                             )}
                           </span>
                         ))}
-                        {!l.materials.length && <span className="text-[11px] text-fg-subtle">нет материалов</span>}
+                        {!l.materials.length && <span className="text-[11px] text-fg-subtle">{tr('нет материалов')}</span>}
                       </div>
                     </div>
                     {used.map((g) => (
                       <Badge key={g.id} size="sm" tone="brand" className="hidden md:inline-flex">
-                        следующий у «{g.name}»
+                        {tr('следующий у «')}
+                        {g.name}»
                       </Badge>
                     ))}
                   </Link>
@@ -197,7 +199,7 @@ export default function ProgramPage() {
 
       <div className="mt-6 flex justify-end">
         <Button variant="ghost" className="text-danger" onClick={() => setConfirmDelete(true)}>
-          <Trash2 /> Удалить программу
+          <Trash2 /> {tr('Удалить программу')}
         </Button>
       </div>
 
@@ -206,10 +208,10 @@ export default function ProgramPage() {
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title="Удалить программу?"
-        description="Удалить можно только программу, которую не используют группы. Материалы останутся в архиве."
+        title={tr('Удалить программу?')}
+        description={tr('Удалить можно только программу, которую не используют группы. Материалы останутся в архиве.')}
         tone="danger"
-        confirmText="Удалить"
+        confirmText={tr('Удалить')}
         loading={remove.isPending}
         onConfirm={() => remove.mutate()}
       />
@@ -246,7 +248,7 @@ function BulkUploadDialog({ program, files, onClose }: { program: ProgramDetails
       setResult(r);
       qc.invalidateQueries({ queryKey: ['program', program.id] });
       qc.invalidateQueries({ queryKey: ['programs'] });
-      toast.success(`Загружено файлов: ${r.uploaded}. Обработка идёт в фоне.`);
+      toast.success(tr('Загружено файлов: {0}. Обработка идёт в фоне.', r.uploaded));
     } catch (e) {
       toast.error((e as Error).message);
       setProgress(null);
@@ -257,22 +259,22 @@ function BulkUploadDialog({ program, files, onClose }: { program: ProgramDetails
     <Dialog open={files.length > 0} onOpenChange={(o) => !o && progress === null && onClose()}>
       <DialogContent
         size="lg"
-        title={result ? 'Готово' : 'Загрузка материалов'}
+        title={result ? tr('Готово') : tr('Загрузка материалов')}
         description={
           result
-            ? 'Файлы загружены и разложены по урокам. Конвертация займёт немного времени.'
-            : `${files.length} ${plural(files.length, ['файл', 'файла', 'файлов'])}, ${fileSize(total)}. Проверьте, к каким урокам они попадут.`
+            ? tr('Файлы загружены и разложены по урокам. Конвертация займёт немного времени.')
+            : tr('{0} {1}, {2}. Проверьте, к каким урокам они попадут.', files.length, plural(files.length, ['файл', 'файла', 'файлов']), fileSize(total))
         }
         footer={
           result ? (
-            <Button onClick={onClose}>Закрыть</Button>
+            <Button onClick={onClose}>{tr('Закрыть')}</Button>
           ) : (
             <>
               <Button variant="secondary" disabled={progress !== null} onClick={onClose}>
-                Отмена
+                {tr('Отмена')}
               </Button>
               <Button disabled={!ok.length} loading={progress !== null} onClick={start}>
-                <UploadCloud /> Загрузить {ok.length}
+                <UploadCloud /> {tr('Загрузить')} {ok.length}
               </Button>
             </>
           )
@@ -281,7 +283,7 @@ function BulkUploadDialog({ program, files, onClose }: { program: ProgramDetails
         {progress !== null && !result && (
           <div className="mb-4">
             <div className="mb-1.5 flex justify-between text-xs font-semibold">
-              <span>{progress < 100 ? 'Отправка на сервер…' : 'Раскладываем по урокам…'}</span>
+              <span>{progress < 100 ? tr('Отправка на сервер…') : tr('Раскладываем по урокам…')}</span>
               <span className="tabular">{progress}%</span>
             </div>
             <Progress value={progress} />
@@ -295,7 +297,7 @@ function BulkUploadDialog({ program, files, onClose }: { program: ProgramDetails
                 name: m.file.name,
                 n: m.n,
                 ok: !!m.n,
-                error: m.n ? undefined : 'нет номера урока в названии',
+                error: m.n ? undefined : tr('нет номера урока в названии'),
               }))
           ).map((r) => (
             <li
@@ -306,8 +308,9 @@ function BulkUploadDialog({ program, files, onClose }: { program: ProgramDetails
               <span className="min-w-0 flex-1 truncate">{r.name}</span>
               {r.n ? (
                 <Badge size="sm" tone={existing.has(r.n) ? 'brand' : 'warning'}>
-                  урок №{r.n}
-                  {!existing.has(r.n) && !result ? ' (новый)' : ''}
+                  {tr('урок №')}
+                  {r.n}
+                  {!existing.has(r.n) && !result ? tr(' (новый)') : ''}
                 </Badge>
               ) : null}
               {r.error && <span className="text-xs text-danger">{r.error}</span>}
@@ -315,7 +318,7 @@ function BulkUploadDialog({ program, files, onClose }: { program: ProgramDetails
           ))}
         </ul>
         {!result && missing.length > 0 && (
-          <p className="mt-3 text-[13px] text-fg-subtle">Файлы без номера пропустим — переименуйте их или загрузите в нужный урок вручную.</p>
+          <p className="mt-3 text-[13px] text-fg-subtle">{tr('Файлы без номера пропустим — переименуйте их или загрузите в нужный урок вручную.')}</p>
         )}
       </DialogContent>
     </Dialog>
@@ -342,18 +345,18 @@ function AssignDialog({ program, open, onOpenChange }: { program: ProgramDetails
       qc.invalidateQueries({ queryKey: ['programs'] });
       qc.invalidateQueries({ queryKey: ['groups'] });
       qc.invalidateQueries({ queryKey: ['lessons'] });
-      toast.success('Программа назначена. Номера уроков пересчитаны.');
+      toast.success(tr('Программа назначена. Номера уроков пересчитаны.'));
       onOpenChange(false);
     },
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Группы, которые идут по программе"
-        description="Каждое проведённое занятие группы получает следующий урок программы. Отменённые занятия номер не занимают."
+        title={tr('Группы, которые идут по программе')}
+        description={tr('Каждое проведённое занятие группы получает следующий урок программы. Отменённые занятия номер не занимают.')}
         footer={
           <Button loading={m.isPending} onClick={() => m.mutate()}>
-            Сохранить
+            {tr('Сохранить')}
           </Button>
         }
       >
@@ -374,12 +377,12 @@ function AssignDialog({ program, open, onOpenChange }: { program: ProgramDetails
                     <span className="flex-1 text-sm font-semibold">{g.name}</span>
                     {already && (
                       <Badge size="sm" tone="success">
-                        уже по программе
+                        {tr('уже по программе')}
                       </Badge>
                     )}
                     {other && !already && (
                       <Badge size="sm" tone="warning">
-                        сменит программу
+                        {tr('сменит программу')}
                       </Badge>
                     )}
                   </label>
@@ -387,10 +390,10 @@ function AssignDialog({ program, open, onOpenChange }: { program: ProgramDetails
               );
             })}
           </ul>
-          <Field label="С какого урока начинают новые группы" hint="Например, если группа уже прошла 20 уроков по старой системе — укажите 21">
+          <Field label={tr('С какого урока начинают новые группы')} hint={tr('Например, если группа уже прошла 20 уроков по старой системе — укажите 21')}>
             <Input type="number" min={1} value={start} onChange={(e) => setStart(Math.max(1, Number(e.target.value)))} className="w-32" />
           </Field>
-          <Label className="text-[13px] font-normal text-fg-subtle">Убрать программу у группы можно в настройках группы.</Label>
+          <Label className="text-[13px] font-normal text-fg-subtle">{tr('Убрать программу у группы можно в настройках группы.')}</Label>
         </div>
       </DialogContent>
     </Dialog>

@@ -14,6 +14,7 @@ import { homeFor, useAuth } from '@/lib/auth';
 import { phone } from '@/lib/format';
 import { ROLE_LABEL, type Role, type User } from '@/lib/types';
 import { AuthLayout } from './AuthLayout';
+import { tr } from '@/lib/i18n';
 
 interface InviteInfo {
   purpose: 'invite' | 'reset';
@@ -26,11 +27,11 @@ interface InviteInfo {
 
 const schema = z
   .object({
-    password: z.string().min(8, 'Минимум 8 символов'),
+    password: z.string().min(8, tr('Минимум 8 символов')),
     confirm: z.string(),
     consent: z.boolean().optional(),
   })
-  .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Пароли не совпадают' });
+  .refine((v) => v.password === v.confirm, { path: ['confirm'], message: tr('Пароли не совпадают') });
 type Form = z.infer<typeof schema>;
 
 function strength(p: string) {
@@ -57,7 +58,7 @@ export function InvitePage() {
   const onSubmit = handleSubmit(async (v) => {
     setError(null);
     if (info.data?.requiresConsent && !v.consent) {
-      setError('Отметьте согласие на обработку персональных данных');
+      setError(tr('Отметьте согласие на обработку персональных данных'));
       return;
     }
     try {
@@ -68,7 +69,7 @@ export function InvitePage() {
       acceptSession(res);
       navigate(homeFor(res.user.role), { replace: true });
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Не удалось сохранить пароль');
+      setError(e instanceof ApiError ? e.message : tr('Не удалось сохранить пароль'));
     }
   });
 
@@ -84,11 +85,11 @@ export function InvitePage() {
       ) : info.isError ? (
         <EmptyState
           icon={<Link2Off className="text-danger" />}
-          title="Ссылка недействительна"
+          title={tr('Ссылка недействительна')}
           description={(info.error as Error).message}
           action={
             <Button variant="secondary" asChild>
-              <Link to="/login">Перейти ко входу</Link>
+              <Link to="/login">{tr('Перейти ко входу')}</Link>
             </Button>
           }
         />
@@ -98,18 +99,18 @@ export function InvitePage() {
             <div className="animate-rise">
               <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1 text-xs font-bold text-primary-soft-fg">
                 <ShieldCheck className="size-3.5" />
-                {info.data.purpose === 'invite' ? `Приглашение · ${ROLE_LABEL[info.data.role]}` : 'Восстановление пароля'}
+                {info.data.purpose === 'invite' ? tr('Приглашение · {0}', ROLE_LABEL[info.data.role]) : tr('Восстановление пароля')}
               </div>
               <h1 className="text-[28px] font-extrabold tracking-tight">
-                {info.data.purpose === 'invite' ? `Здравствуйте, ${info.data.fullName.split(' ')[0]}!` : 'Новый пароль'}
+                {info.data.purpose === 'invite' ? tr('Здравствуйте, {0}!', info.data.fullName.split(' ')[0]) : tr('Новый пароль')}
               </h1>
               <p className="mt-2 text-[15px] text-fg-muted">
-                {info.data.purpose === 'invite' ? 'Придумайте пароль, чтобы активировать аккаунт.' : 'Задайте новый пароль для входа.'} Логин —{' '}
+                {info.data.purpose === 'invite' ? tr('Придумайте пароль, чтобы активировать аккаунт.') : tr('Задайте новый пароль для входа.')} {tr('Логин —')}{' '}
                 <span className="font-semibold text-fg">{phone(info.data.phone)}</span>.
               </p>
             </div>
             <form onSubmit={onSubmit} className="mt-8 grid gap-4" noValidate>
-              <Field label="Пароль" htmlFor="pw" error={formState.errors.password?.message}>
+              <Field label={tr('Пароль')} htmlFor="pw" error={formState.errors.password?.message}>
                 <PasswordInput id="pw" autoComplete="new-password" autoFocus aria-invalid={!!formState.errors.password} {...register('password')} />
                 <div className="mt-1 grid grid-cols-4 gap-1" aria-hidden>
                   {[0, 1, 2, 3].map((i) => (
@@ -120,15 +121,16 @@ export function InvitePage() {
                   ))}
                 </div>
               </Field>
-              <Field label="Повторите пароль" htmlFor="pw2" error={formState.errors.confirm?.message}>
+              <Field label={tr('Повторите пароль')} htmlFor="pw2" error={formState.errors.confirm?.message}>
                 <PasswordInput id="pw2" autoComplete="new-password" aria-invalid={!!formState.errors.confirm} {...register('confirm')} />
               </Field>
               {info.data.requiresConsent && (
                 <label className="flex cursor-pointer gap-3 rounded-xl border border-line bg-surface p-3.5 text-sm leading-relaxed">
                   <Checkbox checked={!!consent} onCheckedChange={(v) => setValue('consent', v === true)} className="mt-0.5" />
                   <span className="text-fg-muted">
-                    Даю согласие на сбор и обработку моих персональных данных и данных моего ребёнка в соответствии с Законом РК «О персональных данных и их
-                    защите».
+                    {tr(
+                      'Даю согласие на сбор и обработку моих персональных данных и данных моего ребёнка в соответствии с Законом РК «О персональных данных и их защите».',
+                    )}
                   </span>
                 </label>
               )}
@@ -138,7 +140,7 @@ export function InvitePage() {
                 </div>
               )}
               <Button type="submit" size="lg" className="mt-2 w-full" loading={formState.isSubmitting}>
-                {info.data.purpose === 'invite' ? 'Активировать аккаунт' : 'Сохранить пароль'} <ArrowRight />
+                {info.data.purpose === 'invite' ? tr('Активировать аккаунт') : tr('Сохранить пароль')} <ArrowRight />
               </Button>
             </form>
           </>

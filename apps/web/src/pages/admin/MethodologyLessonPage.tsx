@@ -28,6 +28,7 @@ import { api, download, uploadWithProgress } from '@/lib/api';
 import { fileSize, MATERIAL_STATUS, type Material, type MethodologyLessonFull, type PlanStage, type Skill } from '@/lib/domain';
 import { cn } from '@/lib/utils';
 import { kindIcon } from './ProgramPage';
+import { tr } from '@/lib/i18n';
 
 interface Draft {
   topic: string;
@@ -86,7 +87,7 @@ export default function MethodologyLessonPage() {
       qc.setQueryData(['mlesson', lessonId], l);
       qc.invalidateQueries({ queryKey: ['program', l.programId] });
       setDraft(toDraft(l));
-      toast.success('Урок сохранён');
+      toast.success(tr('Урок сохранён'));
     },
   });
 
@@ -106,12 +107,12 @@ export default function MethodologyLessonPage() {
         title={
           <span className="flex items-center gap-3">
             <span className="tabular grid size-11 place-items-center rounded-xl bg-primary-soft text-lg text-primary-soft-fg">{l.number}</span>
-            <span className="min-w-0 truncate">{draft.topic || `Урок ${l.number}`}</span>
+            <span className="min-w-0 truncate">{draft.topic || tr('Урок {0}', l.number)}</span>
           </span>
         }
         actions={
           <>
-            <Button variant="ghost" size="icon" disabled={!l.prev} asChild={!!l.prev} aria-label="Предыдущий урок">
+            <Button variant="ghost" size="icon" disabled={!l.prev} asChild={!!l.prev} aria-label={tr('Предыдущий урок')}>
               {l.prev ? (
                 <Link to={`/admin/methodology/lessons/${l.prev.id}`}>
                   <ChevronLeft />
@@ -120,7 +121,7 @@ export default function MethodologyLessonPage() {
                 <ChevronLeft />
               )}
             </Button>
-            <Button variant="ghost" size="icon" disabled={!l.next} asChild={!!l.next} aria-label="Следующий урок">
+            <Button variant="ghost" size="icon" disabled={!l.next} asChild={!!l.next} aria-label={tr('Следующий урок')}>
               {l.next ? (
                 <Link to={`/admin/methodology/lessons/${l.next.id}`}>
                   <ChevronRight />
@@ -130,7 +131,7 @@ export default function MethodologyLessonPage() {
               )}
             </Button>
             <Button disabled={!dirty} loading={save.isPending} onClick={() => save.mutate()}>
-              <Save /> Сохранить
+              <Save /> {tr('Сохранить')}
             </Button>
           </>
         }
@@ -139,27 +140,27 @@ export default function MethodologyLessonPage() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
           <Card>
-            <CardHeader title="Содержание урока" description="Это видит ментор вместе с материалами" />
+            <CardHeader title={tr('Содержание урока')} description={tr('Это видит ментор вместе с материалами')} />
             <CardBody className="grid gap-4">
-              <Field label="Тема" required>
+              <Field label={tr('Тема')} required>
                 <Input value={draft.topic} onChange={(e) => setDraft({ ...draft, topic: e.target.value })} />
               </Field>
-              <Field label="Цели урока">
+              <Field label={tr('Цели урока')}>
                 <Textarea
                   rows={3}
                   value={draft.goals}
                   onChange={(e) => setDraft({ ...draft, goals: e.target.value })}
-                  placeholder="Что дети должны понять и уметь к концу урока"
+                  placeholder={tr('Что дети должны понять и уметь к концу урока')}
                 />
               </Field>
-              <Field label="Навыки">
+              <Field label={tr('Навыки')}>
                 <SkillPicker all={skills.data ?? []} value={draft.skillIds} onChange={(skillIds) => setDraft({ ...draft, skillIds })} />
               </Field>
-              <Field label="Оборудование">
+              <Field label={tr('Оборудование')}>
                 <Input
                   value={draft.equipment}
                   onChange={(e) => setDraft({ ...draft, equipment: e.target.value })}
-                  placeholder="Набор SPIKE Prime, ноутбук, поле для соревнований"
+                  placeholder={tr('Набор SPIKE Prime, ноутбук, поле для соревнований')}
                 />
               </Field>
             </CardBody>
@@ -167,11 +168,11 @@ export default function MethodologyLessonPage() {
 
           <Card>
             <CardHeader
-              title="План урока"
-              description={totalMin ? `Итого ${totalMin} мин` : 'Этапы с таймингом'}
+              title={tr('План урока')}
+              description={totalMin ? tr('Итого {0} мин', totalMin) : tr('Этапы с таймингом')}
               action={
                 <Button size="sm" variant="ghost" onClick={() => setDraft({ ...draft, plan: [...draft.plan, { title: '', minutes: 10 }] })}>
-                  <Plus /> Этап
+                  <Plus /> {tr('Этап')}
                 </Button>
               }
             />
@@ -183,22 +184,24 @@ export default function MethodologyLessonPage() {
                   </span>
                   <div className="grid gap-2">
                     <Input
-                      aria-label="Этап"
-                      placeholder={['Разминка', 'Новая тема', 'Сборка модели', 'Программирование', 'Испытания', 'Рефлексия'][i] ?? 'Этап'}
+                      aria-label={tr('Этап')}
+                      placeholder={
+                        [tr('Разминка'), tr('Новая тема'), tr('Сборка модели'), tr('Программирование'), tr('Испытания'), tr('Рефлексия')][i] ?? tr('Этап')
+                      }
                       value={s.title}
                       onChange={(e) => setDraft({ ...draft, plan: draft.plan.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)) })}
                     />
                     <Textarea
                       rows={2}
-                      aria-label="Описание этапа"
-                      placeholder="Что делает ментор и дети"
+                      aria-label={tr('Описание этапа')}
+                      placeholder={tr('Что делает ментор и дети')}
                       value={s.description ?? ''}
                       onChange={(e) => setDraft({ ...draft, plan: draft.plan.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)) })}
                     />
                   </div>
                   <div className="relative">
                     <Input
-                      aria-label="Минут"
+                      aria-label={tr('Минут')}
                       type="number"
                       min={0}
                       max={360}
@@ -206,12 +209,12 @@ export default function MethodologyLessonPage() {
                       onChange={(e) => setDraft({ ...draft, plan: draft.plan.map((x, j) => (j === i ? { ...x, minutes: Number(e.target.value) } : x)) })}
                       className="pr-9"
                     />
-                    <span className="pointer-events-none absolute right-3 top-2.5 text-xs text-fg-subtle">мин</span>
+                    <span className="pointer-events-none absolute right-3 top-2.5 text-xs text-fg-subtle">{tr('мин')}</span>
                   </div>
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Удалить этап"
+                    aria-label={tr('Удалить этап')}
                     onClick={() => setDraft({ ...draft, plan: draft.plan.filter((_, j) => j !== i) })}
                   >
                     <X />
@@ -219,31 +222,31 @@ export default function MethodologyLessonPage() {
                 </div>
               ))}
               {!draft.plan.length && (
-                <p className="py-4 text-center text-sm text-fg-subtle">Добавьте этапы урока — ментор увидит их как чек-лист с таймингом.</p>
+                <p className="py-4 text-center text-sm text-fg-subtle">{tr('Добавьте этапы урока — ментор увидит их как чек-лист с таймингом.')}</p>
               )}
             </CardBody>
           </Card>
 
           <Card>
-            <CardHeader title="Для родителей" description="Попадёт в отчёт после урока вместе с фидбэком ментора" />
+            <CardHeader title={tr('Для родителей')} description={tr('Попадёт в отчёт после урока вместе с фидбэком ментора')} />
             <CardBody className="grid gap-4">
-              <Field label="Что делали на уроке">
+              <Field label={tr('Что делали на уроке')}>
                 <Textarea
                   rows={3}
                   value={draft.parentSummary}
                   onChange={(e) => setDraft({ ...draft, parentSummary: e.target.value })}
-                  placeholder="Собрали вентилятор с моторчиком и узнали, как работает зубчатая передача."
+                  placeholder={tr('Собрали вентилятор с моторчиком и узнали, как работает зубчатая передача.')}
                 />
               </Field>
-              <Field label="Домашнее задание">
+              <Field label={tr('Домашнее задание')}>
                 <Textarea rows={2} value={draft.homework} onChange={(e) => setDraft({ ...draft, homework: e.target.value })} />
               </Field>
               <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-line p-3.5">
                 <span>
-                  <span className="block text-sm font-semibold">Скрыть от менторов</span>
-                  <span className="block text-[13px] text-fg-subtle">Пока урок дорабатывается, ментор увидит «урок временно скрыт».</span>
+                  <span className="block text-sm font-semibold">{tr('Скрыть от менторов')}</span>
+                  <span className="block text-[13px] text-fg-subtle">{tr('Пока урок дорабатывается, ментор увидит «урок временно скрыт».')}</span>
                 </span>
-                <Switch checked={draft.isHidden} onCheckedChange={(v) => setDraft({ ...draft, isHidden: v })} aria-label="Скрыть от менторов" />
+                <Switch checked={draft.isHidden} onCheckedChange={(v) => setDraft({ ...draft, isHidden: v })} aria-label={tr('Скрыть от менторов')} />
               </label>
             </CardBody>
           </Card>
@@ -254,9 +257,9 @@ export default function MethodologyLessonPage() {
           {preview && (
             <Card className="overflow-hidden">
               <CardHeader
-                title={`Как видит ментор: ${preview.title}`}
+                title={tr('Как видит ментор: {0}', preview.title)}
                 action={
-                  <Button variant="ghost" size="icon-sm" aria-label="Закрыть предпросмотр" onClick={() => setPreview(null)}>
+                  <Button variant="ghost" size="icon-sm" aria-label={tr('Закрыть предпросмотр')} onClick={() => setPreview(null)}>
                     <X />
                   </Button>
                 }
@@ -271,12 +274,12 @@ export default function MethodologyLessonPage() {
 
       {dirty && (
         <div className="fixed inset-x-0 bottom-20 z-30 mx-auto flex w-fit items-center gap-3 rounded-2xl border border-line bg-elevated px-4 py-2.5 shadow-pop lg:bottom-6">
-          <span className="text-sm font-semibold">Есть несохранённые изменения</span>
+          <span className="text-sm font-semibold">{tr('Есть несохранённые изменения')}</span>
           <Button size="sm" variant="ghost" onClick={() => setDraft(toDraft(l))}>
-            Отменить
+            {tr('Отменить')}
           </Button>
           <Button size="sm" loading={save.isPending} onClick={() => save.mutate()}>
-            Сохранить
+            {tr('Сохранить')}
           </Button>
         </div>
       )}
@@ -319,13 +322,13 @@ function SkillPicker({ all, value, onChange }: { all: Skill[]; value: string[]; 
       <div className="flex gap-2">
         <Input
           className="max-w-xs"
-          placeholder="Новый навык"
+          placeholder={tr('Новый навык')}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && name.trim().length > 1 && add.mutate()}
         />
         <Button variant="secondary" disabled={name.trim().length < 2} loading={add.isPending} onClick={() => add.mutate()}>
-          <Plus /> Добавить
+          <Plus /> {tr('Добавить')}
         </Button>
       </div>
     </div>
@@ -354,7 +357,7 @@ function Materials({ lesson, onPreview }: { lesson: MethodologyLessonFull; onPre
         setProgress(0);
         await uploadWithProgress(`/methodology/lessons/${lesson.id}/materials`, form, setProgress);
       }
-      toast.success(replaceId ? 'Новая версия загружена' : 'Файлы загружены, идёт обработка');
+      toast.success(replaceId ? tr('Новая версия загружена') : tr('Файлы загружены, идёт обработка'));
       invalidate();
     } catch (e) {
       toast.error((e as Error).message);
@@ -369,7 +372,7 @@ function Materials({ lesson, onPreview }: { lesson: MethodologyLessonFull; onPre
     onSuccess: () => {
       invalidate();
       setRemove(null);
-      toast.success('Материал удалён');
+      toast.success(tr('Материал удалён'));
     },
   });
   const retry = useMutation({ mutationFn: (id: string) => api(`/materials/${id}/retry`, { method: 'POST' }), onSuccess: invalidate });
@@ -377,11 +380,11 @@ function Materials({ lesson, onPreview }: { lesson: MethodologyLessonFull; onPre
   return (
     <Card>
       <CardHeader
-        title="Материалы"
-        description="Презентации, документы, видео. Ментор видит их только в защищённом просмотре."
+        title={tr('Материалы')}
+        description={tr('Презентации, документы, видео. Ментор видит их только в защищённом просмотре.')}
         action={
           <Button size="sm" onClick={() => input.current?.click()} loading={progress !== null}>
-            <UploadCloud /> Загрузить
+            <UploadCloud /> {tr('Загрузить')}
           </Button>
         }
       />
@@ -406,55 +409,65 @@ function Materials({ lesson, onPreview }: { lesson: MethodologyLessonFull; onPre
                 <Badge size="sm" tone={MATERIAL_STATUS[m.status].tone}>
                   {MATERIAL_STATUS[m.status].label}
                 </Badge>
-                {m.pages > 0 && <span>{m.pages} стр.</span>}
+                {m.pages > 0 && (
+                  <span>
+                    {m.pages} {tr('стр.')}
+                  </span>
+                )}
                 <span>{fileSize(m.size)}</span>
-                {m.version > 1 && <span>версия {m.version}</span>}
+                {m.version > 1 && (
+                  <span>
+                    {tr('версия')} {m.version}
+                  </span>
+                )}
               </div>
               {m.error && <div className="mt-1 text-xs text-danger">{m.error}</div>}
             </div>
             {m.status === 'ready' && (
-              <Button variant="soft" size="icon-sm" aria-label="Предпросмотр" onClick={() => onPreview(m)}>
+              <Button variant="soft" size="icon-sm" aria-label={tr('Предпросмотр')} onClick={() => onPreview(m)}>
                 <Eye />
               </Button>
             )}
             <Menu>
               <MenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label="Действия">
+                <Button variant="ghost" size="icon-sm" aria-label={tr('Действия')}>
                   <MoreHorizontal />
                 </Button>
               </MenuTrigger>
               <MenuContent>
-                <MenuItem onSelect={() => setRename(m)}>Переименовать</MenuItem>
+                <MenuItem onSelect={() => setRename(m)}>{tr('Переименовать')}</MenuItem>
                 <MenuItem
                   onSelect={() => {
                     setReplaceId(m.id);
                     setTimeout(() => input.current?.click(), 50);
                   }}
                 >
-                  <Replace /> Загрузить новую версию
+                  <Replace /> {tr('Загрузить новую версию')}
                 </MenuItem>
                 <MenuItem onSelect={() => download(`/materials/${m.id}/original`, m.originalName)}>
-                  <Download /> Скачать оригинал
+                  <Download /> {tr('Скачать оригинал')}
                 </MenuItem>
                 {m.status === 'failed' && (
                   <MenuItem onSelect={() => retry.mutate(m.id)}>
-                    <RefreshCw /> Обработать заново
+                    <RefreshCw /> {tr('Обработать заново')}
                   </MenuItem>
                 )}
                 <MenuSeparator />
                 <MenuItem danger onSelect={() => setRemove(m)}>
-                  <Trash2 /> Удалить
+                  <Trash2 /> {tr('Удалить')}
                 </MenuItem>
               </MenuContent>
             </Menu>
           </div>
         ))}
         {!lesson.materials.length && progress === null && (
-          <EmptyState compact icon={<UploadCloud />} title="Материалов нет" description="Загрузите презентацию или видео к уроку." />
+          <EmptyState compact icon={<UploadCloud />} title={tr('Материалов нет')} description={tr('Загрузите презентацию или видео к уроку.')} />
         )}
         {lesson.history.length > 0 && (
           <details className="mt-1 text-xs text-fg-subtle">
-            <summary className="cursor-pointer select-none font-semibold">Прошлые версии · {lesson.history.length}</summary>
+            <summary className="cursor-pointer select-none font-semibold">
+              {tr('Прошлые версии ·')} {lesson.history.length}
+            </summary>
             <ul className="mt-2 grid gap-1">
               {lesson.history.map((h) => (
                 <li key={h.id} className="flex items-center justify-between gap-2">
@@ -466,7 +479,7 @@ function Materials({ lesson, onPreview }: { lesson: MethodologyLessonFull; onPre
                     className="font-semibold text-primary hover:underline"
                     onClick={() => download(`/materials/${h.id}/original`, h.originalName)}
                   >
-                    скачать
+                    {tr('скачать')}
                   </button>
                 </li>
               ))}
@@ -477,10 +490,10 @@ function Materials({ lesson, onPreview }: { lesson: MethodologyLessonFull; onPre
       <ConfirmDialog
         open={!!remove}
         onOpenChange={(o) => !o && setRemove(null)}
-        title={`Удалить «${remove?.title}»?`}
-        description="Ментор перестанет видеть этот материал. История просмотров сохранится."
+        title={tr('Удалить «{0}»?', remove?.title)}
+        description={tr('Ментор перестанет видеть этот материал. История просмотров сохранится.')}
         tone="danger"
-        confirmText="Удалить"
+        confirmText={tr('Удалить')}
         loading={del.isPending}
         onConfirm={() => remove && del.mutate(remove.id)}
       />
@@ -503,10 +516,10 @@ function RenameDialog({ material, onClose, onSaved }: { material: Material | nul
     <Dialog open={!!material} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         size="sm"
-        title="Название материала"
+        title={tr('Название материала')}
         footer={
           <Button disabled={!title.trim()} loading={m.isPending} onClick={() => m.mutate()}>
-            Сохранить
+            {tr('Сохранить')}
           </Button>
         }
       >

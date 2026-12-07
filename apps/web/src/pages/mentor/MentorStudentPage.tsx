@@ -10,6 +10,7 @@ import { age, date, phone, yearsLabel } from '@/lib/format';
 import { useProgress } from '@/lib/parent';
 import { Feed } from '@/pages/parent/ChildPage';
 import { ProgressBody } from '@/pages/parent/ProgressPage';
+import { tr } from '@/lib/i18n';
 
 /** Mentor's view of one of own students: groups, parents to call or message, lesson history and progress. No money, no editing. */
 export default function MentorStudentPage() {
@@ -34,7 +35,7 @@ export default function MentorStudentPage() {
       <PageHeader
         back={
           <button onClick={() => navigate(-1)} className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-fg-subtle hover:text-fg">
-            <ArrowLeft className="size-4" /> Назад
+            <ArrowLeft className="size-4" /> {tr('Назад')}
           </button>
         }
         title={
@@ -61,8 +62,8 @@ export default function MentorStudentPage() {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Tabs defaultValue="lessons" className="min-w-0">
           <TabsList>
-            <TabsTrigger value="lessons">Занятия и фидбэк</TabsTrigger>
-            <TabsTrigger value="progress">Прогресс</TabsTrigger>
+            <TabsTrigger value="lessons">{tr('Занятия и фидбэк')}</TabsTrigger>
+            <TabsTrigger value="progress">{tr('Прогресс')}</TabsTrigger>
           </TabsList>
           <TabsContent value="lessons">
             <Feed childId={s.id} childName={first} lessonId={null} />
@@ -72,9 +73,9 @@ export default function MentorStudentPage() {
           </TabsContent>
         </Tabs>
 
-        <div className="grid content-start gap-5">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-5">
           <Card>
-            <CardHeader title="Группа" icon={<CalendarDays />} />
+            <CardHeader title={tr('Группа')} icon={<CalendarDays />} />
             <CardBody className="grid gap-2.5">
               {s.enrollments.length ? (
                 s.enrollments.map((e) => (
@@ -83,19 +84,19 @@ export default function MentorStudentPage() {
                     <div className="min-w-0">
                       <div className="truncate font-semibold">{e.group.name}</div>
                       <div className="text-[13px] text-fg-subtle">
-                        {scheduleLabel(e.group.schedule)} · с {date(e.startDate, 'd MMM yyyy')}
+                        {scheduleLabel(e.group.schedule)} {tr('· с')} {date(e.startDate, 'd MMM yyyy')}
                       </div>
                     </div>
                   </div>
                 ))
               ) : (
-                <EmptyState compact title="Сейчас не в группе" />
+                <EmptyState compact title={tr('Сейчас не в группе')} />
               )}
             </CardBody>
           </Card>
 
           <Card>
-            <CardHeader title="Родители" />
+            <CardHeader title={tr('Родители')} />
             <CardBody className="grid gap-2.5">
               {s.parents.map((p) => (
                 <div key={p.id} className="flex items-center gap-3 rounded-xl border border-line p-3">
@@ -106,25 +107,25 @@ export default function MentorStudentPage() {
                       {RELATION[p.relation]} · {phone(p.parent.phone)}
                     </div>
                   </div>
-                  <Button variant="soft" size="icon-sm" asChild aria-label={`Написать: ${p.parent.fullName}`}>
+                  <Button variant="soft" size="icon-sm" asChild aria-label={tr('Написать: {0}', p.parent.fullName)}>
                     <Link to={`/mentor/chats?parent=${p.parentId}&child=${s.id}`}>
                       <MessageCircle />
                     </Link>
                   </Button>
-                  <Button variant="soft" size="icon-sm" asChild aria-label={`Позвонить: ${p.parent.fullName}`}>
+                  <Button variant="soft" size="icon-sm" asChild aria-label={tr('Позвонить: {0}', p.parent.fullName)}>
                     <a href={`tel:${p.parent.phone}`}>
                       <Phone />
                     </a>
                   </Button>
                 </div>
               ))}
-              {!s.parents.length && <EmptyState compact title="Родители не указаны" />}
+              {!s.parents.length && <EmptyState compact title={tr('Родители не указаны')} />}
             </CardBody>
           </Card>
 
           {s.notes && (
             <Card>
-              <CardHeader title="Заметки администратора" icon={<MessageSquareText />} />
+              <CardHeader title={tr('Заметки администратора')} icon={<MessageSquareText />} />
               <CardBody className="whitespace-pre-wrap pt-3 text-sm text-fg-muted">{s.notes}</CardBody>
             </Card>
           )}

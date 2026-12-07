@@ -54,13 +54,15 @@ export class UsersService {
     await this.assertUnique(phone, email);
     if (dto.role === Role.ADMIN) await this.adminLimit.assertCanActivate();
 
-    const user = await this.users.save(this.users.create({ role: dto.role, fullName: dto.fullName.trim(), phone, email, status: UserStatus.INVITED }));
+    const user = await this.users.save(
+      this.users.create({ role: dto.role, fullName: dto.fullName.trim(), position: dto.position?.trim() || null, phone, email, status: UserStatus.INVITED }),
+    );
     await this.audit.log(actor, 'user.create', 'user', user.id, { role: user.role, fullName: user.fullName, phone });
     const invite = await this.auth.issueInvite(user.id, InvitePurpose.INVITE, actor);
     return { user: toPublicUser(user), invite };
   }
 
-  async update(id: string, dto: UpdateUserDto, actor: Actor) {
+  async update(id: string, dto: UpdateUserDto & { locale?: string }, actor: Actor) {
     const user = await this.get(id);
     const before = toPublicUser(user);
     const patch: Partial<User> = {};
@@ -71,6 +73,8 @@ export class UsersService {
       patch.phone = phone;
     }
     if (dto.email !== undefined) patch.email = dto.email?.trim().toLowerCase() || null;
+    if (dto.position !== undefined) patch.position = dto.position?.trim() || null;
+    if ('locale' in dto && dto.locale) patch.locale = dto.locale as string;
     if (dto.role && dto.role !== user.role) {
       if (user.id === actor.id) throw new ForbiddenException('Нельзя менять собственную роль');
       if (dto.role === Role.ADMIN && user.status !== UserStatus.BLOCKED) await this.adminLimit.assertCanActivate(user.id);

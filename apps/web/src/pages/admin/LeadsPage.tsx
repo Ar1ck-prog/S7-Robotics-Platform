@@ -14,6 +14,7 @@ import { useDiscounts, useTariffs } from '@/lib/finance';
 import { ago, dateTime, money, phone, relativeDay, time } from '@/lib/format';
 import { useCourses, useGroups, useLessons } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 type Status = 'new' | 'contacted' | 'trial' | 'contract' | 'rejected';
 interface Lead {
@@ -39,14 +40,14 @@ interface Lead {
 }
 
 const COLUMNS: { status: Status; label: string; dot: string; hint: string }[] = [
-  { status: 'new', label: 'Новые', dot: 'bg-info', hint: 'Позвонить в течение дня' },
-  { status: 'contacted', label: 'Связались', dot: 'bg-violet-500', hint: 'Думают или выбирают время' },
-  { status: 'trial', label: 'Пробное', dot: 'bg-warning', hint: 'Записаны на пробное занятие' },
-  { status: 'contract', label: 'Договор', dot: 'bg-success', hint: 'Стали учениками' },
-  { status: 'rejected', label: 'Отказ', dot: 'bg-slate-400', hint: '' },
+  { status: 'new', label: tr('Новые'), dot: 'bg-info', hint: tr('Позвонить в течение дня') },
+  { status: 'contacted', label: tr('Связались'), dot: 'bg-violet-500', hint: tr('Думают или выбирают время') },
+  { status: 'trial', label: tr('Пробное'), dot: 'bg-warning', hint: tr('Записаны на пробное занятие') },
+  { status: 'contract', label: tr('Договор'), dot: 'bg-success', hint: tr('Стали учениками') },
+  { status: 'rejected', label: tr('Отказ'), dot: 'bg-slate-400', hint: '' },
 ];
-const SOURCES = ['Instagram', 'Сайт', 'Звонок', 'Рекомендация', '2ГИС', 'Регистрация в приложении', 'Другое'];
-const errText = (e: unknown) => (e instanceof ApiError ? e.message : 'Не получилось');
+const SOURCES = ['Instagram', 'Сайт', 'Звонок', 'Рекомендация', '2ГИС', 'Регистрация в приложении', 'Другое']; // i18n-ignore: stored values; shown through tr()
+const errText = (e: unknown) => (e instanceof ApiError ? e.message : tr('Не получилось'));
 
 export default function LeadsPage() {
   const qc = useQueryClient();
@@ -84,13 +85,13 @@ export default function LeadsPage() {
   return (
     <>
       <PageHeader
-        title="Заявки"
-        description="Воронка от первого звонка до договора. Перетаскивайте карточки между колонками."
+        title={tr('Заявки')}
+        description={tr('Воронка от первого звонка до договора. Перетаскивайте карточки между колонками.')}
         actions={
           <>
-            <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Имя или телефон" className="w-56" />
+            <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Имя или телефон')} className="w-56" />
             <Button onClick={() => setOpen('new')}>
-              <Plus /> Заявка
+              <Plus /> {tr('Заявка')}
             </Button>
           </>
         }
@@ -138,7 +139,7 @@ export default function LeadsPage() {
                         />
                       ))}
                   {!list.isLoading && items.length === 0 && (
-                    <p className="rounded-xl border border-dashed border-line px-3 py-5 text-center text-xs text-fg-subtle">{col.hint || 'Пусто'}</p>
+                    <p className="rounded-xl border border-dashed border-line px-3 py-5 text-center text-xs text-fg-subtle">{col.hint || tr('Пусто')}</p>
                   )}
                 </div>
               </section>
@@ -180,14 +181,14 @@ function LeadCard({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="truncate text-sm font-bold text-fg">{l.childName ?? 'Ребёнок не указан'}</div>
+          <div className="truncate text-sm font-bold text-fg">{l.childName ?? tr('Ребёнок не указан')}</div>
           <div className="truncate text-xs text-fg-subtle">
-            {l.childAge ? `${l.childAge} лет · ` : ''}
-            {l.courseName ?? 'курс не выбран'}
+            {l.childAge ? tr('{0} лет · ', l.childAge) : ''}
+            {l.courseName ?? tr('курс не выбран')}
           </div>
         </div>
-        <Badge size="sm" tone="outline" className="max-w-[45%] shrink-0" title={l.source}>
-          <span className="truncate">{l.source}</span>
+        <Badge size="sm" tone="outline" className="max-w-[45%] shrink-0" title={tr(l.source)}>
+          <span className="truncate">{tr(l.source)}</span>
         </Badge>
       </div>
       <div className="mt-2 flex items-center gap-1.5 text-xs text-fg-muted">
@@ -250,7 +251,7 @@ function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null;
         comment: f.comment || null,
       };
       await api(lead ? `/leads/${lead.id}` : '/leads', { method: lead ? 'PATCH' : 'POST', body });
-      toast.success(lead ? 'Сохранено' : 'Заявка добавлена');
+      toast.success(lead ? tr('Сохранено') : tr('Заявка добавлена'));
       onChanged();
       onClose();
     } catch (err) {
@@ -262,18 +263,18 @@ function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null;
 
   const title =
     mode === 'trial'
-      ? 'Запись на пробное'
+      ? tr('Запись на пробное')
       : mode === 'convert'
-        ? 'Оформить ученика'
+        ? tr('Оформить ученика')
         : mode === 'reject'
-          ? 'Отказ'
+          ? tr('Отказ')
           : mode === 'reply'
-            ? 'Сообщение родителю'
+            ? tr('Сообщение родителю')
             : mode === 'done'
-              ? 'Готово!'
+              ? tr('Готово!')
               : lead
                 ? (lead.childName ?? lead.name)
-                : 'Новая заявка';
+                : tr('Новая заявка');
 
   return (
     <Dialog open={!!value} onOpenChange={(o) => !o && onClose()}>
@@ -287,54 +288,56 @@ function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null;
             {lead && lead.status !== 'contract' && lead.status !== 'rejected' && (
               <div className="grid grid-cols-3 gap-2">
                 <Button type="button" variant="soft" onClick={() => setMode('trial')}>
-                  <CalendarCheck /> Пробное
+                  <CalendarCheck /> {tr('Пробное')}
                 </Button>
                 <Button type="button" variant="success" onClick={() => setMode('convert')}>
-                  <UserPlus /> Оформить
+                  <UserPlus /> {tr('Оформить')}
                 </Button>
                 <Button type="button" variant="danger-soft" onClick={() => setMode('reject')}>
-                  <X /> Отказ
+                  <X /> {tr('Отказ')}
                 </Button>
               </div>
             )}
             {lead && ai.enabled && lead.status !== 'contract' && (
               <Button type="button" variant="soft" className="ai-shimmer" onClick={() => setMode('reply')}>
-                <WandSparkles /> Написать сообщение с ИИ
+                <WandSparkles /> {tr('Написать сообщение с ИИ')}
               </Button>
             )}
             {lead?.trialAt && (
               <p className="rounded-xl bg-warning-soft px-4 py-2.5 text-sm text-warning">
-                Пробное: {dateTime(lead.trialAt)} · {lead.trialGroupName}
+                {tr('Пробное:')} {dateTime(lead.trialAt)} · {lead.trialGroupName}
               </p>
             )}
             {lead?.studentId && (
               <Button type="button" variant="secondary" onClick={() => navigate(`/admin/students/${lead.studentId}`)}>
-                Открыть карточку ученика
+                {tr('Открыть карточку ученика')}
               </Button>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Родитель" required>
+              <Field label={tr('Родитель')} required>
                 <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required minLength={2} />
               </Field>
-              <Field label="Телефон" required>
+              <Field label={tr('Телефон')} required>
                 <Input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} required />
               </Field>
-              <Field label="Ребёнок">
+              <Field label={tr('Ребёнок')}>
                 <Input value={f.childName} onChange={(e) => setF({ ...f, childName: e.target.value })} />
               </Field>
-              <Field label="Возраст">
+              <Field label={tr('Возраст')}>
                 <Input type="number" min={3} max={18} value={f.childAge} onChange={(e) => setF({ ...f, childAge: e.target.value })} />
               </Field>
-              <Field label="Источник">
+              <Field label={tr('Источник')}>
                 <NativeSelect value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}>
                   {(SOURCES.includes(f.source) ? SOURCES : [f.source, ...SOURCES]).map((s) => (
-                    <option key={s}>{s}</option>
+                    <option key={s} value={s}>
+                      {tr(s)}
+                    </option>
                   ))}
                 </NativeSelect>
               </Field>
-              <Field label="Интересует курс">
+              <Field label={tr('Интересует курс')}>
                 <NativeSelect value={f.courseId} onChange={(e) => setF({ ...f, courseId: e.target.value })}>
-                  <option value="">Не выбран</option>
+                  <option value="">{tr('Не выбран')}</option>
                   {(courses.data ?? []).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -343,13 +346,13 @@ function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null;
                 </NativeSelect>
               </Field>
             </div>
-            <Field label="Комментарий">
+            <Field label={tr('Комментарий')}>
               <Textarea rows={3} value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} />
             </Field>
             <div className="flex items-center justify-between gap-2">
               {lead ? (
                 <Button type="button" variant="ghost" size="sm" onClick={() => setRemoveOpen(true)}>
-                  <Trash2 /> Удалить
+                  <Trash2 /> {tr('Удалить')}
                 </Button>
               ) : (
                 <span />
@@ -358,12 +361,12 @@ function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null;
                 {lead && (
                   <Button type="button" variant="secondary" asChild>
                     <a href={`tel:${lead.phone}`}>
-                      <Phone /> Позвонить
+                      <Phone /> {tr('Позвонить')}
                     </a>
                   </Button>
                 )}
                 <Button type="submit" loading={busy}>
-                  Сохранить
+                  {tr('Сохранить')}
                 </Button>
               </div>
             </div>
@@ -371,8 +374,8 @@ function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null;
               open={removeOpen}
               onOpenChange={setRemoveOpen}
               tone="danger"
-              title="Удалить заявку?"
-              confirmText="Удалить"
+              title={tr('Удалить заявку?')}
+              confirmText={tr('Удалить')}
               onConfirm={async () => {
                 await api(`/leads/${lead!.id}`, { method: 'DELETE' }).catch((e) => toast.error(errText(e)));
                 setRemoveOpen(false);
@@ -411,28 +414,29 @@ function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null;
               <Check className="size-8" />
             </div>
             <p className="text-sm text-fg-muted">
-              Ребёнок добавлен в группу{result.contract ? `, договор ${result.contract.number} активирован и выставлено начисление` : ''}.
+              {tr('Ребёнок добавлен в группу')}
+              {result.contract ? tr(', договор {0} активирован и выставлено начисление', result.contract.number) : ''}.
             </p>
             {result.invite && (
               <div className="rounded-xl border border-line bg-surface-2/60 p-3 text-left">
-                <div className="mb-1 text-xs font-semibold text-fg-subtle">Ссылка-приглашение для родителя</div>
+                <div className="mb-1 text-xs font-semibold text-fg-subtle">{tr('Ссылка-приглашение для родителя')}</div>
                 <div className="flex items-center gap-2">
                   <code className="min-w-0 flex-1 truncate text-xs text-fg">{result.invite.url}</code>
                   <Button
                     size="sm"
                     variant="secondary"
-                    onClick={() => navigator.clipboard.writeText(result.invite!.url).then(() => toast.success('Ссылка скопирована'))}
+                    onClick={() => navigator.clipboard.writeText(result.invite!.url).then(() => toast.success(tr('Ссылка скопирована')))}
                   >
-                    <Copy /> Копировать
+                    <Copy /> {tr('Копировать')}
                   </Button>
                 </div>
               </div>
             )}
             <div className="flex justify-center gap-2">
               <Button variant="secondary" onClick={onClose}>
-                Закрыть
+                {tr('Закрыть')}
               </Button>
-              <Button onClick={() => navigate(`/admin/students/${result.studentId}`)}>Карточка ученика</Button>
+              <Button onClick={() => navigate(`/admin/students/${result.studentId}`)}>{tr('Карточка ученика')}</Button>
             </div>
           </div>
         )}
@@ -462,7 +466,7 @@ function LeadReply({ lead, onBack }: { lead: Lead; onBack: () => void }) {
 
   return (
     <div className="grid gap-4">
-      <Field label="О чём написать">
+      <Field label={tr('О чём написать')}>
         <NativeSelect
           value={goal}
           onChange={(e) => {
@@ -478,7 +482,10 @@ function LeadReply({ lead, onBack }: { lead: Lead; onBack: () => void }) {
           ))}
         </NativeSelect>
       </Field>
-      <Field label="Текст сообщения" hint="ИИ видит только имена, возраст, курс и этап заявки — без телефонов и фамилий. Проверьте текст перед отправкой.">
+      <Field
+        label={tr('Текст сообщения')}
+        hint={tr('ИИ видит только имена, возраст, курс и этап заявки — без телефонов и фамилий. Проверьте текст перед отправкой.')}
+      >
         {draft.isPending && !text ? (
           <div className="grid gap-2 rounded-xl border border-line p-3" aria-busy>
             <Skeleton className="h-4 w-11/12" />
@@ -491,19 +498,19 @@ function LeadReply({ lead, onBack }: { lead: Lead; onBack: () => void }) {
       </Field>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onBack}>
-          Назад
+          {tr('Назад')}
         </Button>
         <Button type="button" variant="secondary" size="sm" onClick={() => draft.mutate(goal)} loading={draft.isPending} className="ml-auto">
-          <RefreshCw /> Другой вариант
+          <RefreshCw /> {tr('Другой вариант')}
         </Button>
         <Button
           type="button"
           variant="secondary"
           size="sm"
           disabled={!text.trim()}
-          onClick={() => navigator.clipboard.writeText(text).then(() => toast.success('Текст скопирован'))}
+          onClick={() => navigator.clipboard.writeText(text).then(() => toast.success(tr('Текст скопирован')))}
         >
-          <Copy /> Копировать
+          <Copy /> {tr('Копировать')}
         </Button>
         <Button size="sm" variant="success" asChild className={cn('w-full sm:w-auto', !text.trim() && 'pointer-events-none opacity-50')}>
           <a
@@ -513,7 +520,7 @@ function LeadReply({ lead, onBack }: { lead: Lead; onBack: () => void }) {
             aria-disabled={!text.trim()}
             tabIndex={text.trim() ? undefined : -1}
           >
-            <MessageCircle /> В WhatsApp
+            <MessageCircle /> {tr('В WhatsApp')}
           </a>
         </Button>
       </div>
@@ -534,9 +541,9 @@ function TrialPicker({ lead, onBack, onDone }: { lead: Lead; onBack: () => void;
   const list = (lessons.data ?? []).filter((l) => l.status === 'planned' && new Date(l.startsAt).getTime() > now).slice(0, 8);
   return (
     <div className="grid gap-4">
-      <Field label="Группа" hint={lead.courseName ? `Показаны группы курса «${lead.courseName}»` : undefined}>
+      <Field label={tr('Группа')} hint={lead.courseName ? tr('Показаны группы курса «{0}»', lead.courseName) : undefined}>
         <NativeSelect value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-          <option value="">Выберите группу</option>
+          <option value="">{tr('Выберите группу')}</option>
           {(options.length ? options : (groups.data?.items ?? [])).map((g) => (
             <option key={g.id} value={g.id}>
               {g.name} · {g.studentsCount ?? 0}/{g.capacity}
@@ -548,7 +555,7 @@ function TrialPicker({ lead, onBack, onDone }: { lead: Lead; onBack: () => void;
         (lessons.isLoading ? (
           <Skeleton className="h-32" />
         ) : list.length === 0 ? (
-          <p className="text-sm text-fg-subtle">В ближайшие 3 недели занятий нет.</p>
+          <p className="text-sm text-fg-subtle">{tr('В ближайшие 3 недели занятий нет.')}</p>
         ) : (
           <ul className="grid gap-2 sm:grid-cols-2">
             {list.map((l) => (
@@ -560,7 +567,7 @@ function TrialPicker({ lead, onBack, onDone }: { lead: Lead; onBack: () => void;
                     setBusy(l.id);
                     try {
                       await api(`/leads/${lead.id}/trial`, { body: { lessonId: l.id } });
-                      toast.success(`Записали на ${relativeDay(l.startsAt).toLowerCase()}, ${time(l.startsAt)}`);
+                      toast.success(tr('Записали на {0}, {1}', relativeDay(l.startsAt).toLowerCase(), time(l.startsAt)));
                       onDone();
                     } catch (e) {
                       toast.error(errText(e));
@@ -581,7 +588,7 @@ function TrialPicker({ lead, onBack, onDone }: { lead: Lead; onBack: () => void;
         ))}
       <div>
         <Button variant="ghost" onClick={onBack}>
-          Назад
+          {tr('Назад')}
         </Button>
       </div>
     </div>
@@ -624,13 +631,13 @@ function ConvertForm({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!f.groupId) return toast.error('Выберите группу');
+    if (!f.groupId) return toast.error(tr('Выберите группу'));
     setBusy(true);
     try {
       const r = await api<{ studentId: string; contract: { number: string } | null; invite: { url: string } | null }>(`/leads/${lead.id}/convert`, {
         body: { ...f, birthDate: f.birthDate || null, tariffId: f.tariffId || null, discountId: f.discountId || null },
       });
-      toast.success('Ученик оформлен');
+      toast.success(tr('Ученик оформлен'));
       onDone(r);
     } catch (err) {
       toast.error(errText(err));
@@ -642,17 +649,19 @@ function ConvertForm({
     <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
       <p className="flex items-start gap-2 rounded-xl bg-primary-soft/60 px-4 py-3 text-sm text-fg-muted sm:col-span-2">
         <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
-        Одним действием: аккаунт родителя ({lead.name}, {phone(lead.phone)}), ребёнок в группе и активный договор с первым начислением.
+        {tr('Одним действием: аккаунт родителя (')}
+        {lead.name}, {phone(lead.phone)}
+        {tr('), ребёнок в группе и активный договор с первым начислением.')}
       </p>
-      <Field label="ФИО ребёнка" required>
+      <Field label={tr('ФИО ребёнка')} required>
         <Input value={f.childName} onChange={(e) => setF({ ...f, childName: e.target.value })} required minLength={2} />
       </Field>
-      <Field label="Дата рождения">
+      <Field label={tr('Дата рождения')}>
         <Input type="date" value={f.birthDate} onChange={(e) => setF({ ...f, birthDate: e.target.value })} />
       </Field>
-      <Field label="Группа" required>
+      <Field label={tr('Группа')} required>
         <NativeSelect value={f.groupId} onChange={(e) => setF({ ...f, groupId: e.target.value })}>
-          <option value="">Выберите</option>
+          <option value="">{tr('Выберите')}</option>
           {(groups.data?.items ?? []).map((g) => (
             <option key={g.id} value={g.id}>
               {g.name}
@@ -660,17 +669,17 @@ function ConvertForm({
           ))}
         </NativeSelect>
       </Field>
-      <Field label="Кем приходится">
+      <Field label={tr('Кем приходится')}>
         <NativeSelect value={f.relation} onChange={(e) => setF({ ...f, relation: e.target.value })}>
-          <option value="mother">Мама</option>
-          <option value="father">Папа</option>
-          <option value="guardian">Опекун</option>
-          <option value="other">Другое</option>
+          <option value="mother">{tr('Мама')}</option>
+          <option value="father">{tr('Папа')}</option>
+          <option value="guardian">{tr('Опекун')}</option>
+          <option value="other">{tr('Другое')}</option>
         </NativeSelect>
       </Field>
-      <Field label="Тариф" hint="Пусто — без договора, оформите позже">
+      <Field label={tr('Тариф')} hint={tr('Пусто — без договора, оформите позже')}>
         <NativeSelect value={f.tariffId} onChange={(e) => setF({ ...f, tariffId: e.target.value })}>
-          <option value="">Без договора</option>
+          <option value="">{tr('Без договора')}</option>
           {(tariffs.data ?? [])
             .filter((t) => t.isActive)
             .map((t) => (
@@ -680,9 +689,9 @@ function ConvertForm({
             ))}
         </NativeSelect>
       </Field>
-      <Field label="Скидка">
+      <Field label={tr('Скидка')}>
         <NativeSelect value={f.discountId} onChange={(e) => setF({ ...f, discountId: e.target.value })} disabled={!f.tariffId}>
-          <option value="">Без скидки</option>
+          <option value="">{tr('Без скидки')}</option>
           {(discounts.data ?? [])
             .filter((d) => d.isActive)
             .map((d) => (
@@ -692,15 +701,15 @@ function ConvertForm({
             ))}
         </NativeSelect>
       </Field>
-      <Field label="Начало занятий">
+      <Field label={tr('Начало занятий')}>
         <Input type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
       </Field>
       <div className="flex items-end justify-end gap-2 sm:col-span-2">
         <Button type="button" variant="ghost" onClick={onBack}>
-          Назад
+          {tr('Назад')}
         </Button>
         <Button type="submit" variant="success" loading={busy}>
-          <UserPlus /> Оформить
+          <UserPlus /> {tr('Оформить')}
         </Button>
       </div>
     </form>
@@ -708,7 +717,7 @@ function ConvertForm({
 }
 
 function RejectForm({ lead, onBack, onDone }: { lead: Lead; onBack: () => void; onDone: () => void }) {
-  const REASONS = ['Дорого', 'Далеко ездить', 'Не подошло расписание', 'Выбрали другой кружок', 'Ребёнок передумал', 'Не дозвонились'];
+  const REASONS = ['Дорого', 'Далеко ездить', 'Не подошло расписание', 'Выбрали другой кружок', 'Ребёнок передумал', 'Не дозвонились']; // i18n-ignore: stored values
   const [reason, setReason] = React.useState(lead.rejectReason ?? '');
   const [busy, setBusy] = React.useState(false);
   return (
@@ -724,16 +733,16 @@ function RejectForm({ lead, onBack, onDone }: { lead: Lead; onBack: () => void; 
               reason === r ? 'border-brand-500 bg-primary-soft text-fg' : 'border-line text-fg-muted hover:border-line-strong',
             )}
           >
-            {r}
+            {tr(r)}
           </button>
         ))}
       </div>
-      <Field label="Причина">
-        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Или своими словами" />
+      <Field label={tr('Причина')}>
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr('Или своими словами')} />
       </Field>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onBack}>
-          Назад
+          {tr('Назад')}
         </Button>
         <Button
           variant="danger"
@@ -742,7 +751,7 @@ function RejectForm({ lead, onBack, onDone }: { lead: Lead; onBack: () => void; 
             setBusy(true);
             try {
               await api(`/leads/${lead.id}`, { method: 'PATCH', body: { status: 'rejected', rejectReason: reason || null } });
-              toast.success('Заявка закрыта');
+              toast.success(tr('Заявка закрыта'));
               onDone();
             } catch (e) {
               toast.error(errText(e));
@@ -751,7 +760,7 @@ function RejectForm({ lead, onBack, onDone }: { lead: Lead; onBack: () => void; 
             }
           }}
         >
-          <Inbox /> Закрыть заявку
+          <Inbox /> {tr('Закрыть заявку')}
         </Button>
       </div>
     </div>

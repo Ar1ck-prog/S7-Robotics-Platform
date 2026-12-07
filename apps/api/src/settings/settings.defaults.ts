@@ -15,6 +15,13 @@ export interface CenterRequisites {
   phone: string;
 }
 
+/** A partner's share of the net profit. `userId` links an admin account; partners without an account have null. */
+export interface PartnerShare {
+  name: string;
+  userId: string | null;
+  percent: number;
+}
+
 export const SETTINGS_DEFAULTS = {
   /** Max number of active (or invited) admin accounts. Decision 2026-12-07: 7. */
   'admins.maxActive': 7,
@@ -79,6 +86,8 @@ export const SETTINGS_DEFAULTS = {
   ] as string[],
   /** AI assistant: drafts of reports to parents, replies to enquiries, the dashboard briefing. Works only when the server has an API key. */
   'ai.enabled': true,
+  /** Who gets which share of the net profit (shown to admins on the dashboard). Filled by `npm run db:center`. */
+  'partners.shares': [] as PartnerShare[],
   'tasks.dueSoonHours': 24,
   'expenses.categories': ['Аренда', 'Оборудование и наборы', 'Расходники', 'Реклама', 'Коммунальные', 'Налоги', 'Прочее'] as string[],
 } as const;
@@ -104,6 +113,7 @@ export const PUBLIC_SETTINGS: SettingsKey[] = ['center.name', 'center.requisites
 /** Lightweight validation of admin edits. */
 export function validateSettingValue(key: SettingsKey, value: unknown): string | null {
   const def = SETTINGS_DEFAULTS[key];
+  if (key === 'partners.shares') return validateShares(value);
   if (Array.isArray(def)) {
     if (!Array.isArray(value)) return 'ожидается список';
     const itemType = typeof def[0];
@@ -128,5 +138,18 @@ export function validateSettingValue(key: SettingsKey, value: unknown): string |
     return null;
   }
   if (typeof def === 'object') return value && typeof value === 'object' && !Array.isArray(value) ? null : 'ожидается объект';
+  return null;
+}
+
+function validateShares(value: unknown): string | null {
+  if (!Array.isArray(value)) return 'ожидается список';
+  for (const v of value as Partial<PartnerShare>[]) {
+    if (!v || typeof v !== 'object') return 'ожидается список партнёров';
+    if (typeof v.name !== 'string' || !v.name.trim()) return 'у каждого партнёра должно быть имя';
+    if (typeof v.percent !== 'number' || !Number.isFinite(v.percent) || v.percent < 0 || v.percent > 100) return 'доля — число от 0 до 100';
+    if (v.userId !== null && v.userId !== undefined && typeof v.userId !== 'string') return 'неверная ссылка на пользователя';
+  }
+  const sum = (value as PartnerShare[]).reduce((a, v) => a + v.percent, 0);
+  if (sum > 100.0001) return `сумма долей ${sum}% — больше 100%`;
   return null;
 }

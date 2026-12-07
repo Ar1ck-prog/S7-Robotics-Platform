@@ -76,6 +76,27 @@ test('admin: every section opens, command palette works', async ({ page }) => {
   await expect(student).toBeVisible();
   await student.click();
   await expect(page).toHaveURL(/\/admin\/students\/[0-9a-f-]{36}/);
+
+  // branch switcher in the top bar narrows the dashboard and the lists (remembered on this device)
+  await visit(page, '/admin/groups', /Группы/);
+  const allGroups = await page.getByRole('link', { name: /·/ }).count();
+  const switcher = page.getByTestId('branch-switcher');
+  await switcher.selectOption({ label: 'S7 Robotics · Space School' });
+  await expect.poll(() => page.getByRole('link', { name: /·/ }).count()).toBeLessThan(allGroups);
+  await visit(page, '/admin', 'Дашборд');
+  await expect(page.getByTestId('partners-card')).toHaveCount(0); // a branch's profit is not split between partners
+  await switcher.selectOption({ label: 'Все филиалы' });
+  await expect(page.getByTestId('partners-card')).toBeVisible();
+
+  // language: Kazakh from the profile (saved to the account), then back to Russian
+  await visit(page, '/profile', 'Профиль');
+  await page.getByTestId('lang-kk').click();
+  await expect(page.getByText('Интерфейс тілі')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'kk');
+  await visit(page, '/admin', 'Басқару тақтасы');
+  await visit(page, '/profile', 'Профиль');
+  await page.getByTestId('lang-ru').click();
+  await expect(page.getByText('Язык интерфейса')).toBeVisible();
 });
 
 test('admin: a settings change is saved and lands in the audit log', async ({ page }) => {

@@ -53,6 +53,11 @@ export class StudentsService {
         'EXISTS (SELECT 1 FROM group_enrollments x JOIN groups xg ON xg.id = x.group_id WHERE x.student_id = s.id AND xg.course_id = :cid AND x.end_date IS NULL AND x.deleted_at IS NULL)',
         { cid: q.courseId },
       );
+    if (q.branchId)
+      qb.andWhere(
+        'EXISTS (SELECT 1 FROM group_enrollments x JOIN groups xg ON xg.id = x.group_id WHERE x.student_id = s.id AND xg.branch_id = :bid AND x.end_date IS NULL AND x.deleted_at IS NULL)',
+        { bid: q.branchId },
+      );
     if (q.parentId)
       qb.andWhere('EXISTS (SELECT 1 FROM parent_students x WHERE x.student_id = s.id AND x.parent_id = :pid AND x.deleted_at IS NULL)', { pid: q.parentId });
     const term = likeTerm(q.q);

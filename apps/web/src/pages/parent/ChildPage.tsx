@@ -10,6 +10,7 @@ import { Card, Skeleton } from '@/components/ui/surface';
 import { useUser } from '@/lib/auth';
 import { useActiveChild, useFeed, useFeedLesson } from '@/lib/parent';
 import { useRealtimeEvent } from '@/lib/realtime';
+import { tr } from '@/lib/i18n';
 
 /** Parent home (spec 5.3): the child first, then the feed of lessons with the mentor's feedback. */
 export default function ChildPage() {
@@ -27,12 +28,16 @@ export default function ChildPage() {
   if (!child)
     return (
       <div className="mx-auto max-w-2xl">
-        <h1 className="mb-4 text-2xl font-extrabold tracking-tight">Здравствуйте, {user.fullName.split(' ')[0]}!</h1>
+        <h1 className="mb-4 text-2xl font-extrabold tracking-tight">
+          {tr('Здравствуйте,')} {user.fullName.split(' ')[0]}!
+        </h1>
         <Card>
           <EmptyState
             icon={<Baby />}
-            title="Здесь появится ваш ребёнок"
-            description="Администратор центра добавит ребёнка после записи в группу — обычно в течение рабочего дня. После этого здесь будут расписание, отчёты ментора и фото с занятий."
+            title={tr('Здесь появится ваш ребёнок')}
+            description={tr(
+              'Администратор центра добавит ребёнка после записи в группу — обычно в течение рабочего дня. После этого здесь будут расписание, отчёты ментора и фото с занятий.',
+            )}
           />
         </Card>
       </div>
@@ -44,7 +49,7 @@ export default function ChildPage() {
       <div className="animate-rise">
         <ChildHeader child={child} />
       </div>
-      <h2 className="mb-3 mt-8 text-lg font-bold">Лента занятий</h2>
+      <h2 className="mb-3 mt-8 text-lg font-bold">{tr('Лента занятий')}</h2>
       <Feed key={child.id} childId={child.id} childName={child.fullName} lessonId={lessonId} />
     </div>
   );
@@ -84,8 +89,8 @@ export function Feed({ childId, childName, lessonId }: { childId: string; childN
         <EmptyState
           compact
           icon={<BookOpenText />}
-          title="Занятий пока не было"
-          description="После первого урока здесь появятся тема, что прошли, отзыв ментора и фото."
+          title={tr('Занятий пока не было')}
+          description={tr('После первого урока здесь появятся тема, что прошли, отзыв ментора и фото.')}
         />
       </Card>
     );
@@ -101,10 +106,10 @@ export function Feed({ childId, childName, lessonId }: { childId: string; childN
           <Loader2 className="size-5 animate-spin text-fg-subtle" />
         ) : feed.hasNextPage ? (
           <Button variant="ghost" onClick={() => void feed.fetchNextPage()}>
-            Показать ещё
+            {tr('Показать ещё')}
           </Button>
         ) : (
-          <span className="text-[13px] text-fg-subtle">Это все занятия</span>
+          <span className="text-[13px] text-fg-subtle">{tr('Это все занятия')}</span>
         )}
       </div>
     </div>

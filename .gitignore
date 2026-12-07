@@ -23,3 +23,7 @@ apps/web/blob-report/
 .docker-*.log
 test-results/
 playwright-report/
+
+# real admin phones for npm run db:center
+center.local.json
+apps/api/center.local.json

@@ -13,6 +13,7 @@ import { Card, Skeleton } from '@/components/ui/surface';
 import { api, ApiError } from '@/lib/api';
 import { currentPeriod, type Invoice, type InvoiceSummary, monthLabel, shiftPeriod } from '@/lib/finance';
 import { money, shortDate } from '@/lib/format';
+import { tr } from '@/lib/i18n';
 
 type Filter = 'all' | 'unpaid' | 'overdue' | 'paid';
 
@@ -57,11 +58,11 @@ export default function FinancePage() {
     setBusy(true);
     try {
       const r = await api<{ created: number; total: number }>('/invoices/generate', { body: { period } });
-      toast.success(r.created ? `Создано начислений: ${r.created} на ${money(r.total)}` : 'Новых начислений нет — все договоры уже учтены');
+      toast.success(r.created ? tr('Создано начислений: {0} на {1}', r.created, money(r.total)) : tr('Новых начислений нет — все договоры уже учтены'));
       setGenOpen(false);
       qc.invalidateQueries({ queryKey: ['invoices'] });
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : 'Не получилось');
+      toast.error(e instanceof ApiError ? e.message : tr('Не получилось'));
     } finally {
       setBusy(false);
     }
@@ -70,13 +71,13 @@ export default function FinancePage() {
   return (
     <>
       <PageHeader
-        title="Финансы"
-        description="Начисления по договорам, оплаты и долги. Оплата принимается вне системы — здесь только учёт."
+        title={tr('Финансы')}
+        description={tr('Начисления по договорам, оплаты и долги. Оплата принимается вне системы — здесь только учёт.')}
         actions={
           <>
             <MonthPicker value={period} onChange={(p) => set({ period: p })} max={shiftPeriod(currentPeriod(), 1)} />
             <Button onClick={() => setGenOpen(true)}>
-              <Sparkles /> Сформировать
+              <Sparkles /> {tr('Сформировать')}
             </Button>
           </>
         }
@@ -85,16 +86,16 @@ export default function FinancePage() {
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {sum ? (
           <>
-            <StatTile label="Начислено" value={money(sum.billed)} icon={<Receipt />} hint={`${data.data!.items.length} начислений`} />
+            <StatTile label={tr('Начислено')} value={money(sum.billed)} icon={<Receipt />} hint={tr('{0} начислений', data.data!.items.length)} />
             <StatTile
-              label="Оплачено"
+              label={tr('Оплачено')}
               value={money(sum.paid)}
               icon={<Wallet />}
               tone="success"
-              hint={sum.billed ? `${Math.round((sum.paid / sum.billed) * 100)}% собрано` : undefined}
+              hint={sum.billed ? tr('{0}% собрано', Math.round((sum.paid / sum.billed) * 100)) : undefined}
             />
-            <StatTile label="Ожидаем" value={money(sum.debt)} icon={<Banknote />} tone="warning" hint={`${counts.unpaid} к оплате`} />
-            <StatTile label="Просрочено" value={money(sum.overdue)} icon={<AlertTriangle />} tone="danger" hint={`${counts.overdue} семей`} />
+            <StatTile label={tr('Ожидаем')} value={money(sum.debt)} icon={<Banknote />} tone="warning" hint={tr('{0} к оплате', counts.unpaid)} />
+            <StatTile label={tr('Просрочено')} value={money(sum.overdue)} icon={<AlertTriangle />} tone="danger" hint={tr('{0} семей', counts.overdue)} />
           </>
         ) : (
           Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[108px] rounded-2xl" />)
@@ -107,13 +108,13 @@ export default function FinancePage() {
             value={filter}
             onChange={setFilter}
             options={[
-              { value: 'all', label: 'Все' },
-              { value: 'unpaid', label: `К оплате${counts.unpaid ? ` · ${counts.unpaid}` : ''}` },
-              { value: 'overdue', label: `Просрочено${counts.overdue ? ` · ${counts.overdue}` : ''}` },
-              { value: 'paid', label: 'Оплачено' },
+              { value: 'all', label: tr('Все') },
+              { value: 'unpaid', label: tr('К оплате{0}', counts.unpaid ? ` · ${counts.unpaid}` : '') },
+              { value: 'overdue', label: tr('Просрочено{0}', counts.overdue ? ` · ${counts.overdue}` : '') },
+              { value: 'paid', label: tr('Оплачено') },
             ]}
           />
-          <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ребёнок, родитель, телефон" className="sm:w-72" />
+          <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Ребёнок, родитель, телефон')} className="sm:w-72" />
         </div>
         {data.isLoading ? (
           <div className="grid gap-2 p-4">
@@ -126,16 +127,16 @@ export default function FinancePage() {
         ) : !data.data?.items.length ? (
           <EmptyState
             icon={<FileStack />}
-            title={`За ${monthLabel(period, false).toLowerCase()} начислений нет`}
-            description="Начисления создаются автоматически 1-го числа. Можно сформировать их сейчас — повторный запуск ничего не задвоит."
+            title={tr('За {0} начислений нет', monthLabel(period, false).toLowerCase())}
+            description={tr('Начисления создаются автоматически 1-го числа. Можно сформировать их сейчас — повторный запуск ничего не задвоит.')}
             action={
               <Button onClick={() => setGenOpen(true)}>
-                <Sparkles /> Сформировать начисления
+                <Sparkles /> {tr('Сформировать начисления')}
               </Button>
             }
           />
         ) : !items.length ? (
-          <EmptyState compact title="Ничего не найдено" description="Измените фильтр или поиск" />
+          <EmptyState compact title={tr('Ничего не найдено')} description={tr('Измените фильтр или поиск')} />
         ) : (
           <>
             {/* phones: cards */}
@@ -161,13 +162,13 @@ export default function FinancePage() {
               <Table>
                 <thead>
                   <tr>
-                    <Th>Ребёнок</Th>
-                    <Th>Родитель</Th>
-                    <Th>Тариф</Th>
-                    <Th className="text-right">Сумма</Th>
-                    <Th className="w-40">Оплачено</Th>
-                    <Th>Срок</Th>
-                    <Th>Статус</Th>
+                    <Th>{tr('Ребёнок')}</Th>
+                    <Th>{tr('Родитель')}</Th>
+                    <Th>{tr('Тариф')}</Th>
+                    <Th className="text-right">{tr('Сумма')}</Th>
+                    <Th className="w-40">{tr('Оплачено')}</Th>
+                    <Th>{tr('Срок')}</Th>
+                    <Th>{tr('Статус')}</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -181,7 +182,11 @@ export default function FinancePage() {
                       <Td className="max-w-[220px] truncate text-fg-muted">{i.breakdown.tariffName}</Td>
                       <Td className="tabular text-right font-bold text-fg">
                         {money(i.amount)}
-                        {i.breakdown.recalcTotal !== 0 && <div className="text-xs font-semibold text-success">{money(i.breakdown.recalcTotal)} зачёт</div>}
+                        {i.breakdown.recalcTotal !== 0 && (
+                          <div className="text-xs font-semibold text-success">
+                            {money(i.breakdown.recalcTotal)} {tr('зачёт')}
+                          </div>
+                        )}
                       </Td>
                       <Td>
                         <div className="tabular mb-1 text-xs text-fg-subtle">{money(i.paidAmount)}</div>
@@ -204,9 +209,11 @@ export default function FinancePage() {
       <ConfirmDialog
         open={genOpen}
         onOpenChange={setGenOpen}
-        title={`Сформировать начисления за ${monthLabel(period, false).toLowerCase()}?`}
-        description="По всем действующим договорам: тариф, скидка и зачёты за пропуски и отмены прошлого месяца. Уже созданные начисления не меняются, родители получат уведомление."
-        confirmText="Сформировать"
+        title={tr('Сформировать начисления за {0}?', monthLabel(period, false).toLowerCase())}
+        description={tr(
+          'По всем действующим договорам: тариф, скидка и зачёты за пропуски и отмены прошлого месяца. Уже созданные начисления не меняются, родители получат уведомление.',
+        )}
+        confirmText={tr('Сформировать')}
         loading={busy}
         onConfirm={generate}
       />

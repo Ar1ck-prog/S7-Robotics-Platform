@@ -1,14 +1,14 @@
 import { addDays, addWeeks, format, isSameDay, isToday, startOfWeek } from 'date-fns';
-import { ru } from 'date-fns/locale';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState } from '@/components/ui/data';
 import { Badge, Card, Skeleton } from '@/components/ui/surface';
 import type { LessonView } from '@/lib/domain';
-import { time } from '@/lib/format';
+import { time, dfLocale } from '@/lib/format';
 import { useLessons } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 export interface WeekFilters {
   mentorId?: string;
@@ -39,18 +39,18 @@ export function WeekCalendar({
     <div>
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
         <div className="flex items-center gap-1">
-          <Button variant="secondary" size="icon-sm" aria-label="Предыдущая неделя" onClick={() => setWeek((w) => addWeeks(w, -1))}>
+          <Button variant="secondary" size="icon-sm" aria-label={tr('Предыдущая неделя')} onClick={() => setWeek((w) => addWeeks(w, -1))}>
             <ChevronLeft />
           </Button>
-          <Button variant="secondary" size="icon-sm" aria-label="Следующая неделя" onClick={() => setWeek((w) => addWeeks(w, 1))}>
+          <Button variant="secondary" size="icon-sm" aria-label={tr('Следующая неделя')} onClick={() => setWeek((w) => addWeeks(w, 1))}>
             <ChevronRight />
           </Button>
           <div className="ml-2 text-base font-bold">
-            {format(week, 'd MMM', { locale: ru })} — {format(addDays(week, 6), 'd MMM yyyy', { locale: ru })}
+            {format(week, 'd MMM', { locale: dfLocale() })} — {format(addDays(week, 6), 'd MMM yyyy', { locale: dfLocale() })}
           </div>
           {!thisWeek && (
             <Button variant="ghost" size="sm" className="ml-1" onClick={() => setWeek(startOfWeek(new Date(), { weekStartsOn: 1 }))}>
-              Сегодня
+              {tr('Сегодня')}
             </Button>
           )}
         </div>
@@ -71,7 +71,7 @@ export function WeekCalendar({
                   className={cn('min-h-64 rounded-2xl border p-2', isToday(d) ? 'border-brand-500/40 bg-primary-soft/40' : 'border-line bg-surface')}
                 >
                   <div className="mb-2 flex items-baseline justify-between px-1">
-                    <span className="text-xs font-semibold uppercase text-fg-subtle">{format(d, 'EEEEEE', { locale: ru })}</span>
+                    <span className="text-xs font-semibold uppercase text-fg-subtle">{format(d, 'EEEEEE', { locale: dfLocale() })}</span>
                     <span className={cn('tabular text-sm font-bold', isToday(d) && 'grid size-7 place-items-center rounded-full bg-primary text-primary-fg')}>
                       {format(d, 'd')}
                     </span>
@@ -91,7 +91,7 @@ export function WeekCalendar({
               <Skeleton className="h-40 rounded-2xl" />
             ) : !q.data?.length ? (
               <Card>
-                <EmptyState compact icon={<CalendarDays />} title="На этой неделе занятий нет" />
+                <EmptyState compact icon={<CalendarDays />} title={tr('На этой неделе занятий нет')} />
               </Card>
             ) : (
               days
@@ -99,8 +99,8 @@ export function WeekCalendar({
                 .map((d) => (
                   <section key={d.toISOString()}>
                     <h3 className={cn('mb-2 text-sm font-bold capitalize', isToday(d) && 'text-primary')}>
-                      {isToday(d) ? 'Сегодня, ' : ''}
-                      {format(d, 'EEEE, d MMMM', { locale: ru })}
+                      {isToday(d) ? tr('Сегодня, ') : ''}
+                      {format(d, 'EEEE, d MMMM', { locale: dfLocale() })}
                     </h3>
                     <div className="grid gap-2">
                       {byDay(d).map((l) => (
@@ -150,25 +150,25 @@ function LessonChip({
         {l.groupName}
       </div>
       <div className={cn('truncate text-fg-subtle', large ? 'text-[13px]' : 'text-[11px]')}>
-        {l.mentorName ?? 'без ментора'}
+        {l.mentorName ?? tr('без ментора')}
         {l.programNumber ? ` · №${l.programNumber}` : ''}
-        {large && l.room ? ` · каб. ${l.room}` : ''}
+        {large && l.room ? tr(' · каб. {0}', l.room) : ''}
       </div>
       {(l.isSubstitution || cancelled || l.originalStartsAt) && (
         <div className="mt-1 flex flex-wrap gap-1">
           {l.isSubstitution && (
             <Badge size="sm" tone="warning">
-              замена
+              {tr('замена')}
             </Badge>
           )}
           {cancelled && (
             <Badge size="sm" tone="danger">
-              отменено
+              {tr('отменено')}
             </Badge>
           )}
           {l.originalStartsAt && !cancelled && (
             <Badge size="sm" tone="outline">
-              перенос
+              {tr('перенос')}
             </Badge>
           )}
         </div>

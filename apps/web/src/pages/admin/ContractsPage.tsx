@@ -61,8 +61,9 @@ import {
 } from '@/lib/finance';
 import { date, money, phone } from '@/lib/format';
 import { useCourses } from '@/lib/queries';
+import { tr } from '@/lib/i18n';
 
-const errText = (e: unknown) => (e instanceof ApiError ? e.message : 'Не получилось');
+const errText = (e: unknown) => (e instanceof ApiError ? e.message : tr('Не получилось'));
 const today = () => new Date().toLocaleDateString('sv-SE');
 const discountLabel = (kind: DiscountKind | null, value: number | null) => (kind === 'percent' ? `−${value}%` : kind === 'amount' ? `−${money(value)}` : '');
 
@@ -71,20 +72,20 @@ export default function ContractsPage() {
   const tab = params.get('tab') ?? 'contracts';
   return (
     <>
-      <PageHeader title="Договоры и тарифы" description="Прайс-лист, скидки, шаблоны договоров и сами договоры с семьями." />
+      <PageHeader title={tr('Договоры и тарифы')} description={tr('Прайс-лист, скидки, шаблоны договоров и сами договоры с семьями.')} />
       <Tabs value={tab} onValueChange={(v) => setParams(v === 'contracts' ? {} : { tab: v }, { replace: true })}>
         <TabsList>
           <TabsTrigger value="contracts">
-            <FileSignature /> Договоры
+            <FileSignature /> {tr('Договоры')}
           </TabsTrigger>
           <TabsTrigger value="tariffs">
-            <Tags /> Тарифы
+            <Tags /> {tr('Тарифы')}
           </TabsTrigger>
           <TabsTrigger value="discounts">
-            <BadgePercent /> Скидки
+            <BadgePercent /> {tr('Скидки')}
           </TabsTrigger>
           <TabsTrigger value="templates">
-            <ScrollText /> Шаблоны
+            <ScrollText /> {tr('Шаблоны')}
           </TabsTrigger>
         </TabsList>
         <TabsContent value="contracts">
@@ -131,17 +132,17 @@ function ContractsTab() {
           value={status}
           onChange={setStatus}
           options={[
-            { value: 'active', label: 'Действуют' },
-            { value: 'draft', label: 'Черновики' },
-            { value: 'expired', label: 'Истекли' },
-            { value: 'terminated', label: 'Расторгнуты' },
-            { value: 'all', label: 'Все' },
+            { value: 'active', label: tr('Действуют') },
+            { value: 'draft', label: tr('Черновики') },
+            { value: 'expired', label: tr('Истекли') },
+            { value: 'terminated', label: tr('Расторгнуты') },
+            { value: 'all', label: tr('Все') },
           ]}
         />
         <div className="flex gap-2">
-          <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Номер, ребёнок, родитель" className="flex-1 lg:w-64" />
+          <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Номер, ребёнок, родитель')} className="flex-1 lg:w-64" />
           <Button onClick={() => setCreating(true)}>
-            <Plus /> Договор
+            <Plus /> {tr('Договор')}
           </Button>
         </div>
       </div>
@@ -156,11 +157,11 @@ function ContractsTab() {
       ) : !list.data?.length ? (
         <EmptyState
           icon={<FileSignature />}
-          title={q ? 'Ничего не найдено' : 'Договоров нет'}
-          description="Договор связывает ребёнка, родителя и тариф. После активации начисления создаются сами."
+          title={q ? tr('Ничего не найдено') : tr('Договоров нет')}
+          description={tr('Договор связывает ребёнка, родителя и тариф. После активации начисления создаются сами.')}
           action={
             <Button onClick={() => setCreating(true)}>
-              <Plus /> Новый договор
+              <Plus /> {tr('Новый договор')}
             </Button>
           }
         />
@@ -168,13 +169,13 @@ function ContractsTab() {
         <Table>
           <thead>
             <tr>
-              <Th>Договор</Th>
-              <Th>Ребёнок</Th>
-              <Th className="hidden md:table-cell">Родитель</Th>
-              <Th className="hidden lg:table-cell">Тариф</Th>
-              <Th className="hidden lg:table-cell">Срок</Th>
-              <Th className="text-right">Долг</Th>
-              <Th>Статус</Th>
+              <Th>{tr('Договор')}</Th>
+              <Th>{tr('Ребёнок')}</Th>
+              <Th className="hidden md:table-cell">{tr('Родитель')}</Th>
+              <Th className="hidden lg:table-cell">{tr('Тариф')}</Th>
+              <Th className="hidden lg:table-cell">{tr('Срок')}</Th>
+              <Th className="text-right">{tr('Долг')}</Th>
+              <Th>{tr('Статус')}</Th>
             </tr>
           </thead>
           <tbody>
@@ -183,7 +184,7 @@ function ContractsTab() {
                 <Td className="tabular whitespace-nowrap font-semibold text-fg">{c.number}</Td>
                 <Td>
                   <div className="font-semibold text-fg">{c.studentName}</div>
-                  <div className="text-xs text-fg-subtle">{c.groupName ?? 'без группы'}</div>
+                  <div className="text-xs text-fg-subtle">{c.groupName ?? tr('без группы')}</div>
                 </Td>
                 <Td className="hidden text-fg-muted md:table-cell">{c.parentName}</Td>
                 <Td className="hidden lg:table-cell">
@@ -258,7 +259,7 @@ function ContractDialog({ id, onOpenChange }: { id: string | null; onOpenChange:
 
   return (
     <Dialog open={!!id} onOpenChange={onOpenChange}>
-      <DialogContent size="lg" title={k ? `Договор ${k.number}` : 'Договор'} description={k ? `${k.studentName} · ${k.parentName}` : undefined}>
+      <DialogContent size="lg" title={k ? tr('Договор {0}', k.number) : tr('Договор')} description={k ? `${k.studentName} · ${k.parentName}` : undefined}>
         {c.isLoading ? (
           <Skeleton className="h-60" />
         ) : c.error ? (
@@ -271,47 +272,59 @@ function ContractDialog({ id, onOpenChange }: { id: string | null; onOpenChange:
               </Badge>
               {k.hasScan && (
                 <Badge tone="success">
-                  <CheckCircle2 /> Подписан {k.signedAt ? date(k.signedAt, 'dd.MM.yyyy') : ''}
+                  <CheckCircle2 /> {tr('Подписан')} {k.signedAt ? date(k.signedAt, 'dd.MM.yyyy') : ''}
                 </Badge>
               )}
-              {k.debt > 0 && <Badge tone="danger">Долг {money(k.debt)}</Badge>}
+              {k.debt > 0 && (
+                <Badge tone="danger">
+                  {tr('Долг')} {money(k.debt)}
+                </Badge>
+              )}
             </div>
 
             <div className="grid gap-x-8 sm:grid-cols-2">
               <div className="divide-y divide-line">
-                <KeyValue label="Ребёнок">{k.studentName}</KeyValue>
-                <KeyValue label="Родитель">{k.parentName}</KeyValue>
-                <KeyValue label="Телефон">{phone(k.parentPhone)}</KeyValue>
-                <KeyValue label="Группа">{k.groupName ?? '—'}</KeyValue>
+                <KeyValue label={tr('Ребёнок')}>{k.studentName}</KeyValue>
+                <KeyValue label={tr('Родитель')}>{k.parentName}</KeyValue>
+                <KeyValue label={tr('Телефон')}>{phone(k.parentPhone)}</KeyValue>
+                <KeyValue label={tr('Группа')}>{k.groupName ?? '—'}</KeyValue>
               </div>
               <div className="divide-y divide-line">
-                <KeyValue label="Тариф">{k.tariffName}</KeyValue>
-                <KeyValue label="Цена">{money(k.tariffPrice)}</KeyValue>
-                <KeyValue label="Скидка">{k.discountName ? `${k.discountName} ${discountLabel(k.discountKind, k.discountValue)}` : 'нет'}</KeyValue>
-                <KeyValue label="Срок">
-                  {date(k.startDate)} — {k.endDate ? date(k.endDate) : 'бессрочно'}
+                <KeyValue label={tr('Тариф')}>{k.tariffName}</KeyValue>
+                <KeyValue label={tr('Цена')}>{money(k.tariffPrice)}</KeyValue>
+                <KeyValue label={tr('Скидка')}>{k.discountName ? `${k.discountName} ${discountLabel(k.discountKind, k.discountValue)}` : tr('нет')}</KeyValue>
+                <KeyValue label={tr('Срок')}>
+                  {date(k.startDate)} — {k.endDate ? date(k.endDate) : tr('бессрочно')}
                 </KeyValue>
               </div>
             </div>
-            {k.terminationReason && <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">Причина расторжения: {k.terminationReason}</p>}
+            {k.terminationReason && (
+              <p className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
+                {tr('Причина расторжения:')} {k.terminationReason}
+              </p>
+            )}
             {k.notes && <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-fg-muted">{k.notes}</p>}
 
             <div className="flex flex-wrap gap-2">
               {k.status === 'draft' && (
                 <Button onClick={() => setAction('activate')}>
-                  <CheckCircle2 /> Активировать
+                  <CheckCircle2 /> {tr('Активировать')}
                 </Button>
               )}
-              <Button variant="secondary" onClick={() => run(() => download(`/contracts/${k.id}/pdf`, `Договор ${k.number}.pdf`))} loading={busy && !action}>
+              <Button
+                variant="secondary"
+                onClick={() => run(() => download(`/contracts/${k.id}/pdf`, tr('Договор {0}.pdf', k.number)))}
+                loading={busy && !action}
+              >
                 <Download /> PDF
               </Button>
               {k.hasScan ? (
-                <Button variant="secondary" onClick={() => run(() => download(`/contracts/${k.id}/scan-file`, `Скан ${k.number}`))}>
-                  <FileText /> Скан
+                <Button variant="secondary" onClick={() => run(() => download(`/contracts/${k.id}/scan-file`, tr('Скан {0}', k.number)))}>
+                  <FileText /> {tr('Скан')}
                 </Button>
               ) : null}
               <Button variant="secondary" onClick={() => fileRef.current?.click()}>
-                <FileUp /> {k.hasScan ? 'Заменить скан' : 'Загрузить скан'}
+                <FileUp /> {k.hasScan ? tr('Заменить скан') : tr('Загрузить скан')}
               </Button>
               <input
                 ref={fileRef}
@@ -324,7 +337,7 @@ function ContractDialog({ id, onOpenChange }: { id: string | null; onOpenChange:
                   if (!f) return;
                   const form = new FormData();
                   form.append('file', f);
-                  run(async () => done(await uploadWithProgress<Contract>(`/contracts/${k.id}/scan`, form), 'Скан загружен, договор отмечен подписанным'));
+                  run(async () => done(await uploadWithProgress<Contract>(`/contracts/${k.id}/scan`, form), tr('Скан загружен, договор отмечен подписанным')));
                 }}
               />
               {(k.status === 'active' || k.status === 'expired') && (
@@ -335,44 +348,44 @@ function ContractDialog({ id, onOpenChange }: { id: string | null; onOpenChange:
                     setAction('prolong');
                   }}
                 >
-                  <CalendarPlus /> Продлить
+                  <CalendarPlus /> {tr('Продлить')}
                 </Button>
               )}
               {(k.status === 'active' || k.status === 'draft') && (
                 <Button variant="danger-soft" onClick={() => setAction(k.status === 'draft' ? 'delete' : 'terminate')}>
-                  {k.status === 'draft' ? <Trash2 /> : <XCircle />} {k.status === 'draft' ? 'Удалить' : 'Расторгнуть'}
+                  {k.status === 'draft' ? <Trash2 /> : <XCircle />} {k.status === 'draft' ? tr('Удалить') : tr('Расторгнуть')}
                 </Button>
               )}
             </div>
 
             {action === 'prolong' && (
               <div className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-surface-2/50 p-4">
-                <Field label="Новая дата окончания" className="flex-1">
+                <Field label={tr('Новая дата окончания')} className="flex-1">
                   <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
                 </Field>
                 <Button variant="ghost" onClick={() => setAction(null)}>
-                  Отмена
+                  {tr('Отмена')}
                 </Button>
                 <Button
                   loading={busy}
                   disabled={!endDate}
-                  onClick={() => run(async () => done(await api<Contract>(`/contracts/${k.id}/prolong`, { body: { endDate } }), 'Договор продлён'))}
+                  onClick={() => run(async () => done(await api<Contract>(`/contracts/${k.id}/prolong`, { body: { endDate } }), tr('Договор продлён')))}
                 >
-                  Продлить
+                  {tr('Продлить')}
                 </Button>
               </div>
             )}
             {action === 'terminate' && (
               <div className="grid gap-3 rounded-xl border border-danger/30 bg-danger-soft/40 p-4 sm:grid-cols-[180px_1fr]">
-                <Field label="Дата">
+                <Field label={tr('Дата')}>
                   <Input type="date" value={endDate || today()} onChange={(e) => setEndDate(e.target.value)} />
                 </Field>
-                <Field label="Причина">
-                  <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Переезд, смена кружка…" />
+                <Field label={tr('Причина')}>
+                  <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr('Переезд, смена кружка…')} />
                 </Field>
                 <div className="flex justify-end gap-2 sm:col-span-2">
                   <Button variant="ghost" onClick={() => setAction(null)}>
-                    Отмена
+                    {tr('Отмена')}
                   </Button>
                   <Button
                     variant="danger"
@@ -381,23 +394,23 @@ function ContractDialog({ id, onOpenChange }: { id: string | null; onOpenChange:
                       run(async () =>
                         done(
                           await api<Contract>(`/contracts/${k.id}/terminate`, { body: { date: endDate || today(), reason: reason || undefined } }),
-                          'Договор расторгнут',
+                          tr('Договор расторгнут'),
                         ),
                       )
                     }
                   >
-                    Расторгнуть
+                    {tr('Расторгнуть')}
                   </Button>
                 </div>
               </div>
             )}
 
             <section>
-              <SectionTitle>Начисления по договору</SectionTitle>
+              <SectionTitle>{tr('Начисления по договору')}</SectionTitle>
               {invoices.isLoading ? (
                 <Skeleton className="h-20" />
               ) : own.length === 0 ? (
-                <p className="text-sm text-fg-subtle">Начислений пока нет — они появятся после активации.</p>
+                <p className="text-sm text-fg-subtle">{tr('Начислений пока нет — они появятся после активации.')}</p>
               ) : (
                 <ul className="divide-y divide-line rounded-xl border border-line">
                   {own.map((i) => (
@@ -416,23 +429,23 @@ function ContractDialog({ id, onOpenChange }: { id: string | null; onOpenChange:
             <ConfirmDialog
               open={action === 'activate'}
               onOpenChange={(o) => !o && setAction(null)}
-              title="Активировать договор?"
-              description="Сразу будет создано начисление за текущий месяц, родитель получит уведомление и договор в личном кабинете."
-              confirmText="Активировать"
+              title={tr('Активировать договор?')}
+              description={tr('Сразу будет создано начисление за текущий месяц, родитель получит уведомление и договор в личном кабинете.')}
+              confirmText={tr('Активировать')}
               loading={busy}
-              onConfirm={() => run(async () => done(await api<Contract>(`/contracts/${k.id}/activate`, { method: 'POST' }), 'Договор активирован'))}
+              onConfirm={() => run(async () => done(await api<Contract>(`/contracts/${k.id}/activate`, { method: 'POST' }), tr('Договор активирован')))}
             />
             <ConfirmDialog
               open={action === 'delete'}
               onOpenChange={(o) => !o && setAction(null)}
               tone="danger"
-              title="Удалить черновик?"
-              confirmText="Удалить"
+              title={tr('Удалить черновик?')}
+              confirmText={tr('Удалить')}
               loading={busy}
               onConfirm={() =>
                 run(async () => {
                   await api(`/contracts/${k.id}`, { method: 'DELETE' });
-                  done(null, 'Черновик удалён');
+                  done(null, tr('Черновик удалён'));
                   onOpenChange(false);
                 })
               }
@@ -493,7 +506,7 @@ function NewContractDialog({ open, onOpenChange, onCreated }: { open: boolean; o
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!student || !f.parentId || !f.tariffId) return toast.error('Выберите ребёнка, родителя и тариф');
+    if (!student || !f.parentId || !f.tariffId) return toast.error(tr('Выберите ребёнка, родителя и тариф'));
     setBusy(true);
     try {
       const c = await api<Contract>('/contracts', {
@@ -510,7 +523,7 @@ function NewContractDialog({ open, onOpenChange, onCreated }: { open: boolean; o
           activate: f.activate,
         },
       });
-      toast.success(f.activate ? `Договор ${c.number} активирован` : `Черновик ${c.number} создан`);
+      toast.success(f.activate ? tr('Договор {0} активирован', c.number) : tr('Черновик {0} создан', c.number));
       qc.invalidateQueries({ queryKey: ['contracts'] });
       qc.invalidateQueries({ queryKey: ['invoices'] });
       onCreated(c);
@@ -525,16 +538,16 @@ function NewContractDialog({ open, onOpenChange, onCreated }: { open: boolean; o
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         size="lg"
-        title="Новый договор"
-        description="Номер присвоится автоматически, PDF соберётся из шаблона."
+        title={tr('Новый договор')}
+        description={tr('Номер присвоится автоматически, PDF соберётся из шаблона.')}
         footer={
           student && (
             <>
               <Button variant="secondary" onClick={() => onOpenChange(false)}>
-                Отмена
+                {tr('Отмена')}
               </Button>
               <Button type="submit" form="new-contract" loading={busy}>
-                <FileSignature /> {f.activate ? 'Создать и активировать' : 'Сохранить черновик'}
+                <FileSignature /> {f.activate ? tr('Создать и активировать') : tr('Сохранить черновик')}
               </Button>
             </>
           )
@@ -542,7 +555,7 @@ function NewContractDialog({ open, onOpenChange, onCreated }: { open: boolean; o
       >
         {!student ? (
           <div className="grid gap-3">
-            <SearchInput autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Найдите ребёнка по имени" />
+            <SearchInput autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Найдите ребёнка по имени')} />
             {students.isLoading ? (
               <Skeleton className="h-40" />
             ) : (
@@ -553,14 +566,14 @@ function NewContractDialog({ open, onOpenChange, onCreated }: { open: boolean; o
                       <div className="min-w-0">
                         <div className="font-semibold text-fg">{s.fullName}</div>
                         <div className="truncate text-xs text-fg-subtle">
-                          {s.enrollments.find((e) => !e.endDate)?.group.name ?? 'без группы'} · {s.parents.map((p) => p.parent.fullName).join(', ')}
+                          {s.enrollments.find((e) => !e.endDate)?.group.name ?? tr('без группы')} · {s.parents.map((p) => p.parent.fullName).join(', ')}
                         </div>
                       </div>
                       <Plus className="size-4 text-fg-subtle" />
                     </button>
                   </li>
                 ))}
-                {students.data?.items.length === 0 && <li className="px-4 py-6 text-center text-sm text-fg-subtle">Никого не нашли</li>}
+                {students.data?.items.length === 0 && <li className="px-4 py-6 text-center text-sm text-fg-subtle">{tr('Никого не нашли')}</li>}
               </ul>
             )}
           </div>
@@ -569,13 +582,13 @@ function NewContractDialog({ open, onOpenChange, onCreated }: { open: boolean; o
             <div className="flex items-center justify-between gap-3 rounded-xl bg-primary-soft/50 px-4 py-3 sm:col-span-2">
               <div>
                 <div className="font-bold text-fg">{student.fullName}</div>
-                <div className="text-xs text-fg-subtle">{student.enrollments.find((e) => !e.endDate)?.group.name ?? 'без группы'}</div>
+                <div className="text-xs text-fg-subtle">{student.enrollments.find((e) => !e.endDate)?.group.name ?? tr('без группы')}</div>
               </div>
               <Button type="button" variant="ghost" size="sm" onClick={() => setStudent(null)}>
-                Сменить
+                {tr('Сменить')}
               </Button>
             </div>
-            <Field label="Родитель (подписывает договор)" required>
+            <Field label={tr('Родитель (подписывает договор)')} required>
               <NativeSelect value={f.parentId} onChange={(e) => set('parentId', e.target.value)}>
                 {student.parents.map((p) => (
                   <option key={p.parentId} value={p.parentId}>
@@ -584,9 +597,9 @@ function NewContractDialog({ open, onOpenChange, onCreated }: { open: boolean; o
                 ))}
               </NativeSelect>
             </Field>
-            <Field label="Тариф" required>
+            <Field label={tr('Тариф')} required>
               <NativeSelect value={f.tariffId} onChange={(e) => set('tariffId', e.target.value)}>
-                <option value="">Выберите тариф</option>
+                <option value="">{tr('Выберите тариф')}</option>
                 {activeTariffs.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name} — {money(t.price)}
@@ -594,9 +607,9 @@ function NewContractDialog({ open, onOpenChange, onCreated }: { open: boolean; o
                 ))}
               </NativeSelect>
             </Field>
-            <Field label="Скидка">
+            <Field label={tr('Скидка')}>
               <NativeSelect value={f.discountId} onChange={(e) => set('discountId', e.target.value)}>
-                <option value="">Без скидки</option>
+                <option value="">{tr('Без скидки')}</option>
                 {(discounts.data ?? [])
                   .filter((d) => d.isActive)
                   .map((d) => (
@@ -606,9 +619,9 @@ function NewContractDialog({ open, onOpenChange, onCreated }: { open: boolean; o
                   ))}
               </NativeSelect>
             </Field>
-            <Field label="Шаблон">
+            <Field label={tr('Шаблон')}>
               <NativeSelect value={f.templateId} onChange={(e) => set('templateId', e.target.value)}>
-                <option value="">По умолчанию</option>
+                <option value="">{tr('По умолчанию')}</option>
                 {(templates.data ?? []).map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
@@ -616,22 +629,22 @@ function NewContractDialog({ open, onOpenChange, onCreated }: { open: boolean; o
                 ))}
               </NativeSelect>
             </Field>
-            <Field label="Начало" required>
+            <Field label={tr('Начало')} required>
               <Input type="date" value={f.startDate} onChange={(e) => set('startDate', e.target.value)} />
             </Field>
-            <Field label="Окончание" hint="Пусто — бессрочно">
+            <Field label={tr('Окончание')} hint={tr('Пусто — бессрочно')}>
               <Input type="date" value={f.endDate} onChange={(e) => set('endDate', e.target.value)} />
             </Field>
-            <Field label="День оплаты" hint="Пусто — из настроек центра">
+            <Field label={tr('День оплаты')} hint={tr('Пусто — из настроек центра')}>
               <Input type="number" min={1} max={31} value={f.paymentDay} onChange={(e) => set('paymentDay', e.target.value)} />
             </Field>
-            <Field label="Заметка">
+            <Field label={tr('Заметка')}>
               <Input value={f.notes} onChange={(e) => set('notes', e.target.value)} />
             </Field>
             <label className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 sm:col-span-2">
               <span>
-                <span className="block text-sm font-semibold text-fg">Сразу активировать</span>
-                <span className="block text-xs text-fg-subtle">Создаст начисление за текущий месяц и покажет договор родителю</span>
+                <span className="block text-sm font-semibold text-fg">{tr('Сразу активировать')}</span>
+                <span className="block text-xs text-fg-subtle">{tr('Создаст начисление за текущий месяц и покажет договор родителю')}</span>
               </span>
               <Switch checked={f.activate} onCheckedChange={(v) => set('activate', v)} />
             </label>
@@ -650,16 +663,16 @@ function TariffsTab() {
   return (
     <>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <p className="text-sm text-fg-muted">Цены живут только здесь. Новая цена не меняет уже выставленные начисления.</p>
+        <p className="text-sm text-fg-muted">{tr('Цены живут только здесь. Новая цена не меняет уже выставленные начисления.')}</p>
         <Button onClick={() => setEdit('new')}>
-          <Plus /> Тариф
+          <Plus /> {tr('Тариф')}
         </Button>
       </div>
       {tariffs.isLoading ? (
         <Skeleton className="h-40" />
       ) : !tariffs.data?.length ? (
         <Card>
-          <EmptyState icon={<Tags />} title="Тарифов пока нет" action={<Button onClick={() => setEdit('new')}>Добавить тариф</Button>} />
+          <EmptyState icon={<Tags />} title={tr('Тарифов пока нет')} action={<Button onClick={() => setEdit('new')}>{tr('Добавить тариф')}</Button>} />
         </Card>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -667,25 +680,25 @@ function TariffsTab() {
             <Card key={t.id} className={`group relative p-5 transition-shadow hover:shadow-pop ${t.isActive ? '' : 'opacity-60'}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">{t.courseName ?? 'Любой курс'}</div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">{t.courseName ?? tr('Любой курс')}</div>
                   <h3 className="mt-1 font-bold leading-snug text-fg">{t.name}</h3>
                 </div>
-                <Button variant="ghost" size="icon-sm" aria-label="Изменить" onClick={() => setEdit(t)}>
+                <Button variant="ghost" size="icon-sm" aria-label={tr('Изменить')} onClick={() => setEdit(t)}>
                   <Pencil />
                 </Button>
               </div>
               <div className="tabular mt-4 text-[28px] font-extrabold tracking-tight text-fg">{money(t.price)}</div>
               <div className="text-sm text-fg-subtle">
                 {TARIFF_TYPE[t.type]}
-                {t.type !== 'per_lesson' && ` · ${t.lessonsPerPeriod} зан.`}
+                {t.type !== 'per_lesson' && tr(' · {0} зан.', t.lessonsPerPeriod)}
               </div>
               {t.description && <p className="mt-3 text-sm text-fg-muted">{t.description}</p>}
               <div className="mt-4 flex items-center gap-2">
                 <Badge size="sm" tone={t.isActive ? 'success' : 'neutral'}>
-                  {t.isActive ? 'Активен' : 'Выключен'}
+                  {t.isActive ? tr('Активен') : tr('Выключен')}
                 </Badge>
                 <Badge size="sm" tone="outline">
-                  {t.contracts} договоров
+                  {t.contracts} {tr('договоров')}
                 </Badge>
               </div>
             </Card>
@@ -729,12 +742,12 @@ function TariffDialog({ value, onClose }: { value: Tariff | 'new' | null; onClos
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (f.price === null) return toast.error('Укажите цену');
+    if (f.price === null) return toast.error(tr('Укажите цену'));
     setBusy(true);
     try {
       const body = { ...f, courseId: f.courseId || null, lessonsPerPeriod: Number(f.lessonsPerPeriod) || 1, description: f.description || null };
       await api(t ? `/tariffs/${t.id}` : '/tariffs', { method: t ? 'PATCH' : 'POST', body });
-      toast.success('Тариф сохранён');
+      toast.success(tr('Тариф сохранён'));
       qc.invalidateQueries({ queryKey: ['tariffs'] });
       onClose();
     } catch (err) {
@@ -746,25 +759,25 @@ function TariffDialog({ value, onClose }: { value: Tariff | 'new' | null; onClos
   return (
     <Dialog open={!!value} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        title={t ? 'Тариф' : 'Новый тариф'}
+        title={t ? tr('Тариф') : tr('Новый тариф')}
         footer={
           <>
             <Button variant="secondary" onClick={onClose}>
-              Отмена
+              {tr('Отмена')}
             </Button>
             <Button type="submit" form="tariff-form" loading={busy}>
-              Сохранить
+              {tr('Сохранить')}
             </Button>
           </>
         }
       >
         <form id="tariff-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-          <Field label="Название" required className="sm:col-span-2">
-            <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required placeholder="LEGO A · 8 занятий в месяц" />
+          <Field label={tr('Название')} required className="sm:col-span-2">
+            <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required placeholder={tr('LEGO A · 8 занятий в месяц')} />
           </Field>
-          <Field label="Курс">
+          <Field label={tr('Курс')}>
             <NativeSelect value={f.courseId} onChange={(e) => setF({ ...f, courseId: e.target.value })}>
-              <option value="">Любой</option>
+              <option value="">{tr('Любой')}</option>
               {(courses.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -772,7 +785,7 @@ function TariffDialog({ value, onClose }: { value: Tariff | 'new' | null; onClos
               ))}
             </NativeSelect>
           </Field>
-          <Field label="Тип">
+          <Field label={tr('Тип')}>
             <NativeSelect value={f.type} onChange={(e) => setF({ ...f, type: e.target.value as TariffType })}>
               {(Object.keys(TARIFF_TYPE) as TariffType[]).map((k) => (
                 <option key={k} value={k}>
@@ -781,17 +794,17 @@ function TariffDialog({ value, onClose }: { value: Tariff | 'new' | null; onClos
               ))}
             </NativeSelect>
           </Field>
-          <Field label={f.type === 'per_lesson' ? 'Цена занятия' : 'Цена'} required>
+          <Field label={f.type === 'per_lesson' ? tr('Цена занятия') : tr('Цена')} required>
             <MoneyInput value={f.price} onChange={(v) => setF({ ...f, price: v })} />
           </Field>
-          <Field label={f.type === 'package' ? 'Занятий в пакете' : 'Занятий в месяц'} hint="Если расписание ещё не создано">
+          <Field label={f.type === 'package' ? tr('Занятий в пакете') : tr('Занятий в месяц')} hint={tr('Если расписание ещё не создано')}>
             <Input type="number" min={1} max={100} value={f.lessonsPerPeriod} onChange={(e) => setF({ ...f, lessonsPerPeriod: e.target.value })} />
           </Field>
-          <Field label="Описание" className="sm:col-span-2">
+          <Field label={tr('Описание')} className="sm:col-span-2">
             <Textarea rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
           </Field>
           <label className="flex items-center justify-between rounded-xl border border-line px-4 py-3 sm:col-span-2">
-            <span className="text-sm font-semibold text-fg">Доступен для новых договоров</span>
+            <span className="text-sm font-semibold text-fg">{tr('Доступен для новых договоров')}</span>
             <Switch checked={f.isActive} onCheckedChange={(v) => setF({ ...f, isActive: v })} />
           </label>
         </form>
@@ -803,11 +816,11 @@ function TariffDialog({ value, onClose }: { value: Tariff | 'new' | null; onClos
 /* ====================== discounts ====================== */
 
 const DISCOUNT_REASON: Record<string, string> = {
-  sibling: 'Брат/сестра',
-  large_family: 'Многодетная семья',
-  individual: 'Индивидуальная',
-  promo: 'Акция',
-  other: 'Другое',
+  sibling: tr('Брат/сестра'),
+  large_family: tr('Многодетная семья'),
+  individual: tr('Индивидуальная'),
+  promo: tr('Акция'),
+  other: tr('Другое'),
 };
 
 function DiscountsTab() {
@@ -816,16 +829,16 @@ function DiscountsTab() {
   return (
     <>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <p className="text-sm text-fg-muted">Скидка применяется к абонементу в каждом начислении по договору.</p>
+        <p className="text-sm text-fg-muted">{tr('Скидка применяется к абонементу в каждом начислении по договору.')}</p>
         <Button onClick={() => setEdit('new')}>
-          <Plus /> Скидка
+          <Plus /> {tr('Скидка')}
         </Button>
       </div>
       {discounts.isLoading ? (
         <Skeleton className="h-40" />
       ) : !discounts.data?.length ? (
         <Card>
-          <EmptyState icon={<BadgePercent />} title="Скидок пока нет" action={<Button onClick={() => setEdit('new')}>Добавить скидку</Button>} />
+          <EmptyState icon={<BadgePercent />} title={tr('Скидок пока нет')} action={<Button onClick={() => setEdit('new')}>{tr('Добавить скидку')}</Button>} />
         </Card>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -838,11 +851,15 @@ function DiscountsTab() {
                 <div className="truncate font-bold text-fg">{d.name}</div>
                 <div className="text-sm text-fg-subtle">
                   {d.kind === 'amount' ? `${money(d.value)} · ` : ''}
-                  {DISCOUNT_REASON[d.reason] ?? d.reason} · {d.contracts} дог.
+                  {DISCOUNT_REASON[d.reason] ?? d.reason} · {d.contracts} {tr('дог.')}
                 </div>
-                {d.validTo && <div className="text-xs text-fg-subtle">до {date(d.validTo)}</div>}
+                {d.validTo && (
+                  <div className="text-xs text-fg-subtle">
+                    {tr('до')} {date(d.validTo)}
+                  </div>
+                )}
               </div>
-              <Button variant="ghost" size="icon-sm" aria-label="Изменить" onClick={() => setEdit(d)}>
+              <Button variant="ghost" size="icon-sm" aria-label={tr('Изменить')} onClick={() => setEdit(d)}>
                 <Pencil />
               </Button>
             </Card>
@@ -886,14 +903,14 @@ function DiscountDialog({ value, onClose }: { value: Discount | 'new' | null; on
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const v = f.kind === 'percent' ? Number(f.percent) : f.amount;
-    if (v === null || Number.isNaN(v)) return toast.error('Укажите размер скидки');
+    if (v === null || Number.isNaN(v)) return toast.error(tr('Укажите размер скидки'));
     setBusy(true);
     try {
       await api(d ? `/discounts/${d.id}` : '/discounts', {
         method: d ? 'PATCH' : 'POST',
         body: { name: f.name, kind: f.kind, value: v, reason: f.reason, validTo: f.validTo || null, isActive: f.isActive },
       });
-      toast.success('Скидка сохранена');
+      toast.success(tr('Скидка сохранена'));
       qc.invalidateQueries({ queryKey: ['discounts'] });
       onClose();
     } catch (err) {
@@ -905,40 +922,40 @@ function DiscountDialog({ value, onClose }: { value: Discount | 'new' | null; on
   return (
     <Dialog open={!!value} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        title={d ? 'Скидка' : 'Новая скидка'}
+        title={d ? tr('Скидка') : tr('Новая скидка')}
         footer={
           <>
             <Button variant="secondary" onClick={onClose}>
-              Отмена
+              {tr('Отмена')}
             </Button>
             <Button type="submit" form="discount-form" loading={busy}>
-              Сохранить
+              {tr('Сохранить')}
             </Button>
           </>
         }
       >
         <form id="discount-form" onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-          <Field label="Название" required className="sm:col-span-2">
+          <Field label={tr('Название')} required className="sm:col-span-2">
             <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
           </Field>
-          <Field label="Вид">
+          <Field label={tr('Вид')}>
             <Segmented
               value={f.kind}
               onChange={(k) => setF({ ...f, kind: k })}
               options={[
-                { value: 'percent', label: 'Процент' },
-                { value: 'amount', label: 'Сумма' },
+                { value: 'percent', label: tr('Процент') },
+                { value: 'amount', label: tr('Сумма') },
               ]}
             />
           </Field>
-          <Field label="Размер">
+          <Field label={tr('Размер')}>
             {f.kind === 'percent' ? (
               <Input type="number" min={0} max={100} value={f.percent} onChange={(e) => setF({ ...f, percent: e.target.value })} />
             ) : (
               <MoneyInput value={f.amount} onChange={(v) => setF({ ...f, amount: v })} />
             )}
           </Field>
-          <Field label="Основание">
+          <Field label={tr('Основание')}>
             <NativeSelect value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })}>
               {Object.entries(DISCOUNT_REASON).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -947,11 +964,11 @@ function DiscountDialog({ value, onClose }: { value: Discount | 'new' | null; on
               ))}
             </NativeSelect>
           </Field>
-          <Field label="Действует до" hint="Пусто — бессрочно">
+          <Field label={tr('Действует до')} hint={tr('Пусто — бессрочно')}>
             <Input type="date" value={f.validTo} onChange={(e) => setF({ ...f, validTo: e.target.value })} />
           </Field>
           <label className="flex items-center justify-between rounded-xl border border-line px-4 py-3 sm:col-span-2">
-            <span className="text-sm font-semibold text-fg">Активна</span>
+            <span className="text-sm font-semibold text-fg">{tr('Активна')}</span>
             <Switch checked={f.isActive} onCheckedChange={(v) => setF({ ...f, isActive: v })} />
           </label>
         </form>
@@ -992,9 +1009,9 @@ function TemplatesTab() {
   return (
     <>
       <div className="mb-4 flex items-center justify-between gap-3">
-        <p className="text-sm text-fg-muted">Текст договора с подстановками. Строки с «# » — заголовки.</p>
+        <p className="text-sm text-fg-muted">{tr('Текст договора с подстановками. Строки с «# » — заголовки.')}</p>
         <Button onClick={() => setEdit('new')}>
-          <Plus /> Шаблон
+          <Plus /> {tr('Шаблон')}
         </Button>
       </div>
       {templates.isLoading ? (
@@ -1011,13 +1028,13 @@ function TemplatesTab() {
                   {t.name}
                   {t.isDefault && (
                     <Badge size="sm" tone="brand">
-                      <Star /> по умолчанию
+                      <Star /> {tr('по умолчанию')}
                     </Badge>
                   )}
                 </div>
                 <p className="mt-1 line-clamp-2 text-sm text-fg-subtle">{t.body.replace(/[#{}]/g, '').slice(0, 160)}</p>
               </div>
-              <Button variant="ghost" size="icon-sm" aria-label="Изменить" onClick={() => setEdit(t)}>
+              <Button variant="ghost" size="icon-sm" aria-label={tr('Изменить')} onClick={() => setEdit(t)}>
                 <Pencil />
               </Button>
             </Card>
@@ -1036,7 +1053,8 @@ function TemplateDialog({ value, onClose }: { value: ContractTemplate | 'new' | 
   const [busy, setBusy] = React.useState(false);
   const ref = React.useRef<HTMLTextAreaElement>(null);
   React.useEffect(() => {
-    if (value) setF(t ? { name: t.name, body: t.body, isDefault: t.isDefault } : { name: '', body: '# ДОГОВОР № {{contract.number}}\n\n', isDefault: false });
+    if (value)
+      setF(t ? { name: t.name, body: t.body, isDefault: t.isDefault } : { name: '', body: tr('# ДОГОВОР № {{contract.number}}\n\n'), isDefault: false });
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
   const insert = (p: string) => {
     const el = ref.current;
@@ -1054,7 +1072,7 @@ function TemplateDialog({ value, onClose }: { value: ContractTemplate | 'new' | 
     setBusy(true);
     try {
       await api(t ? `/contract-templates/${t.id}` : '/contract-templates', { method: t ? 'PATCH' : 'POST', body: f });
-      toast.success('Шаблон сохранён');
+      toast.success(tr('Шаблон сохранён'));
       qc.invalidateQueries({ queryKey: ['contract-templates'] });
       onClose();
     } catch (err) {
@@ -1067,24 +1085,24 @@ function TemplateDialog({ value, onClose }: { value: ContractTemplate | 'new' | 
     <Dialog open={!!value} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         size="xl"
-        title={t ? 'Шаблон договора' : 'Новый шаблон'}
+        title={t ? tr('Шаблон договора') : tr('Новый шаблон')}
         footer={
           <>
             <Button variant="secondary" onClick={onClose}>
-              Отмена
+              {tr('Отмена')}
             </Button>
             <Button type="submit" form="template-form" loading={busy}>
-              Сохранить
+              {tr('Сохранить')}
             </Button>
           </>
         }
       >
         <form id="template-form" onSubmit={submit} className="grid gap-4 lg:grid-cols-[1fr_220px]">
           <div className="grid gap-4">
-            <Field label="Название" required>
+            <Field label={tr('Название')} required>
               <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
             </Field>
-            <Field label="Текст">
+            <Field label={tr('Текст')}>
               <Textarea
                 ref={ref}
                 rows={18}
@@ -1094,11 +1112,11 @@ function TemplateDialog({ value, onClose }: { value: ContractTemplate | 'new' | 
               />
             </Field>
             <label className="flex items-center gap-3 text-sm font-semibold text-fg">
-              <Switch checked={f.isDefault} onCheckedChange={(v) => setF({ ...f, isDefault: v })} /> Использовать по умолчанию
+              <Switch checked={f.isDefault} onCheckedChange={(v) => setF({ ...f, isDefault: v })} /> {tr('Использовать по умолчанию')}
             </label>
           </div>
           <div>
-            <div className="mb-2 text-sm font-semibold text-fg">Подстановки</div>
+            <div className="mb-2 text-sm font-semibold text-fg">{tr('Подстановки')}</div>
             <div className="flex flex-wrap gap-1.5 lg:flex-col">
               {PLACEHOLDERS.map((p) => (
                 <button

@@ -7,10 +7,11 @@ import { useUser } from '@/lib/auth';
 import { type DayLesson, useAttendanceSync, useDay } from '@/lib/classwork';
 import { date, plural, relativeDay, time } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 const greeting = () => {
   const h = new Date().getHours();
-  return h < 5 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
+  return h < 5 ? tr('Доброй ночи') : h < 12 ? tr('Доброе утро') : h < 18 ? tr('Добрый день') : tr('Добрый вечер');
 };
 
 const tomorrow = () => new Date(Date.now() + 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Asia/Almaty' });
@@ -35,7 +36,7 @@ export default function TodayPage() {
         </h1>
         {day.data && (
           <p className="mt-1 text-[15px] text-fg-muted">
-            {active.length ? `Сегодня ${active.length} ${plural(active.length, ['занятие', 'занятия', 'занятий'])}` : 'Сегодня занятий нет'}
+            {active.length ? tr('Сегодня {0} {1}', active.length, plural(active.length, ['занятие', 'занятия', 'занятий'])) : tr('Сегодня занятий нет')}
           </p>
         )}
       </div>
@@ -51,11 +52,11 @@ export default function TodayPage() {
         <Card>
           <EmptyState
             icon={<CalendarDays />}
-            title="Свободный день"
-            description="Занятий сегодня нет. Загляните в расписание на неделю."
+            title={tr('Свободный день')}
+            description={tr('Занятий сегодня нет. Загляните в расписание на неделю.')}
             action={
               <Button asChild variant="secondary">
-                <Link to="/mentor/schedule">Расписание</Link>
+                <Link to="/mentor/schedule">{tr('Расписание')}</Link>
               </Button>
             }
           />
@@ -73,7 +74,7 @@ export default function TodayPage() {
 
       {next.data && next.data.lessons.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-fg-subtle">Завтра</h2>
+          <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-fg-subtle">{tr('Завтра')}</h2>
           <div className="grid gap-2">
             {next.data.lessons.map((l) => (
               <LessonRow key={l.id} l={l} compact />
@@ -97,12 +98,12 @@ function Hero({ l }: { l: DayLesson }) {
       <div className="relative">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-brand-200">
           <span className={cn('size-2 rounded-full', started ? 'animate-pulse bg-success' : 'bg-brand-300')} />
-          {started ? 'Идёт сейчас' : `Далее в ${time(l.startsAt)}`}
+          {started ? tr('Идёт сейчас') : tr('Далее в {0}', time(l.startsAt))}
         </div>
         <h2 className="mt-2 text-2xl font-extrabold tracking-tight">{l.groupName}</h2>
         <p className="mt-0.5 text-[15px] text-brand-100/80">
           {l.courseName}
-          {l.programNumber && ` · урок ${l.programNumber}`}
+          {l.programNumber && tr(' · урок {0}', l.programNumber)}
           {l.topic && ` · ${l.topic}`}
         </p>
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-brand-100/80">
@@ -114,12 +115,12 @@ function Hero({ l }: { l: DayLesson }) {
           </span>
           {l.room && (
             <span className="inline-flex items-center gap-1.5">
-              <MapPin className="size-4" /> каб. {l.room}
+              <MapPin className="size-4" /> {tr('каб.')} {l.room}
             </span>
           )}
           {l.substitution && (
             <span className="inline-flex items-center gap-1.5 text-warning">
-              <Repeat2 className="size-4" /> замена
+              <Repeat2 className="size-4" /> {tr('замена')}
             </span>
           )}
         </div>
@@ -127,16 +128,16 @@ function Hero({ l }: { l: DayLesson }) {
           <span className="text-[13px] text-brand-100/70">
             {locked ? (
               <span className="inline-flex items-center gap-1.5">
-                <Lock className="size-3.5" /> методика откроется в {time(l.methodologyAt)}
+                <Lock className="size-3.5" /> {tr('методика откроется в')} {time(l.methodologyAt)}
               </span>
             ) : l.markedCount ? (
-              `Отмечено ${l.markedCount} из ${l.studentsCount}`
+              tr('Отмечено {0} из {1}', l.markedCount, l.studentsCount)
             ) : (
-              'Посещаемость не отмечена'
+              tr('Посещаемость не отмечена')
             )}
           </span>
           <span className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-brand-950 transition-transform group-hover:translate-x-0.5">
-            Открыть урок <ArrowRight className="size-4" />
+            {tr('Открыть урок')} <ArrowRight className="size-4" />
           </span>
         </div>
       </div>
@@ -159,48 +160,48 @@ function LessonRow({ l, compact }: { l: DayLesson; compact?: boolean }) {
         <div className="min-w-0 flex-1">
           <div className="truncate font-bold">{l.groupName}</div>
           <div className="truncate text-[13px] text-fg-subtle">
-            {l.programNumber ? `Урок ${l.programNumber}` : l.courseName}
+            {l.programNumber ? tr('Урок {0}', l.programNumber) : l.courseName}
             {l.topic && ` · ${l.topic}`}
           </div>
           {!compact && !cancelled && (
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {l.markedCount > 0 ? (
                 <Badge size="sm" tone="success">
-                  <Check /> {l.presentCount}/{l.studentsCount} пришли
+                  <Check /> {l.presentCount}/{l.studentsCount} {tr('пришли')}
                 </Badge>
               ) : ended ? (
                 <Badge size="sm" tone="danger">
-                  Нет посещаемости
+                  {tr('Нет посещаемости')}
                 </Badge>
               ) : null}
               {l.feedbackSentAt ? (
                 <Badge size="sm" tone="success">
-                  <Send /> Фидбэк отправлен
+                  <Send /> {tr('Фидбэк отправлен')}
                 </Badge>
               ) : ended ? (
                 <Badge size="sm" tone="warning">
-                  Фидбэк не отправлен
+                  {tr('Фидбэк не отправлен')}
                 </Badge>
               ) : null}
               {l.substitution && (
                 <Badge size="sm" tone="warning">
-                  <Repeat2 /> Замена
+                  <Repeat2 /> {tr('Замена')}
                 </Badge>
               )}
             </div>
           )}
           {compact && locked && (
             <div className="mt-1 inline-flex items-center gap-1 text-xs text-fg-subtle">
-              <Lock className="size-3" /> методика {relativeDay(l.methodologyAt).toLowerCase()} в {time(l.methodologyAt)}
+              <Lock className="size-3" /> {tr('методика')} {relativeDay(l.methodologyAt).toLowerCase()} {tr('в')} {time(l.methodologyAt)}
             </div>
           )}
         </div>
         {cancelled ? (
-          <Badge tone="danger">Отменено</Badge>
+          <Badge tone="danger">{tr('Отменено')}</Badge>
         ) : l.feedbackSentAt ? (
-          <CheckCircle2 className="size-5 shrink-0 text-success" aria-label="Готово" />
+          <CheckCircle2 className="size-5 shrink-0 text-success" aria-label={tr('Готово')} />
         ) : !locked && !compact ? (
-          <BookOpen className="size-5 shrink-0 text-fg-subtle" aria-label="Методика открыта" />
+          <BookOpen className="size-5 shrink-0 text-fg-subtle" aria-label={tr('Методика открыта')} />
         ) : (
           <ArrowRight className="size-5 shrink-0 text-fg-subtle" />
         )}

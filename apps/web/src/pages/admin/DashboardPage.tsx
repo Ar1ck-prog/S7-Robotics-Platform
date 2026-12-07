@@ -27,17 +27,21 @@ import { MonthPicker } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { ErrorState, PageHeader, Segmented, StatTile } from '@/components/ui/data';
 import { NativeSelect } from '@/components/ui/form';
-import { Card, Progress, Skeleton } from '@/components/ui/surface';
+import { Avatar, Card, Progress, Skeleton } from '@/components/ui/surface';
 import { api } from '@/lib/api';
+import { useBranchId } from '@/lib/branch';
 import { currentPeriod, monthLabel } from '@/lib/finance';
 import { date, money, phone, shortDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { numberLocale, tr } from '@/lib/i18n';
 
 interface Dashboard {
   period: string;
   people: { students: number; groups: number; mentors: number; newStudents: number; leftStudents: number };
   attendancePct: number | null;
   leads: { created: number; won: number; lost: number; open: number; conversionPct: number | null };
+  /** shares of the net profit; null when sliced by branch/group or when no partners are set */
+  partners: { name: string; userId: string | null; percent: number; amount: number }[] | null;
   money: {
     billed: number;
     paid: number;
@@ -83,20 +87,23 @@ interface Filters {
 /** 1 250 000 ₸ → "1,25 млн", 85 000 ₸ → "85 тыс" (axis ticks only; tooltips show exact sums) */
 function compact(tiyn: number) {
   const t = tiyn / 100;
-  if (Math.abs(t) >= 1_000_000) return `${(t / 1_000_000).toLocaleString('ru-RU', { maximumFractionDigits: 2 })} млн`;
-  if (Math.abs(t) >= 1000) return `${Math.round(t / 1000).toLocaleString('ru-RU')} тыс`;
-  return t.toLocaleString('ru-RU');
+  if (Math.abs(t) >= 1_000_000) return tr('{0} млн', (t / 1_000_000).toLocaleString(numberLocale(), { maximumFractionDigits: 2 }));
+  if (Math.abs(t) >= 1000) return tr('{0} тыс', Math.round(t / 1000).toLocaleString(numberLocale()));
+  return t.toLocaleString(numberLocale());
 }
 
 const SERIES = [
-  { key: 'billed', label: 'Начислено', color: 'var(--viz-1)' },
-  { key: 'profit', label: 'Прибыль', color: 'var(--viz-2)' },
-  { key: 'paid', label: 'Оплачено', color: 'var(--viz-3)' },
+  { key: 'billed', label: tr('Начислено'), color: 'var(--viz-1)' },
+  { key: 'profit', label: tr('Прибыль'), color: 'var(--viz-2)' },
+  { key: 'paid', label: tr('Оплачено'), color: 'var(--viz-3)' },
 ] as const;
 
 export default function DashboardPage() {
   const [period, setPeriod] = React.useState(currentPeriod());
-  const [slice, setSlice] = React.useState({ branchId: '', direction: '', groupId: '', mentorId: '' });
+  // the branch comes from the switcher in the top bar
+  const branchId = useBranchId();
+  const [local, setSlice] = React.useState({ direction: '', groupId: '', mentorId: '' });
+  const slice = React.useMemo(() => ({ ...local, branchId }), [local, branchId]);
   const filters = useQuery({ queryKey: ['dashboard', 'filters'], queryFn: () => api<Filters>('/dashboard/filters'), staleTime: 300_000 });
   const q = useQuery({
     queryKey: ['dashboard', period, slice],
@@ -105,13 +112,13 @@ export default function DashboardPage() {
   });
   const d = q.data;
   const sliced = Object.values(slice).some(Boolean);
-  const set = (k: keyof typeof slice, v: string) => setSlice((s) => ({ ...s, [k]: v }));
+  const set = (k: keyof typeof local, v: string) => setSlice((s) => ({ ...s, [k]: v }));
 
   return (
     <>
       <PageHeader
-        title="Дашборд"
-        description={`Центр за ${monthLabel(period, false).toLowerCase()}: люди, деньги и то, что требует внимания.`}
+        title={tr('Дашборд')}
+        description={tr('Центр за {0}: люди, деньги и то, что требует внимания.', monthLabel(period, false).toLowerCase())}
         actions={<MonthPicker value={period} onChange={setPeriod} max={currentPeriod()} />}
       />
 
@@ -119,41 +126,31 @@ export default function DashboardPage() {
 
       {/* slices: one row above the charts */}
       <div className="mb-5 grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center">
-        {(filters.data?.branches.length ?? 0) > 1 && (
-          <NativeSelect value={slice.branchId} onChange={(e) => set('branchId', e.target.value)} className="md:w-44" aria-label="Филиал">
-            <option value="">Все филиалы</option>
-            {filters.data!.branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-        <NativeSelect value={slice.direction} onChange={(e) => set('direction', e.target.value)} className="md:w-44" aria-label="Направление">
-          <option value="">Все направления</option>
+        <NativeSelect value={slice.direction} onChange={(e) => set('direction', e.target.value)} className="md:w-44" aria-label={tr('Направление')}>
+          <option value="">{tr('Все направления')}</option>
           {filters.data?.directions.map((x) => (
             <option key={x}>{x}</option>
           ))}
         </NativeSelect>
-        <NativeSelect value={slice.groupId} onChange={(e) => set('groupId', e.target.value)} className="md:w-56" aria-label="Группа">
-          <option value="">Все группы</option>
+        <NativeSelect value={slice.groupId} onChange={(e) => set('groupId', e.target.value)} className="md:w-56" aria-label={tr('Группа')}>
+          <option value="">{tr('Все группы')}</option>
           {filters.data?.groups.map((g) => (
             <option key={g.id} value={g.id}>
               {g.name}
             </option>
           ))}
         </NativeSelect>
-        <NativeSelect value={slice.mentorId} onChange={(e) => set('mentorId', e.target.value)} className="md:w-48" aria-label="Ментор">
-          <option value="">Все менторы</option>
+        <NativeSelect value={slice.mentorId} onChange={(e) => set('mentorId', e.target.value)} className="md:w-48" aria-label={tr('Ментор')}>
+          <option value="">{tr('Все менторы')}</option>
           {filters.data?.mentors.map((m) => (
             <option key={m.id} value={m.id}>
               {m.name}
             </option>
           ))}
         </NativeSelect>
-        {sliced && (
-          <Button variant="ghost" size="sm" onClick={() => setSlice({ branchId: '', direction: '', groupId: '', mentorId: '' })}>
-            Сбросить
+        {Object.values(local).some(Boolean) && (
+          <Button variant="ghost" size="sm" onClick={() => setSlice({ direction: '', groupId: '', mentorId: '' })}>
+            {tr('Сбросить')}
           </Button>
         )}
       </div>
@@ -173,59 +170,59 @@ export default function DashboardPage() {
         <div className={cn('grid gap-6 transition-opacity', q.isFetching && 'opacity-70')}>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatTile
-              label="Начислено"
+              label={tr('Начислено')}
               value={money(d.money.billed)}
               icon={<Receipt />}
-              hint={`${d.money.invoices} начислений · чек ${money(d.money.avgCheck)}`}
+              hint={tr('{0} начислений · чек {1}', d.money.invoices, money(d.money.avgCheck))}
             />
             <StatTile
-              label="Оплачено"
+              label={tr('Оплачено')}
               value={money(d.money.paid)}
               icon={<Wallet />}
               tone="success"
-              hint={d.money.billed ? `${Math.round((d.money.paid / d.money.billed) * 100)}% собрано` : undefined}
+              hint={d.money.billed ? tr('{0}% собрано', Math.round((d.money.paid / d.money.billed) * 100)) : undefined}
             />
             <StatTile
-              label="Долг"
+              label={tr('Долг')}
               value={money(d.money.debt)}
               icon={<Banknote />}
               tone={d.money.overdue ? 'danger' : 'warning'}
-              hint={d.money.overdue ? `${money(d.money.overdue)} просрочено` : 'без просрочек'}
+              hint={d.money.overdue ? tr('{0} просрочено', money(d.money.overdue)) : tr('без просрочек')}
             />
             <StatTile
-              label="Чистая прибыль"
+              label={tr('Чистая прибыль')}
               value={money(d.money.profit)}
               icon={<TrendingUp />}
               tone={d.money.profit >= 0 ? 'brand' : 'danger'}
-              hint={`зарплаты ${compact(d.money.payroll)} · расходы ${compact(d.money.expenses)}${sliced ? ' (доля)' : ''}`}
+              hint={tr('зарплаты {0} · расходы {1}{2}', compact(d.money.payroll), compact(d.money.expenses), sliced ? tr(' (доля)') : '')}
             />
             <StatTile
-              label="Ученики"
+              label={tr('Ученики')}
               value={d.people.students}
               icon={<GraduationCap />}
               tone="neutral"
-              hint={`+${d.people.newStudents} новых · −${d.people.leftStudents} ушли`}
+              hint={tr('+{0} новых · −{1} ушли', d.people.newStudents, d.people.leftStudents)}
             />
             <StatTile
-              label="Группы и менторы"
+              label={tr('Группы и менторы')}
               value={`${d.people.groups} · ${d.people.mentors}`}
               icon={<Layers />}
               tone="neutral"
-              hint="активные группы · менторы"
+              hint={tr('активные группы · менторы')}
             />
             <StatTile
-              label="Посещаемость"
+              label={tr('Посещаемость')}
               value={d.attendancePct === null ? '—' : `${d.attendancePct}%`}
               icon={<UserCheck />}
               tone={d.attendancePct !== null && d.attendancePct < 75 ? 'warning' : 'success'}
-              hint="был или опоздал"
+              hint={tr('был или опоздал')}
             />
             <StatTile
-              label="Заявки"
+              label={tr('Заявки')}
               value={d.leads.created}
               icon={<ClipboardList />}
               tone="neutral"
-              hint={`${d.leads.open} в работе · конверсия ${d.leads.conversionPct === null ? '—' : `${d.leads.conversionPct}%`}`}
+              hint={tr('{0} в работе · конверсия {1}', d.leads.open, d.leads.conversionPct === null ? '—' : `${d.leads.conversionPct}%`)}
             />
           </div>
 
@@ -234,6 +231,7 @@ export default function DashboardPage() {
             <DirectionsCard rows={d.directions} />
           </div>
 
+          {d.partners && <PartnersCard partners={d.partners} profit={d.money.profit} />}
           <GroupsCard groups={d.groups} />
           <Attention a={d.attention} />
         </div>
@@ -252,20 +250,20 @@ function MoneyChart({ trend }: { trend: Dashboard['trend'] }) {
     <Card className="p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-bold text-fg">Деньги по месяцам</h2>
-          <p className="text-xs text-fg-subtle">Прибыль = начислено − зарплаты − расходы</p>
+          <h2 className="text-[15px] font-bold text-fg">{tr('Деньги по месяцам')}</h2>
+          <p className="text-xs text-fg-subtle">{tr('Прибыль = начислено − зарплаты − расходы')}</p>
         </div>
         <Segmented
           size="sm"
           value={view}
           onChange={setView}
           options={[
-            { value: 'chart', label: <LineIcon className="size-3.5" aria-label="График" /> },
-            { value: 'table', label: <Table2 className="size-3.5" aria-label="Таблица" /> },
+            { value: 'chart', label: <LineIcon className="size-3.5" aria-label={tr('График')} /> },
+            { value: 'table', label: <Table2 className="size-3.5" aria-label={tr('Таблица')} /> },
           ]}
         />
       </div>
-      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted" aria-label="Легенда">
+      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted" aria-label={tr('Легенда')}>
         {SERIES.map((s) => (
           <li key={s.key} className="flex items-center gap-1.5">
             <span className="h-0.5 w-4 rounded-full" style={{ background: s.color }} aria-hidden />
@@ -303,12 +301,12 @@ function MoneyChart({ trend }: { trend: Dashboard['trend'] }) {
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-fg-subtle">
-                <th className="py-2 pr-3 font-semibold">Месяц</th>
-                <th className="py-2 pr-3 text-right font-semibold">Начислено</th>
-                <th className="py-2 pr-3 text-right font-semibold">Оплачено</th>
-                <th className="py-2 pr-3 text-right font-semibold">Зарплаты</th>
-                <th className="py-2 pr-3 text-right font-semibold">Расходы</th>
-                <th className="py-2 text-right font-semibold">Прибыль</th>
+                <th className="py-2 pr-3 font-semibold">{tr('Месяц')}</th>
+                <th className="py-2 pr-3 text-right font-semibold">{tr('Начислено')}</th>
+                <th className="py-2 pr-3 text-right font-semibold">{tr('Оплачено')}</th>
+                <th className="py-2 pr-3 text-right font-semibold">{tr('Зарплаты')}</th>
+                <th className="py-2 pr-3 text-right font-semibold">{tr('Расходы')}</th>
+                <th className="py-2 text-right font-semibold">{tr('Прибыль')}</th>
               </tr>
             </thead>
             <tbody className="tabular divide-y divide-line">
@@ -346,7 +344,7 @@ function MoneyTooltip({ active, payload }: { active?: boolean; payload?: { paylo
         </div>
       ))}
       <div className="mt-1.5 border-t border-line pt-1.5 text-fg-subtle">
-        зарплаты {money(t.payroll)} · расходы {money(t.expenses)}
+        {tr('зарплаты')} {money(t.payroll)} {tr('· расходы')} {money(t.expenses)}
       </div>
     </div>
   );
@@ -359,8 +357,10 @@ function DirectionsCard({ rows }: { rows: Dashboard['directions'] }) {
   const total = rows.reduce((s, r) => s + r.students, 0);
   return (
     <Card className="p-4 sm:p-5">
-      <h2 className="text-[15px] font-bold text-fg">Ученики по направлениям</h2>
-      <p className="mb-4 text-xs text-fg-subtle">Всего {total}</p>
+      <h2 className="text-[15px] font-bold text-fg">{tr('Ученики по направлениям')}</h2>
+      <p className="mb-4 text-xs text-fg-subtle">
+        {tr('Всего')} {total}
+      </p>
       <ul className="grid gap-4">
         {rows.map((r) => (
           <li key={r.direction} className="group">
@@ -375,7 +375,48 @@ function DirectionsCard({ rows }: { rows: Dashboard['directions'] }) {
             </div>
           </li>
         ))}
-        {rows.length === 0 && <li className="text-sm text-fg-subtle">Нет данных</li>}
+        {rows.length === 0 && <li className="text-sm text-fg-subtle">{tr('Нет данных')}</li>}
+      </ul>
+    </Card>
+  );
+}
+
+/* ---------------- partners: shares of the net profit ---------------- */
+
+function PartnersCard({ partners, profit }: { partners: NonNullable<Dashboard['partners']>; profit: number }) {
+  const total = partners.reduce((s, p) => s + p.percent, 0);
+  return (
+    <Card className="p-4 sm:p-5" data-testid="partners-card">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div>
+          <h2 className="text-[15px] font-bold text-fg">{tr('Доли партнёров')}</h2>
+          <p className="text-xs text-fg-subtle">
+            {profit > 0 ? tr('от чистой прибыли {0} за месяц', money(profit)) : tr('Прибыли за месяц нет — распределять нечего')}
+            {total < 100 && tr(' · не распределено {0}%', 100 - total)}
+          </p>
+        </div>
+        <Link to="/admin/settings#partners" className="text-xs font-semibold text-primary hover:underline">
+          {tr('Изменить доли')}
+        </Link>
+      </div>
+      <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+        {partners.map((p, i) => (
+          <li key={`${p.name}-${i}`} className="flex items-center gap-3">
+            <Avatar name={p.name} size={36} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="min-w-0 truncate font-semibold text-fg" title={p.name}>
+                  {p.name}
+                </span>
+                <span className="tabular shrink-0 text-fg-muted">{p.percent}%</span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                <div className="h-full rounded-r-[4px] bg-[var(--viz-2)]" style={{ width: `${p.percent}%` }} />
+              </div>
+              <div className="tabular mt-1 text-sm font-bold text-fg">{money(p.amount)}</div>
+            </div>
+          </li>
+        ))}
       </ul>
     </Card>
   );
@@ -388,12 +429,12 @@ function GroupsCard({ groups }: { groups: Dashboard['groups'] }) {
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-end justify-between gap-2 px-5 pb-3 pt-5">
         <div>
-          <h2 className="text-[15px] font-bold text-fg">Группы: заполняемость и рентабельность</h2>
-          <p className="text-xs text-fg-subtle">Рентабельность = начислено − доля зарплаты ментора (по занятиям) − доля расходов (по детям)</p>
+          <h2 className="text-[15px] font-bold text-fg">{tr('Группы: заполняемость и рентабельность')}</h2>
+          <p className="text-xs text-fg-subtle">{tr('Рентабельность = начислено − доля зарплаты ментора (по занятиям) − доля расходов (по детям)')}</p>
         </div>
         <Button asChild variant="ghost" size="sm">
           <Link to="/admin/groups">
-            Все группы <ArrowRight />
+            {tr('Все группы')} <ArrowRight />
           </Link>
         </Button>
       </div>
@@ -401,13 +442,13 @@ function GroupsCard({ groups }: { groups: Dashboard['groups'] }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-y border-line bg-surface-2/60 text-left text-xs font-semibold uppercase tracking-wide text-fg-subtle">
-              <th className="px-5 py-2.5">Группа</th>
-              <th className="w-44 px-4 py-2.5">Заполнено</th>
-              <th className="px-4 py-2.5 text-right">Начислено</th>
-              <th className="hidden px-4 py-2.5 text-right md:table-cell">На ребёнка</th>
-              <th className="hidden px-4 py-2.5 text-right lg:table-cell">Зарплата</th>
-              <th className="hidden px-4 py-2.5 text-right lg:table-cell">Расходы</th>
-              <th className="px-5 py-2.5 text-right">Прибыль</th>
+              <th className="px-5 py-2.5">{tr('Группа')}</th>
+              <th className="w-44 px-4 py-2.5">{tr('Заполнено')}</th>
+              <th className="px-4 py-2.5 text-right">{tr('Начислено')}</th>
+              <th className="hidden px-4 py-2.5 text-right md:table-cell">{tr('На ребёнка')}</th>
+              <th className="hidden px-4 py-2.5 text-right lg:table-cell">{tr('Зарплата')}</th>
+              <th className="hidden px-4 py-2.5 text-right lg:table-cell">{tr('Расходы')}</th>
+              <th className="px-5 py-2.5 text-right">{tr('Прибыль')}</th>
             </tr>
           </thead>
           <tbody className="tabular">
@@ -417,12 +458,12 @@ function GroupsCard({ groups }: { groups: Dashboard['groups'] }) {
                   <Link to={`/admin/groups/${g.id}`} className="font-semibold text-fg hover:text-primary">
                     {g.name}
                   </Link>
-                  <div className="text-xs text-fg-subtle">{g.mentorName ?? 'без ментора'}</div>
+                  <div className="text-xs text-fg-subtle">{g.mentorName ?? tr('без ментора')}</div>
                 </td>
                 <td className="px-4 py-3">
                   <div className="mb-1 flex justify-between text-xs">
                     <span className="text-fg-muted">
-                      {g.students} из {g.capacity}
+                      {g.students} {tr('из')} {g.capacity}
                     </span>
                     <span className="font-semibold text-fg">{g.fillPct}%</span>
                   </div>
@@ -472,7 +513,7 @@ function AttentionCard({
       {count === 0 ? <p className="py-3 text-sm text-fg-subtle">{empty}</p> : <ul className="grid gap-0.5">{children}</ul>}
       {to && count > 0 && (
         <Link to={to} className="mt-auto inline-flex items-center gap-1 pt-3 text-xs font-semibold text-primary hover:underline">
-          Открыть <ArrowRight className="size-3" />
+          {tr('Открыть')} <ArrowRight className="size-3" />
         </Link>
       )}
     </Card>
@@ -497,64 +538,83 @@ function Attention({ a }: { a: Dashboard['attention'] }) {
   return (
     <section>
       <h2 className="mb-3 flex items-center gap-2 text-[15px] font-bold text-fg">
-        <Gauge className="size-4 text-primary" /> Требует внимания
+        <Gauge className="size-4 text-primary" /> {tr('Требует внимания')}
       </h2>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        <AttentionCard icon={<AlertTriangle />} title="Должники" count={a.debtors.length} tone="danger" to="/admin/finance" empty="Просроченных оплат нет">
+        <AttentionCard
+          icon={<AlertTriangle />}
+          title={tr('Должники')}
+          count={a.debtors.length}
+          tone="danger"
+          to="/admin/finance"
+          empty={tr('Просроченных оплат нет')}
+        >
           {a.debtors.map((x) => (
             <Row key={x.parentId} to={`/admin/families/${x.parentId}`} title={x.parentName} sub={`${x.children} · ${phone(x.phone)}`} right={money(x.debt)} />
           ))}
         </AttentionCard>
         <AttentionCard
           icon={<CalendarClock />}
-          title="Оплаты на этой неделе"
+          title={tr('Оплаты на этой неделе')}
           count={a.dueSoon.length}
           tone="warning"
           to="/admin/finance"
-          empty="Ближайших сроков нет"
+          empty={tr('Ближайших сроков нет')}
         >
           {a.dueSoon.map((x) => (
             <Row
               key={x.id}
               to={`/admin/finance?invoice=${x.id}`}
               title={x.studentName}
-              sub={`до ${shortDate(x.dueDate)} · ${x.parentName}`}
+              sub={tr('до {0} · {1}', shortDate(x.dueDate), x.parentName)}
               right={money(x.left)}
             />
           ))}
         </AttentionCard>
-        <AttentionCard icon={<Users />} title="Пропускают подряд" count={a.absences.length} tone="warning" empty="Все ходят — отлично">
+        <AttentionCard icon={<Users />} title={tr('Пропускают подряд')} count={a.absences.length} tone="warning" empty={tr('Все ходят — отлично')}>
           {a.absences.map((x) => (
-            <Row key={x.studentId} to={`/admin/students/${x.studentId}`} title={x.studentName} sub={`${x.groupName} · последнее ${shortDate(x.lastLesson)}`} />
+            <Row
+              key={x.studentId}
+              to={`/admin/students/${x.studentId}`}
+              title={x.studentName}
+              sub={tr('{0} · последнее {1}', x.groupName, shortDate(x.lastLesson))}
+            />
           ))}
         </AttentionCard>
         <AttentionCard
           icon={<FileWarning />}
-          title="Заканчиваются договоры"
+          title={tr('Заканчиваются договоры')}
           count={a.expiring.length}
           tone="brand"
           to="/admin/contracts"
-          empty="В ближайшие недели — нет"
+          empty={tr('В ближайшие недели — нет')}
         >
           {a.expiring.map((x) => (
             <Row key={x.id} to={`/admin/contracts?contract=${x.id}`} title={x.studentName} sub={`№ ${x.number}`} right={date(x.endDate, 'd MMM')} />
           ))}
         </AttentionCard>
-        <AttentionCard icon={<AlarmClock />} title="Просроченные задачи" count={a.tasks.length} tone="danger" to="/admin/tasks" empty="Менторы всё успевают">
+        <AttentionCard
+          icon={<AlarmClock />}
+          title={tr('Просроченные задачи')}
+          count={a.tasks.length}
+          tone="danger"
+          to="/admin/tasks"
+          empty={tr('Менторы всё успевают')}
+        >
           {a.tasks.map((x) => (
-            <Row key={x.id} to={`/admin/tasks?task=${x.id}`} title={x.title} sub={`${x.assigneeName} · срок ${shortDate(x.dueAt)}`} />
+            <Row key={x.id} to={`/admin/tasks?task=${x.id}`} title={x.title} sub={tr('{0} · срок {1}', x.assigneeName, shortDate(x.dueAt))} />
           ))}
         </AttentionCard>
         <Card className="flex flex-col justify-between gap-4 bg-gradient-to-br from-primary-soft/70 to-surface p-4">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-bold text-fg">
-              <CircleDollarSign className="size-4 text-primary" /> Отчёты и выгрузки
+              <CircleDollarSign className="size-4 text-primary" /> {tr('Отчёты и выгрузки')}
             </h3>
-            <p className="mt-1 text-sm text-fg-muted">Начисления, оплаты, должники, посещаемость и зарплаты — в Excel или CSV.</p>
+            <p className="mt-1 text-sm text-fg-muted">{tr('Начисления, оплаты, должники, посещаемость и зарплаты — в Excel или CSV.')}</p>
           </div>
           <Button asChild variant="secondary" size="sm" className="self-start">
             <Link to="/admin/reports">
-              Перейти к отчётам <ArrowRight />
+              {tr('Перейти к отчётам')} <ArrowRight />
             </Link>
           </Button>
         </Card>

@@ -1,0 +1,9 @@
+{
+  "admins": [
+    { "fullName": "Батырхан Амантай", "phone": "+7 7XX XXX XX XX" },
+    { "fullName": "Бегболат Бегберген", "phone": "+7 7XX XXX XX XX" },
+    { "fullName": "Арлан Мендуллаев", "phone": "+7 7XX XXX XX XX" },
+    { "fullName": "Мансур Мусиралиев", "phone": "+7 7XX XXX XX XX" },
+    { "fullName": "Дарий Тулешев", "phone": "+7 7XX XXX XX XX" }
+  ]
+}

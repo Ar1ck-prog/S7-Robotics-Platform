@@ -6,15 +6,22 @@ import { Badge } from '@/components/ui/surface';
 import { INVOICE_STATUS, type InvoiceLine, type InvoiceStatus, monthLabel, shiftPeriod } from '@/lib/finance';
 import { money } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { tr } from '@/lib/i18n';
 
 export function MonthPicker({ value, onChange, max }: { value: string; onChange: (p: string) => void; max?: string }) {
   return (
     <div className="inline-flex items-center gap-1 rounded-xl border border-line bg-surface p-1 shadow-xs">
-      <Button variant="ghost" size="icon-sm" onClick={() => onChange(shiftPeriod(value, -1))} aria-label="Предыдущий месяц">
+      <Button variant="ghost" size="icon-sm" onClick={() => onChange(shiftPeriod(value, -1))} aria-label={tr('Предыдущий месяц')}>
         <ChevronLeft />
       </Button>
       <span className="min-w-[132px] text-center text-sm font-bold text-fg">{monthLabel(value)}</span>
-      <Button variant="ghost" size="icon-sm" disabled={!!max && value >= max} onClick={() => onChange(shiftPeriod(value, 1))} aria-label="Следующий месяц">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        disabled={!!max && value >= max}
+        onClick={() => onChange(shiftPeriod(value, 1))}
+        aria-label={tr('Следующий месяц')}
+      >
         <ChevronRight />
       </Button>
     </div>
@@ -83,7 +90,7 @@ export function BreakdownList({ lines, total, className }: { lines: InvoiceLine[
         ))}
       </ul>
       <div className="flex items-center justify-between gap-4 bg-surface-2/70 px-4 py-3">
-        <span className="text-sm font-bold text-fg">Итого к оплате</span>
+        <span className="text-sm font-bold text-fg">{tr('Итого к оплате')}</span>
         <span className="tabular text-base font-extrabold text-fg">{money(total)}</span>
       </div>
     </div>
@@ -94,7 +101,7 @@ export function BreakdownList({ lines, total, className }: { lines: InvoiceLine[
 export function PaidBar({ paid, amount, className }: { paid: number; amount: number; className?: string }) {
   const pct = amount > 0 ? Math.min(100, Math.round((paid / amount) * 100)) : 100;
   return (
-    <div className={cn('h-1.5 w-full overflow-hidden rounded-full bg-surface-2', className)} aria-label={`Оплачено ${pct}%`}>
+    <div className={cn('h-1.5 w-full overflow-hidden rounded-full bg-surface-2', className)} aria-label={tr('Оплачено {0}%', pct)}>
       <div
         className={cn('h-full rounded-full transition-all', pct >= 100 ? 'bg-success' : pct > 0 ? 'bg-warning' : 'bg-transparent')}
         style={{ width: `${pct}%` }}

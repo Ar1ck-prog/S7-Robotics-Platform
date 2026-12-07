@@ -24,6 +24,10 @@ export class User extends AppBaseEntity {
   @Column({ type: 'varchar', length: 160 })
   fullName: string;
 
+  /** Job title shown next to the name: «Генеральный директор (CEO)», «Партнёр», «Ментор LEGO». */
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  position: string | null;
+
   /** Normalized E.164-ish: +77011234567 */
   @Column({ type: 'varchar', length: 20 })
   phone: string;

@@ -11,6 +11,7 @@ import { useUser } from '@/lib/auth';
 import type { InviteLink } from '@/lib/domain';
 import { ROLE_LABEL, type Role, type User } from '@/lib/types';
 import { InviteLinksDialog, type InviteItem } from './InviteLinks';
+import { tr } from '@/lib/i18n';
 
 export const useAdminLimit = () => useQuery({ queryKey: ['admin-limit'], queryFn: () => api<{ current: number; max: number }>('/users/admin-limit') });
 
@@ -32,9 +33,9 @@ export function AdminLimitMeter() {
       <ShieldCheck className="size-5 text-primary" />
       <div className="flex-1">
         <div className="flex justify-between gap-3 text-xs font-semibold">
-          <span className="text-fg-subtle">Администраторы</span>
+          <span className="text-fg-subtle">{tr('Администраторы')}</span>
           <span className="tabular">
-            {current} из {max}
+            {current} {tr('из')} {max}
           </span>
         </div>
         <Progress className="mt-1.5 h-1.5" value={pct} tone={current >= max ? 'warning' : 'brand'} />
@@ -47,18 +48,22 @@ export function AdminLimitMeter() {
 export function InviteUserDialog({ open, onOpenChange, role: fixedRole }: { open: boolean; onOpenChange: (v: boolean) => void; role?: Role }) {
   const invalidate = useInvalidateUsers();
   const limit = useAdminLimit();
-  const [form, setForm] = React.useState({ role: fixedRole ?? ('MENTOR' as Role), fullName: '', phone: '', email: '' });
+  const [form, setForm] = React.useState({ role: fixedRole ?? ('MENTOR' as Role), fullName: '', position: '', phone: '', email: '' });
   const [invite, setInvite] = React.useState<InviteItem[]>([]);
   const [error, setError] = React.useState<string | null>(null);
   React.useEffect(() => {
     if (open) {
-      setForm({ role: fixedRole ?? 'MENTOR', fullName: '', phone: '', email: '' });
+      setForm({ role: fixedRole ?? 'MENTOR', fullName: '', position: '', phone: '', email: '' });
       setError(null);
     }
   }, [open, fixedRole]);
   const adminFull = form.role === 'ADMIN' && limit.data && limit.data.current >= limit.data.max;
   const m = useMutation({
-    mutationFn: () => api<{ user: User; invite: InviteLink }>('/users', { method: 'POST', body: { ...form, email: form.email || undefined } }),
+    mutationFn: () =>
+      api<{ user: User; invite: InviteLink }>('/users', {
+        method: 'POST',
+        body: { ...form, email: form.email || undefined, position: form.role === 'PARENT' ? undefined : form.position.trim() || undefined },
+      }),
     onSuccess: (r) => {
       invalidate();
       onOpenChange(false);
@@ -70,38 +75,45 @@ export function InviteUserDialog({ open, onOpenChange, role: fixedRole }: { open
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-          title={fixedRole ? `Пригласить: ${ROLE_LABEL[fixedRole].toLowerCase()}` : 'Пригласить пользователя'}
-          description="Аккаунт создастся сразу, а человек задаст пароль по одноразовой ссылке."
+          title={fixedRole ? tr('Пригласить: {0}', ROLE_LABEL[fixedRole].toLowerCase()) : tr('Пригласить пользователя')}
+          description={tr('Аккаунт создастся сразу, а человек задаст пароль по одноразовой ссылке.')}
           footer={
             <>
               <Button variant="secondary" onClick={() => onOpenChange(false)}>
-                Отмена
+                {tr('Отмена')}
               </Button>
               <Button loading={m.isPending} disabled={!form.fullName.trim() || !form.phone.trim() || !!adminFull} onClick={() => m.mutate()}>
-                <UserPlus /> Создать и получить ссылку
+                <UserPlus /> {tr('Создать и получить ссылку')}
               </Button>
             </>
           }
         >
           <div className="grid gap-4">
             {!fixedRole && (
-              <Field label="Роль" htmlFor="u-role">
+              <Field label={tr('Роль')} htmlFor="u-role">
                 <NativeSelect id="u-role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
-                  <option value="MENTOR">Ментор</option>
-                  <option value="ADMIN">Администратор</option>
-                  <option value="PARENT">Родитель</option>
+                  <option value="MENTOR">{tr('Ментор')}</option>
+                  <option value="ADMIN">{tr('Администратор')}</option>
+                  <option value="PARENT">{tr('Родитель')}</option>
                 </NativeSelect>
               </Field>
             )}
             {adminFull && (
               <div className="rounded-xl bg-warning-soft px-3.5 py-3 text-sm font-medium text-warning">
-                Достигнут лимит администраторов ({limit.data?.max}). Заблокируйте неактивного админа или увеличьте лимит в настройках.
+                {tr('Достигнут лимит администраторов (')}
+                {limit.data?.max}
+                {tr('). Заблокируйте неактивного админа или увеличьте лимит в настройках.')}
               </div>
             )}
-            <Field label="ФИО" htmlFor="u-name" required>
+            <Field label={tr('ФИО')} htmlFor="u-name" required>
               <Input id="u-name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} autoFocus />
             </Field>
-            <Field label="Телефон" htmlFor="u-phone" required hint="Это логин для входа">
+            {form.role !== 'PARENT' && (
+              <Field label={tr('Должность')} htmlFor="u-position" hint={tr('Видна рядом с именем: «Партнёр», «Ментор LEGO»…')}>
+                <Input id="u-position" value={form.position} maxLength={120} onChange={(e) => setForm({ ...form, position: e.target.value })} />
+              </Field>
+            )}
+            <Field label={tr('Телефон')} htmlFor="u-phone" required hint={tr('Это логин для входа')}>
               <Input
                 id="u-phone"
                 inputMode="tel"
@@ -121,40 +133,47 @@ export function InviteUserDialog({ open, onOpenChange, role: fixedRole }: { open
           </div>
         </DialogContent>
       </Dialog>
-      <InviteLinksDialog items={invite} onClose={() => setInvite([])} title="Отправьте приглашение" />
+      <InviteLinksDialog items={invite} onClose={() => setInvite([])} title={tr('Отправьте приглашение')} />
     </>
   );
 }
 
 function EditUserDialog({ user, open, onOpenChange }: { user: User; open: boolean; onOpenChange: (v: boolean) => void }) {
   const invalidate = useInvalidateUsers();
-  const [form, setForm] = React.useState({ fullName: user.fullName, phone: user.phone, email: user.email ?? '' });
+  const initial = () => ({ fullName: user.fullName, position: user.position ?? '', phone: user.phone, email: user.email ?? '' });
+  const [form, setForm] = React.useState(initial);
   React.useEffect(() => {
-    if (open) setForm({ fullName: user.fullName, phone: user.phone, email: user.email ?? '' });
+    if (open) setForm(initial());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, user]);
   const m = useMutation({
-    mutationFn: () => api(`/users/${user.id}`, { method: 'PATCH', body: { ...form, email: form.email || undefined } }),
+    mutationFn: () => api(`/users/${user.id}`, { method: 'PATCH', body: { ...form, email: form.email || undefined, position: form.position.trim() || null } }),
     onSuccess: () => {
       invalidate();
       onOpenChange(false);
-      toast.success('Сохранено');
+      toast.success(tr('Сохранено'));
     },
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        title="Данные пользователя"
+        title={tr('Данные пользователя')}
         footer={
           <Button loading={m.isPending} onClick={() => m.mutate()}>
-            Сохранить
+            {tr('Сохранить')}
           </Button>
         }
       >
         <div className="grid gap-4">
-          <Field label="ФИО">
+          <Field label={tr('ФИО')}>
             <Input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
           </Field>
-          <Field label="Телефон">
+          {user.role !== 'PARENT' && (
+            <Field label={tr('Должность')}>
+              <Input value={form.position} maxLength={120} onChange={(e) => setForm({ ...form, position: e.target.value })} />
+            </Field>
+          )}
+          <Field label={tr('Телефон')}>
             <Input inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </Field>
           <Field label="Email">
@@ -184,7 +203,9 @@ export function UserActions({ user }: { user: User }) {
     onSuccess: (_r, action) => {
       invalidate();
       setConfirm(null);
-      toast.success(action === 'block' ? 'Доступ закрыт, все сеансы завершены' : action === 'unblock' ? 'Доступ восстановлен' : 'Пользователь удалён');
+      toast.success(
+        action === 'block' ? tr('Доступ закрыт, все сеансы завершены') : action === 'unblock' ? tr('Доступ восстановлен') : tr('Пользователь удалён'),
+      );
     },
   });
   const self = me?.id === user.id;
@@ -192,33 +213,33 @@ export function UserActions({ user }: { user: User }) {
     <>
       <Menu>
         <MenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={`Действия: ${user.fullName}`}>
+          <Button variant="ghost" size="icon-sm" aria-label={tr('Действия: {0}', user.fullName)}>
             <MoreHorizontal />
           </Button>
         </MenuTrigger>
         <MenuContent>
           {user.status !== 'blocked' && (
             <MenuItem onSelect={() => link.mutate()}>
-              <KeyRound /> {user.status === 'invited' ? 'Новая ссылка-приглашение' : 'Ссылка для сброса пароля'}
+              <KeyRound /> {user.status === 'invited' ? tr('Новая ссылка-приглашение') : tr('Ссылка для сброса пароля')}
             </MenuItem>
           )}
           <MenuItem onSelect={() => setEditing(true)}>
-            <Pencil /> Изменить данные
+            <Pencil /> {tr('Изменить данные')}
           </MenuItem>
           {!self && (
             <>
               <MenuSeparator />
               {user.status === 'blocked' ? (
                 <MenuItem onSelect={() => status.mutate('unblock')}>
-                  <ShieldCheck /> Разблокировать
+                  <ShieldCheck /> {tr('Разблокировать')}
                 </MenuItem>
               ) : (
                 <MenuItem danger onSelect={() => setConfirm('block')}>
-                  <Ban /> Заблокировать
+                  <Ban /> {tr('Заблокировать')}
                 </MenuItem>
               )}
               <MenuItem danger onSelect={() => setConfirm('delete')}>
-                <Trash2 /> Удалить
+                <Trash2 /> {tr('Удалить')}
               </MenuItem>
             </>
           )}
@@ -229,13 +250,13 @@ export function UserActions({ user }: { user: User }) {
       <ConfirmDialog
         open={!!confirm}
         onOpenChange={(o) => !o && setConfirm(null)}
-        title={confirm === 'delete' ? `Удалить ${user.fullName}?` : `Заблокировать ${user.fullName}?`}
+        title={confirm === 'delete' ? tr('Удалить {0}?', user.fullName) : tr('Заблокировать {0}?', user.fullName)}
         description={
           confirm === 'delete'
-            ? 'Аккаунт будет удалён, история действий в журнале сохранится. Восстановить сможет только разработчик.'
-            : 'Все активные сеансы завершатся сразу. Разблокировать можно в любой момент.'
+            ? tr('Аккаунт будет удалён, история действий в журнале сохранится. Восстановить сможет только разработчик.')
+            : tr('Все активные сеансы завершатся сразу. Разблокировать можно в любой момент.')
         }
-        confirmText={confirm === 'delete' ? 'Удалить' : 'Заблокировать'}
+        confirmText={confirm === 'delete' ? tr('Удалить') : tr('Заблокировать')}
         tone="danger"
         loading={status.isPending}
         onConfirm={() => confirm && status.mutate(confirm)}

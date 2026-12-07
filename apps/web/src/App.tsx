@@ -65,7 +65,8 @@ const router = createBrowserRouter([
               { path: '/admin/users', element: P(() => import('@/pages/admin/UsersPage')) },
               { path: '/admin/settings', element: P(() => import('@/pages/admin/SettingsPage')) },
               { path: '/admin/audit', element: P(() => import('@/pages/admin/AuditPage')) },
-              { path: '/admin/ui-kit', element: P(() => import('@/pages/admin/UiKitPage')) },
+              // component showcase for developers; not in the menu and not in production builds
+              ...(import.meta.env.DEV ? [{ path: '/admin/ui-kit', element: P(() => import('@/pages/admin/UiKitPage')) }] : []),
             ],
           },
           {

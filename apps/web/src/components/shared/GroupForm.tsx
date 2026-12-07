@@ -9,6 +9,7 @@ import { api } from '@/lib/api';
 import { GROUP_STATUS, type Group, type GroupStatus, type ScheduleSlot } from '@/lib/domain';
 import { WEEKDAYS_FULL } from '@/lib/format';
 import { useBranches, useCourses, useMentors, usePrograms } from '@/lib/queries';
+import { tr } from '@/lib/i18n';
 
 interface Draft {
   name: string;
@@ -107,7 +108,7 @@ export function GroupFormDialog({
       qc.invalidateQueries({ queryKey: ['groups'] });
       qc.invalidateQueries({ queryKey: ['group', saved.id] });
       qc.invalidateQueries({ queryKey: ['lessons'] });
-      toast.success(group ? 'Группа сохранена' : created ? `Группа создана, занятий в календаре: ${created}` : 'Группа создана');
+      toast.success(group ? tr('Группа сохранена') : created ? tr('Группа создана, занятий в календаре: {0}', created) : tr('Группа создана'));
       onSaved?.(saved);
       onOpenChange(false);
     },
@@ -122,27 +123,33 @@ export function GroupFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         size="lg"
-        title={group ? 'Настройки группы' : 'Новая группа'}
-        description={group ? undefined : 'Расписание — шаблон недели. По нему автоматически строится календарь занятий.'}
+        title={group ? tr('Настройки группы') : tr('Новая группа')}
+        description={group ? undefined : tr('Расписание — шаблон недели. По нему автоматически строится календарь занятий.')}
         footer={
           <>
             <Button variant="secondary" onClick={() => onOpenChange(false)}>
-              Отмена
+              {tr('Отмена')}
             </Button>
             <Button loading={save.isPending} disabled={d.name.trim().length < 2 || !d.courseId || !d.branchId} onClick={() => save.mutate()}>
-              {group ? 'Сохранить' : 'Создать группу'}
+              {group ? tr('Сохранить') : tr('Создать группу')}
             </Button>
           </>
         }
       >
         <div className="grid gap-5">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Название" htmlFor="g-name" required className="sm:col-span-2">
-              <Input id="g-name" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="LEGO A · Вт/Чт 16:00" autoFocus={!group} />
+            <Field label={tr('Название')} htmlFor="g-name" required className="sm:col-span-2">
+              <Input
+                id="g-name"
+                value={d.name}
+                onChange={(e) => setD({ ...d, name: e.target.value })}
+                placeholder={tr('LEGO A · Вт/Чт 16:00')}
+                autoFocus={!group}
+              />
             </Field>
-            <Field label="Курс" htmlFor="g-course" required>
+            <Field label={tr('Курс')} htmlFor="g-course" required>
               <NativeSelect id="g-course" value={d.courseId} onChange={(e) => setD({ ...d, courseId: e.target.value })}>
-                <option value="">Выберите курс</option>
+                <option value="">{tr('Выберите курс')}</option>
                 {courses.data?.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -150,7 +157,7 @@ export function GroupFormDialog({
                 ))}
               </NativeSelect>
             </Field>
-            <Field label="Филиал" htmlFor="g-branch" required>
+            <Field label={tr('Филиал')} htmlFor="g-branch" required>
               <NativeSelect id="g-branch" value={d.branchId} onChange={(e) => setD({ ...d, branchId: e.target.value })}>
                 {branches.data?.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -159,9 +166,9 @@ export function GroupFormDialog({
                 ))}
               </NativeSelect>
             </Field>
-            <Field label="Ментор" htmlFor="g-mentor" hint={group ? 'Смена ментора переназначит будущие занятия' : undefined}>
+            <Field label={tr('Ментор')} htmlFor="g-mentor" hint={group ? tr('Смена ментора переназначит будущие занятия') : undefined}>
               <NativeSelect id="g-mentor" value={d.mentorId} onChange={(e) => setD({ ...d, mentorId: e.target.value })}>
-                <option value="">Не назначен</option>
+                <option value="">{tr('Не назначен')}</option>
                 {mentors.data?.items
                   .filter((m) => m.status !== 'blocked')
                   .map((m) => (
@@ -172,16 +179,16 @@ export function GroupFormDialog({
               </NativeSelect>
             </Field>
             <div className="grid grid-cols-2 gap-4">
-              <Field label="Кабинет" htmlFor="g-room">
+              <Field label={tr('Кабинет')} htmlFor="g-room">
                 <Input id="g-room" value={d.room} onChange={(e) => setD({ ...d, room: e.target.value })} placeholder="№2" />
               </Field>
-              <Field label="Мест" htmlFor="g-cap">
+              <Field label={tr('Мест')} htmlFor="g-cap">
                 <Input id="g-cap" type="number" min={1} max={100} value={d.capacity} onChange={(e) => setD({ ...d, capacity: Number(e.target.value) || 1 })} />
               </Field>
             </div>
-            <Field label="Программа методики" htmlFor="g-program" hint="Каждое занятие получит следующий урок программы">
+            <Field label={tr('Программа методики')} htmlFor="g-program" hint={tr('Каждое занятие получит следующий урок программы')}>
               <NativeSelect id="g-program" value={d.programId} onChange={(e) => setD({ ...d, programId: e.target.value })}>
-                <option value="">Без программы</option>
+                <option value="">{tr('Без программы')}</option>
                 {programs.data
                   ?.filter((p) => !d.courseId || !p.courseId || p.courseId === d.courseId)
                   .map((p) => (
@@ -191,7 +198,7 @@ export function GroupFormDialog({
                   ))}
               </NativeSelect>
             </Field>
-            <Field label="Начать с урока №" htmlFor="g-pstart">
+            <Field label={tr('Начать с урока №')} htmlFor="g-pstart">
               <Input
                 id="g-pstart"
                 type="number"
@@ -200,14 +207,14 @@ export function GroupFormDialog({
                 onChange={(e) => setD({ ...d, programStartNumber: Math.max(1, Number(e.target.value) || 1) })}
               />
             </Field>
-            <Field label="Старт" htmlFor="g-start">
+            <Field label={tr('Старт')} htmlFor="g-start">
               <Input id="g-start" type="date" value={d.startDate} onChange={(e) => setD({ ...d, startDate: e.target.value })} />
             </Field>
-            <Field label="Окончание" htmlFor="g-end" hint="Можно оставить пустым">
+            <Field label={tr('Окончание')} htmlFor="g-end" hint={tr('Можно оставить пустым')}>
               <Input id="g-end" type="date" value={d.endDate} onChange={(e) => setD({ ...d, endDate: e.target.value })} />
             </Field>
             {group && (
-              <Field label="Статус" htmlFor="g-status">
+              <Field label={tr('Статус')} htmlFor="g-status">
                 <NativeSelect id="g-status" value={d.status} onChange={(e) => setD({ ...d, status: e.target.value as GroupStatus })}>
                   {Object.entries(GROUP_STATUS).map(([k, v]) => (
                     <option key={k} value={k}>
@@ -221,7 +228,7 @@ export function GroupFormDialog({
 
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <h4 className="text-sm font-bold">Расписание на неделю</h4>
+              <h4 className="text-sm font-bold">{tr('Расписание на неделю')}</h4>
               <Button
                 size="sm"
                 variant="ghost"
@@ -232,31 +239,31 @@ export function GroupFormDialog({
                   }))
                 }
               >
-                <Plus /> Добавить день
+                <Plus /> {tr('Добавить день')}
               </Button>
             </div>
             <div className="grid gap-2">
               {d.schedule.map((s, i) => (
                 <div key={i} className="grid grid-cols-[minmax(0,1fr)_110px_110px_auto] items-center gap-2 rounded-xl border border-line bg-surface-2/40 p-2.5">
-                  <NativeSelect aria-label="День недели" value={s.weekday} onChange={(e) => setSlot(i, { weekday: Number(e.target.value) })}>
+                  <NativeSelect aria-label={tr('День недели')} value={s.weekday} onChange={(e) => setSlot(i, { weekday: Number(e.target.value) })}>
                     {WEEKDAYS_FULL.map((w, idx) => (
                       <option key={w} value={idx + 1}>
                         {w}
                       </option>
                     ))}
                   </NativeSelect>
-                  <Input aria-label="Время начала" type="time" value={s.startTime} onChange={(e) => setSlot(i, { startTime: e.target.value })} />
-                  <NativeSelect aria-label="Длительность" value={s.durationMin} onChange={(e) => setSlot(i, { durationMin: Number(e.target.value) })}>
+                  <Input aria-label={tr('Время начала')} type="time" value={s.startTime} onChange={(e) => setSlot(i, { startTime: e.target.value })} />
+                  <NativeSelect aria-label={tr('Длительность')} value={s.durationMin} onChange={(e) => setSlot(i, { durationMin: Number(e.target.value) })}>
                     {[45, 60, 75, 90, 120, 150, 180].map((m) => (
                       <option key={m} value={m}>
-                        {m} мин
+                        {m} {tr('мин')}
                       </option>
                     ))}
                   </NativeSelect>
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Убрать день"
+                    aria-label={tr('Убрать день')}
                     disabled={d.schedule.length === 1}
                     onClick={() => setD((x) => ({ ...x, schedule: x.schedule.filter((_, idx) => idx !== i) }))}
                   >
@@ -267,7 +274,7 @@ export function GroupFormDialog({
             </div>
             {scheduleChanged && (
               <p className="mt-2 rounded-xl bg-warning-soft px-3 py-2 text-[13px] font-medium text-warning">
-                Расписание изменено. После сохранения пересоздайте будущие занятия на вкладке «Занятия» — проведённые не пострадают.
+                {tr('Расписание изменено. После сохранения пересоздайте будущие занятия на вкладке «Занятия» — проведённые не пострадают.')}
               </p>
             )}
           </div>
@@ -276,9 +283,9 @@ export function GroupFormDialog({
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3.5">
               <Checkbox checked={generate} onCheckedChange={(v) => setGenerate(v === true)} className="mt-0.5" />
               <span>
-                <Label className="cursor-pointer">Сразу построить календарь занятий</Label>
+                <Label className="cursor-pointer">{tr('Сразу построить календарь занятий')}</Label>
                 <span className="block text-[13px] text-fg-subtle">
-                  От даты старта до окончания (или на 6 месяцев вперёд). Номера уроков программы проставятся автоматически.
+                  {tr('От даты старта до окончания (или на 6 месяцев вперёд). Номера уроков программы проставятся автоматически.')}
                 </span>
               </span>
             </label>
