@@ -426,12 +426,14 @@ function LeadDialog({ value, onClose, onChanged }: { value: Lead | 'new' | null;
 function TrialPicker({ lead, onBack, onDone }: { lead: Lead; onBack: () => void; onDone: () => void }) {
   const groups = useGroups({ status: 'active' });
   const [groupId, setGroupId] = React.useState('');
-  const from = new Date().toISOString();
-  const to = new Date(Date.now() + 21 * 86_400_000).toISOString();
+  // the API takes calendar days of the centre, not timestamps
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Almaty' });
+  const [from, to] = React.useMemo(() => [day(0), day(21)], []);
   const lessons = useLessons({ from, to, groupId }, !!groupId);
   const [busy, setBusy] = React.useState<string | null>(null);
   const options = (groups.data?.items ?? []).filter((g) => !lead.courseId || g.courseId === lead.courseId);
-  const list = (lessons.data ?? []).filter((l) => l.status === 'planned').slice(0, 8);
+  const now = Date.now();
+  const list = (lessons.data ?? []).filter((l) => l.status === 'planned' && new Date(l.startsAt).getTime() > now).slice(0, 8);
   return (
     <div className="grid gap-4">
       <Field label="Группа" hint={lead.courseName ? `Показаны группы курса «${lead.courseName}»` : undefined}>

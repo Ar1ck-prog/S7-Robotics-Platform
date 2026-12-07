@@ -25,8 +25,6 @@ function PageFallback() {
   );
 }
 
-const placeholder = () => import('@/pages/Placeholder');
-
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/register', element: <RegisterPage /> },
@@ -100,8 +98,6 @@ const router = createBrowserRouter([
     ],
   },
 ]);
-
-void placeholder;
 
 export default function App() {
   return (

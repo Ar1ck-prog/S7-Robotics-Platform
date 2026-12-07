@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { localDate, localTime } from '../src/common/time';
+import { localDate, localTime, todayLocal } from '../src/common/time';
 import { buildCenter } from './fixtures';
 import { createTestApp, TestCtx } from './helpers';
 
@@ -35,6 +35,12 @@ describe('Lesson screen: attendance, feedback, sending to parents (e2e)', () => 
   });
   afterAll(async () => {
     await ctx.app.close();
+  });
+
+  it('lesson list takes calendar days; a timestamp is a 400, not a server error', async () => {
+    const day = todayLocal();
+    await ctx.http().get(`/api/lessons?from=${day}&to=${day}`).set(c.mentorA.auth).expect(200);
+    await ctx.http().get(`/api/lessons?from=${day}T00:00:00.000Z&to=${day}`).set(c.mentorA.auth).expect(400);
   });
 
   it('workspace: roster, edit window, methodology state, nav', async () => {

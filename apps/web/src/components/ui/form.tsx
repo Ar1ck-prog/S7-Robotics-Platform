@@ -72,17 +72,25 @@ interface FieldProps {
   children: React.ReactNode;
 }
 
-/** Label above, error right under the field (never only at the top). */
+/**
+ * Label above, error right under the field (never only at the top).
+ * Without `htmlFor` the label is tied to a single child control automatically, so clicking the label focuses it
+ * and screen readers announce it.
+ */
 export function Field({ label, hint, error, htmlFor, required, className, children }: FieldProps) {
+  const autoId = React.useId();
+  const only = React.Children.count(children) === 1 && React.isValidElement<{ id?: string }>(children) ? children : null;
+  const id = htmlFor ?? only?.props.id ?? (only ? autoId : undefined);
+  const control = only && !htmlFor && !only.props.id ? React.cloneElement(only, { id }) : children;
   return (
     <div className={cn('grid gap-1.5', className)}>
       {label && (
-        <Label htmlFor={htmlFor}>
+        <Label htmlFor={id}>
           {label}
           {required && <span className="ml-0.5 text-danger">*</span>}
         </Label>
       )}
-      {children}
+      {control}
       {error ? (
         <p role="alert" className="text-[13px] font-medium text-danger">
           {error}

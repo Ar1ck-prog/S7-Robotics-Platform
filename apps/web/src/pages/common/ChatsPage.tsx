@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * Chats for all roles (spec 5.7). Desktop: list + conversation side by side; phone: one at a time.
- * ?thread=<id> opens a conversation; ?mentor=&child= (from the parent's child card) opens or creates one.
+ * ?thread=<id> opens a conversation; ?mentor=&child= (parent's child card) or ?parent=&child= (mentor's student card) opens or creates one.
  */
 export default function ChatsPage() {
   const user = useUser();
@@ -35,6 +35,7 @@ export default function ChatsPage() {
           if (id) n.set('thread', id);
           else n.delete('thread');
           n.delete('mentor');
+          n.delete('parent');
           n.delete('child');
           return n;
         },
@@ -43,18 +44,25 @@ export default function ChatsPage() {
     [setParams],
   );
 
-  // deep link from the child card: find or create the thread with this mentor
+  // deep links: parent's child card (?mentor=&child=) or mentor's student card (?parent=&child=) — find or create the thread
   const mentor = params.get('mentor');
+  const parent = params.get('parent');
   const child = params.get('child');
   React.useEffect(() => {
-    if (!mentor || !child || user.role !== 'PARENT') return;
-    api<{ id: string }>('/chats/open', { method: 'POST', body: { kind: 'mentor', mentorId: mentor, studentId: child } })
+    const body =
+      user.role === 'PARENT' && mentor && child
+        ? { kind: 'mentor', mentorId: mentor, studentId: child }
+        : user.role === 'MENTOR' && parent && child
+          ? { kind: 'mentor', parentId: parent, studentId: child }
+          : null;
+    if (!body) return;
+    api<{ id: string }>('/chats/open', { method: 'POST', body })
       .then((r) => {
         void qc.invalidateQueries({ queryKey: ['chats'], exact: true });
         openThread(r.id);
       })
       .catch((e) => toast.error(e instanceof ApiError ? e.message : 'Не удалось открыть чат'));
-  }, [mentor, child, user.role, openThread, qc]);
+  }, [mentor, parent, child, user.role, openThread, qc]);
 
   const current = threads.data?.find((t) => t.id === threadId) ?? null;
 

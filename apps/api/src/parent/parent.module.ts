@@ -29,7 +29,8 @@ export class ParentController {
     return this.parent.children(a);
   }
 
-  @Roles(Role.PARENT, Role.ADMIN)
+  /** Also used by the mentor's student card (own students only, checked in the service). */
+  @Roles(Role.PARENT, Role.ADMIN, Role.MENTOR)
   @Get('children/:id/feed')
   feed(@Param('id', uuid) id: string, @Query() q: FeedQuery, @CurrentUser() a: Actor) {
     return this.parent.feed(a, id, q.before, q.limit);
@@ -41,7 +42,7 @@ export class ParentController {
     return this.parent.lesson(a, id, lessonId);
   }
 
-  @Roles(Role.PARENT, Role.ADMIN)
+  @Roles(Role.PARENT, Role.ADMIN, Role.MENTOR)
   @Get('children/:id/progress')
   progress(@Param('id', uuid) id: string, @CurrentUser() a: Actor) {
     return this.parent.progress(a, id);
