@@ -8,6 +8,7 @@ import { NativeSelect, SearchInput } from '@/components/ui/form';
 import { Badge, Card, Progress, Skeleton } from '@/components/ui/surface';
 import { GROUP_STATUS, scheduleLabel, type GroupStatus } from '@/lib/domain';
 import { relativeDay, time } from '@/lib/format';
+import { useBranchId } from '@/lib/branch';
 import { useCourses, useGroups } from '@/lib/queries';
 
 export default function GroupsPage() {
@@ -16,7 +17,8 @@ export default function GroupsPage() {
   const [q, setQ] = React.useState('');
   const [creating, setCreating] = React.useState(false);
   const courses = useCourses();
-  const groups = useGroups({ status: status === 'current' ? undefined : status, courseId: courseId || undefined });
+  const branchId = useBranchId(); // from the top bar
+  const groups = useGroups({ status: status === 'current' ? undefined : status, courseId: courseId || undefined, branchId: branchId || undefined });
 
   const items = (groups.data?.items ?? [])
     .filter((g) => (status === 'current' ? g.status !== 'archived' : true))

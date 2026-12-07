@@ -126,17 +126,31 @@ export class AnalyticsService {
       [from, to],
     );
     const closed = leads.won + leads.lost;
+    const money = await this.money(s);
     return {
       period: s.period,
       people,
       attendancePct: att.marked ? Math.round((att.present / att.marked) * 100) : null,
       leads: { ...leads, conversionPct: closed ? Math.round((leads.won / closed) * 100) : null },
-      money: await this.money(s),
+      money,
+      partners: await this.partners(s, money.profit),
       trend: await this.trend(s),
       directions: await this.directions(s),
       groups: await this.groupStats(s),
       attention: await this.attention(),
     };
+  }
+
+  /**
+   * Each partner's share of the month's net profit (Settings → Партнёры и доли).
+   * Only for the whole centre: a branch's or a group's profit is not what partners split. A loss pays nobody.
+   */
+  private async partners(s: Slice, profit: number) {
+    if (this.sliced(s)) return null;
+    const shares = await this.settings.get('partners.shares');
+    if (!shares.length) return null;
+    const base = Math.max(0, profit);
+    return shares.map((sh) => ({ ...sh, amount: Math.round((base * sh.percent) / 100) }));
   }
 
   /** Last 6 months: billed, paid, payroll, expenses, profit. */

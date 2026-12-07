@@ -138,9 +138,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       { id: 'a-logout', group: 'Действия', label: 'Выйти', icon: LogOut, keywords: 'выход', run: () => void logout().then(() => go('/login')) },
     );
 
-    const pages: Item[] = allItems(user.role)
-      .filter((i) => !i.to.endsWith('/ui-kit'))
-      .map((i) => ({ id: `p-${i.to}`, group: 'Разделы', label: i.label, icon: i.icon, run: () => go(i.to) }));
+    const pages: Item[] = allItems(user.role).map((i) => ({ id: `p-${i.to}`, group: 'Разделы', label: i.label, icon: i.icon, run: () => go(i.to) }));
 
     // sections and actions filter on every keystroke (Enter right after typing must hit them); only the student search is debounced
     const term = q.trim();

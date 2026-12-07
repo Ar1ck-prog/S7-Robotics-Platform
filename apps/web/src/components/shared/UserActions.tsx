@@ -47,18 +47,22 @@ export function AdminLimitMeter() {
 export function InviteUserDialog({ open, onOpenChange, role: fixedRole }: { open: boolean; onOpenChange: (v: boolean) => void; role?: Role }) {
   const invalidate = useInvalidateUsers();
   const limit = useAdminLimit();
-  const [form, setForm] = React.useState({ role: fixedRole ?? ('MENTOR' as Role), fullName: '', phone: '', email: '' });
+  const [form, setForm] = React.useState({ role: fixedRole ?? ('MENTOR' as Role), fullName: '', position: '', phone: '', email: '' });
   const [invite, setInvite] = React.useState<InviteItem[]>([]);
   const [error, setError] = React.useState<string | null>(null);
   React.useEffect(() => {
     if (open) {
-      setForm({ role: fixedRole ?? 'MENTOR', fullName: '', phone: '', email: '' });
+      setForm({ role: fixedRole ?? 'MENTOR', fullName: '', position: '', phone: '', email: '' });
       setError(null);
     }
   }, [open, fixedRole]);
   const adminFull = form.role === 'ADMIN' && limit.data && limit.data.current >= limit.data.max;
   const m = useMutation({
-    mutationFn: () => api<{ user: User; invite: InviteLink }>('/users', { method: 'POST', body: { ...form, email: form.email || undefined } }),
+    mutationFn: () =>
+      api<{ user: User; invite: InviteLink }>('/users', {
+        method: 'POST',
+        body: { ...form, email: form.email || undefined, position: form.role === 'PARENT' ? undefined : form.position.trim() || undefined },
+      }),
     onSuccess: (r) => {
       invalidate();
       onOpenChange(false);
@@ -101,6 +105,11 @@ export function InviteUserDialog({ open, onOpenChange, role: fixedRole }: { open
             <Field label="ФИО" htmlFor="u-name" required>
               <Input id="u-name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} autoFocus />
             </Field>
+            {form.role !== 'PARENT' && (
+              <Field label="Должность" htmlFor="u-position" hint="Видна рядом с именем: «Партнёр», «Ментор LEGO»…">
+                <Input id="u-position" value={form.position} maxLength={120} onChange={(e) => setForm({ ...form, position: e.target.value })} />
+              </Field>
+            )}
             <Field label="Телефон" htmlFor="u-phone" required hint="Это логин для входа">
               <Input
                 id="u-phone"
@@ -128,12 +137,14 @@ export function InviteUserDialog({ open, onOpenChange, role: fixedRole }: { open
 
 function EditUserDialog({ user, open, onOpenChange }: { user: User; open: boolean; onOpenChange: (v: boolean) => void }) {
   const invalidate = useInvalidateUsers();
-  const [form, setForm] = React.useState({ fullName: user.fullName, phone: user.phone, email: user.email ?? '' });
+  const initial = () => ({ fullName: user.fullName, position: user.position ?? '', phone: user.phone, email: user.email ?? '' });
+  const [form, setForm] = React.useState(initial);
   React.useEffect(() => {
-    if (open) setForm({ fullName: user.fullName, phone: user.phone, email: user.email ?? '' });
+    if (open) setForm(initial());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, user]);
   const m = useMutation({
-    mutationFn: () => api(`/users/${user.id}`, { method: 'PATCH', body: { ...form, email: form.email || undefined } }),
+    mutationFn: () => api(`/users/${user.id}`, { method: 'PATCH', body: { ...form, email: form.email || undefined, position: form.position.trim() || null } }),
     onSuccess: () => {
       invalidate();
       onOpenChange(false);
@@ -154,6 +165,11 @@ function EditUserDialog({ user, open, onOpenChange }: { user: User; open: boolea
           <Field label="ФИО">
             <Input value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
           </Field>
+          {user.role !== 'PARENT' && (
+            <Field label="Должность">
+              <Input value={form.position} maxLength={120} onChange={(e) => setForm({ ...form, position: e.target.value })} />
+            </Field>
+          )}
           <Field label="Телефон">
             <Input inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </Field>

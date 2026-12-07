@@ -15,6 +15,8 @@
     "db:seed": "ts-node src/database/seed/run-seed.ts",
     "db:reset": "npm run typeorm -- schema:drop && npm run db:migrate && npm run db:seed",
     "db:seed:prod": "node dist/database/seed/run-seed.js",
+    "db:center": "ts-node src/database/setup-center.ts",
+    "db:center:prod": "node dist/database/setup-center.js",
     "test": "jest --config jest.config.js",
     "test:e2e": "jest --config test/jest-e2e.config.js --runInBand"
   },

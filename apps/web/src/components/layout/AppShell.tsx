@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Bell, ChevronsLeft, ChevronsRight, LogOut, Menu as MenuIcon, Moon, MoreHorizontal, Search, Sun, User as UserIcon } from 'lucide-react';
+import { Bell, Building2, ChevronsLeft, ChevronsRight, LogOut, Menu as MenuIcon, Moon, MoreHorizontal, Search, Sun, User as UserIcon } from 'lucide-react';
 import * as React from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Logo, LogoMark } from '@/components/brand/Logo';
@@ -8,6 +8,8 @@ import { Dialog, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrig
 import { Avatar } from '@/components/ui/surface';
 import { api } from '@/lib/api';
 import { useAuth, useUser } from '@/lib/auth';
+import { setBranchId, useBranchId } from '@/lib/branch';
+import { useBranches } from '@/lib/queries';
 import { useRealtime } from '@/lib/realtime';
 import { useTheme } from '@/lib/theme';
 import { ROLE_LABEL } from '@/lib/types';
@@ -99,14 +101,14 @@ function ProfileMenu() {
           <Avatar name={user.fullName} size={34} />
           <div className="hidden text-left leading-tight lg:block">
             <div className="max-w-40 truncate text-sm font-bold">{user.fullName}</div>
-            <div className="text-xs text-fg-subtle">{ROLE_LABEL[user.role]}</div>
+            <div className="max-w-40 truncate text-xs text-fg-subtle">{user.position || ROLE_LABEL[user.role]}</div>
           </div>
         </button>
       </MenuTrigger>
       <MenuContent className="w-60">
         <MenuLabel>
           <div className="truncate text-sm font-bold text-fg">{user.fullName}</div>
-          <div className="font-medium">{ROLE_LABEL[user.role]}</div>
+          <div className="font-medium">{user.position || ROLE_LABEL[user.role]}</div>
         </MenuLabel>
         <MenuSeparator />
         <MenuItem onSelect={() => navigate('/profile')}>
@@ -121,6 +123,33 @@ function ProfileMenu() {
         </MenuItem>
       </MenuContent>
     </Menu>
+  );
+}
+
+/** Admins with more than one branch pick the one they work in; pages filter by it. */
+function BranchSwitcher() {
+  const branches = useBranches();
+  const id = useBranchId();
+  const active = (branches.data ?? []).filter((b) => b.isActive);
+  if (active.length < 2) return null;
+  return (
+    <label className="relative flex h-10 min-w-0 shrink items-center gap-2 rounded-xl border border-line bg-surface pl-2.5 pr-1 text-sm shadow-xs transition-colors hover:border-line-strong focus-within:ring-2 focus-within:ring-ring">
+      <Building2 className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+      <span className="sr-only">Филиал</span>
+      <select
+        value={id}
+        onChange={(e) => setBranchId(e.target.value)}
+        className="h-full min-w-0 max-w-28 cursor-pointer truncate bg-transparent pr-1 font-semibold text-fg outline-none sm:max-w-52"
+        data-testid="branch-switcher"
+      >
+        <option value="">Все филиалы</option>
+        {active.map((b) => (
+          <option key={b.id} value={b.id}>
+            {b.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -147,7 +176,8 @@ function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
           <span className="flex-1 truncate">{user.role === 'ADMIN' ? 'Поиск ученика, раздела, действия…' : 'Поиск раздела или действия…'}</span>
           <kbd className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold">{PALETTE_SHORTCUT}</kbd>
         </button>
-        <div className="ml-auto flex items-center gap-1 sm:gap-2">
+        <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+          {user.role === 'ADMIN' && <BranchSwitcher />}
           <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setPaletteOpen(true)} aria-label="Поиск и команды">
             <Search className="size-5" />
           </Button>

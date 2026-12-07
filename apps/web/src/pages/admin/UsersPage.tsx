@@ -89,7 +89,10 @@ export default function UsersPage() {
                           </div>
                         </div>
                       </Td>
-                      <Td>{ROLE_LABEL[u.role]}</Td>
+                      <Td>
+                        {ROLE_LABEL[u.role]}
+                        {u.position && <div className="max-w-56 truncate text-xs text-fg-subtle">{u.position}</div>}
+                      </Td>
                       <Td>
                         <Badge size="sm" tone={STATUS_TONE[u.status]} dot>
                           {STATUS_LABEL[u.status]}
@@ -110,8 +113,8 @@ export default function UsersPage() {
                   <Avatar name={u.fullName} size={40} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold">{u.fullName}</div>
-                    <div className="flex items-center gap-2 text-[13px] text-fg-subtle">
-                      {ROLE_LABEL[u.role]}
+                    <div className="flex min-w-0 items-center gap-2 text-[13px] text-fg-subtle">
+                      <span className="truncate">{u.position || ROLE_LABEL[u.role]}</span>
                       <Badge size="sm" tone={STATUS_TONE[u.status]}>
                         {STATUS_LABEL[u.status]}
                       </Badge>

@@ -141,6 +141,8 @@ export class StudentQuery extends PageQuery {
   @IsOptional() @IsUUID() groupId?: string;
   @IsOptional() @IsUUID() courseId?: string;
   @IsOptional() @IsUUID() parentId?: string;
+  /** children currently in a group of this branch */
+  @IsOptional() @IsUUID() branchId?: string;
 }
 
 export class LessonQuery {

@@ -66,7 +66,10 @@ export default function ProfilePage() {
               <Avatar name={user.fullName} size={64} />
               <div>
                 <div className="text-lg font-bold">{user.fullName}</div>
-                <div className="text-sm text-fg-subtle">{ROLE_LABEL[user.role]}</div>
+                <div className="text-sm text-fg-subtle">
+                  {ROLE_LABEL[user.role]}
+                  {user.position && ` · ${user.position}`}
+                </div>
               </div>
             </CardBody>
           </Card>

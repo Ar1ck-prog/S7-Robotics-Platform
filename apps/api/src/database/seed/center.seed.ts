@@ -12,7 +12,10 @@ import {
   StudentStatus,
 } from '../../center/center.entities';
 import { addDays, isoWeekday, zonedToUtc } from '../../common/time';
+import { Setting } from '../../settings/setting.entity';
+import type { PartnerShare } from '../../settings/settings.defaults';
 import { Role, User, UserStatus } from '../../users/user.entity';
+import { CENTER_BRANCHES, CENTER_PARTNERS } from '../center-data';
 import { BOY_NAMES, FATHER_NAMES, femaleSurname, GIRL_NAMES, MOTHER_NAMES, SCHOOLS, SURNAMES } from './names';
 import type { SeedContext } from './seed-context';
 
@@ -24,7 +27,7 @@ export const DEMO_PHONES = {
 
 const pad = (n: number, w: number) => String(n).padStart(w, '0');
 
-/** Users: 3 admins, 4 mentors, 35 parents (a few still invited, without password). */
+/** Users: the 5 real administrators (demo phones), 4 mentors, 35 parents (a few still invited, without password). */
 export async function seedUsers(ctx: SeedContext, passwordHash: string) {
   const repo = ctx.ds.getRepository(User);
   const mk = (role: Role, fullName: string, phone: string, active = true, email: string | null = null) =>
@@ -39,12 +42,23 @@ export async function seedUsers(ctx: SeedContext, passwordHash: string) {
       lastLoginAt: active ? new Date(Date.now() - ctx.r.int(1, 72) * 3600_000) : null,
     });
 
-  const adminNames = ['Мадина Сарсенова', 'Арман Есенов', 'Ольга Ким'];
-  for (let i = 0; i < 3; i++) {
+  const adminPartners = CENTER_PARTNERS.filter((p) => p.admin);
+  for (let i = 0; i < adminPartners.length; i++) {
+    const { fullName, position } = adminPartners[i];
     const phone = `+7701000000${i + 1}`;
     const existing = await repo.findOne({ where: { phone } });
-    ctx.admins.push(existing ?? (await repo.save(mk(Role.ADMIN, adminNames[i], phone, true, `admin${i + 1}@s7.demo`))));
+    // an admin created by BOOTSTRAP_ADMIN_* keeps its password, but gets the real name
+    const admin = existing ? Object.assign(existing, { fullName, position }) : mk(Role.ADMIN, fullName, phone, true, `admin${i + 1}@s7.demo`);
+    admin.position = position;
+    ctx.admins.push(await repo.save(admin));
   }
+  // shares of the net profit, linked to the admin accounts by name
+  const shares: PartnerShare[] = CENTER_PARTNERS.map((p) => ({
+    name: p.fullName,
+    userId: ctx.admins.find((a) => a.fullName === p.fullName)?.id ?? null,
+    percent: p.percent,
+  }));
+  await ctx.ds.getRepository(Setting).save({ key: 'partners.shares', value: shares, updatedById: null });
   const mentorNames = ['Даурен Касымов', 'Алия Нурланова', 'Сергей Петров', 'Тимур Ахметов'];
   ctx.mentors = await repo.save(mentorNames.map((n, i) => mk(Role.MENTOR, n, `+7702000000${i + 1}`, true, `mentor${i + 1}@s7.demo`)));
 
@@ -59,14 +73,11 @@ export async function seedUsers(ctx: SeedContext, passwordHash: string) {
   ctx.parents = await repo.save(parents);
 }
 
-/** 1 branch, 3 courses, 6 groups with a weekly schedule. */
+/** The 4 real branches, 3 courses, 6 groups spread over the branches, with a weekly schedule. */
 export async function seedCenter(ctx: SeedContext) {
-  const branch = await ctx.ds.getRepository(Branch).save({
-    name: 'Главный филиал',
-    address: 'Адрес уточняется',
-    phone: '+77010000000',
-    isActive: true,
-  });
+  const branches = await ctx.ds.getRepository(Branch).save(CENTER_BRANCHES.map((b) => ({ name: b.name, address: b.address, phone: null, isActive: true })));
+  // which branch each group (in the order of `defs`) meets in
+  const groupBranch = [0, 1, 0, 2, 1, 3];
   ctx.courses = await ctx.ds.getRepository(Course).save([
     {
       name: 'LEGO A',
@@ -147,10 +158,10 @@ export async function seedCenter(ctx: SeedContext) {
     ['Arduino · Сб 12:00', ard, m4, [{ weekday: 6, startTime: '12:00', durationMin: 120 }], '3'],
   ];
   ctx.groups = await ctx.ds.getRepository(Group).save(
-    defs.map(([name, course, mentor, schedule, room]) => ({
+    defs.map(([name, course, mentor, schedule, room], i) => ({
       name,
       courseId: course.id,
-      branchId: branch.id,
+      branchId: branches[groupBranch[i]].id,
       mentorId: mentor.id,
       schedule,
       room,

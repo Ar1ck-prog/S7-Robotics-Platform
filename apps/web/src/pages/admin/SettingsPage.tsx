@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, Building2, Calculator, GraduationCap, Plus, RotateCcw, ShieldCheck, Sparkles, Wallet, X } from 'lucide-react';
+import { BellRing, Building2, Calculator, GraduationCap, Handshake, Plus, RotateCcw, ShieldCheck, Sparkles, Wallet, X } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -7,13 +7,16 @@ import { ErrorState, PageHeader } from '@/components/ui/data';
 import { Field, Input, NativeSelect, Switch, Textarea } from '@/components/ui/form';
 import { Card, CardBody, CardHeader, Skeleton } from '@/components/ui/surface';
 import { useAi } from '@/lib/ai';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, type Page } from '@/lib/api';
+import type { User } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 type Settings = Record<string, unknown>;
 type Requisites = { legalName: string; bin: string; bank: string; iban: string; kaspiPhone: string; address: string; phone: string };
 
 const SECTIONS = [
   { id: 'center', label: 'Центр и реквизиты', icon: Building2 },
+  { id: 'partners', label: 'Партнёры и доли', icon: Handshake },
   { id: 'payments', label: 'Оплата', icon: Wallet },
   { id: 'recalc', label: 'Перерасчёты', icon: Calculator },
   { id: 'lessons', label: 'Занятия и методика', icon: GraduationCap },
@@ -115,6 +118,15 @@ export default function SettingsPage() {
             <Field label="Адрес" className="sm:col-span-2">
               <Input value={req.address} onChange={(e) => setReq({ address: e.target.value })} />
             </Field>
+          </Section>
+
+          <Section
+            id="partners"
+            title="Партнёры и доли"
+            description="Доля каждого партнёра от чистой прибыли центра. На дашборде видно, сколько это в деньгах за месяц."
+            icon={<Handshake />}
+          >
+            <PartnersEditor value={v<PartnerShare[]>('partners.shares') ?? []} onChange={set('partners.shares')} />
           </Section>
 
           <Section id="payments" title="Оплата" description="Срок оплаты, напоминания и как платить." icon={<Wallet />}>
@@ -248,6 +260,70 @@ export default function SettingsPage() {
             </div>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+type PartnerShare = { name: string; userId: string | null; percent: number };
+
+/** Rows of «who · account · %», with the running total; the server refuses more than 100%. */
+function PartnersEditor({ value, onChange }: { value: PartnerShare[]; onChange: (v: PartnerShare[]) => void }) {
+  const admins = useQuery({
+    queryKey: ['users', { role: 'ADMIN' }],
+    queryFn: () => api<Page<User>>('/users', { query: { role: 'ADMIN', pageSize: 50 } }),
+    staleTime: 60_000,
+  });
+  const total = value.reduce((s, p) => s + (Number(p.percent) || 0), 0);
+  const patch = (i: number, p: Partial<PartnerShare>) => onChange(value.map((row, j) => (j === i ? { ...row, ...p } : row)));
+  return (
+    <div className="grid gap-3 sm:col-span-2">
+      {value.map((row, i) => (
+        <div key={i} className="grid grid-cols-[minmax(0,1fr)_5.5rem_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_6rem_auto]">
+          <Field label={i === 0 ? 'Партнёр' : undefined}>
+            <Input value={row.name} onChange={(e) => patch(i, { name: e.target.value })} placeholder="Имя Фамилия" aria-label="Партнёр" />
+          </Field>
+          <Field label={i === 0 ? 'Аккаунт' : undefined} className="col-span-3 row-start-2 sm:col-span-1 sm:row-start-auto">
+            <NativeSelect
+              value={row.userId ?? ''}
+              aria-label="Аккаунт администратора"
+              onChange={(e) => {
+                const u = admins.data?.items.find((a) => a.id === e.target.value);
+                patch(i, { userId: u?.id ?? null, ...(u && !row.name.trim() ? { name: u.fullName } : {}) });
+              }}
+            >
+              <option value="">Без аккаунта</option>
+              {admins.data?.items.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.fullName}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label={i === 0 ? 'Доля, %' : undefined}>
+            <Input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={100}
+              step={0.5}
+              value={String(row.percent)}
+              onChange={(e) => patch(i, { percent: Number(e.target.value) })}
+              aria-label="Доля, %"
+            />
+          </Field>
+          <Button variant="ghost" size="icon" aria-label={`Убрать ${row.name || 'партнёра'}`} onClick={() => onChange(value.filter((_, j) => j !== i))}>
+            <X />
+          </Button>
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button variant="secondary" size="sm" onClick={() => onChange([...value, { name: '', userId: null, percent: 0 }])}>
+          <Plus /> Добавить партнёра
+        </Button>
+        <span className={cn('tabular text-sm font-semibold', total > 100 ? 'text-danger' : total === 100 ? 'text-success' : 'text-fg-muted')} role="status">
+          Итого {total}%{total > 100 ? ' — больше 100%' : total < 100 ? ` · свободно ${100 - total}%` : ''}
+        </span>
       </div>
     </div>
   );

@@ -5,6 +5,9 @@ export interface User {
   id: string;
   role: Role;
   fullName: string;
+  /** job title, e.g. «Генеральный директор (CEO)» */
+  position?: string | null;
+  locale?: string;
   phone: string;
   email: string | null;
   status: UserStatus;

@@ -10,6 +10,7 @@ import { Avatar, Badge, Card } from '@/components/ui/surface';
 import { api, type Page } from '@/lib/api';
 import { RELATION, STUDENT_STATUS, type Student, type StudentStatus } from '@/lib/domain';
 import { age, phone, yearsLabel } from '@/lib/format';
+import { useBranchId } from '@/lib/branch';
 import { useGroups } from '@/lib/queries';
 
 function useDebounced<T>(value: T, ms = 300) {
@@ -30,7 +31,8 @@ export default function StudentsPage() {
   const [page, setPage] = React.useState(1);
   const [creating, setCreating] = React.useState(false);
   const dq = useDebounced(q);
-  const groups = useGroups();
+  const branchId = useBranchId(); // from the top bar
+  const groups = useGroups({ branchId: branchId || undefined });
 
   React.useEffect(() => setQ(params.get('q') ?? ''), [params]);
   // «Добавить ученика» from the command palette
@@ -40,11 +42,14 @@ export default function StudentsPage() {
       setParams({}, { replace: true });
     }
   }, [params, setParams]);
-  React.useEffect(() => setPage(1), [dq, status, groupId]);
+  React.useEffect(() => setPage(1), [dq, status, groupId, branchId]);
 
   const query = useQuery({
-    queryKey: ['students', { dq, status, groupId, page }],
-    queryFn: () => api<Page<Student>>('/students', { query: { q: dq, status: status === 'all' ? undefined : status, groupId, page, pageSize: 25 } }),
+    queryKey: ['students', { dq, status, groupId, branchId, page }],
+    queryFn: () =>
+      api<Page<Student>>('/students', {
+        query: { q: dq, status: status === 'all' ? undefined : status, groupId, branchId: branchId || undefined, page, pageSize: 25 },
+      }),
     placeholderData: keepPreviousData,
   });
 

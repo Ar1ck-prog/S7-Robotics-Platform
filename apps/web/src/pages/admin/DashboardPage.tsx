@@ -27,8 +27,9 @@ import { MonthPicker } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { ErrorState, PageHeader, Segmented, StatTile } from '@/components/ui/data';
 import { NativeSelect } from '@/components/ui/form';
-import { Card, Progress, Skeleton } from '@/components/ui/surface';
+import { Avatar, Card, Progress, Skeleton } from '@/components/ui/surface';
 import { api } from '@/lib/api';
+import { useBranchId } from '@/lib/branch';
 import { currentPeriod, monthLabel } from '@/lib/finance';
 import { date, money, phone, shortDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -38,6 +39,8 @@ interface Dashboard {
   people: { students: number; groups: number; mentors: number; newStudents: number; leftStudents: number };
   attendancePct: number | null;
   leads: { created: number; won: number; lost: number; open: number; conversionPct: number | null };
+  /** shares of the net profit; null when sliced by branch/group or when no partners are set */
+  partners: { name: string; userId: string | null; percent: number; amount: number }[] | null;
   money: {
     billed: number;
     paid: number;
@@ -96,7 +99,10 @@ const SERIES = [
 
 export default function DashboardPage() {
   const [period, setPeriod] = React.useState(currentPeriod());
-  const [slice, setSlice] = React.useState({ branchId: '', direction: '', groupId: '', mentorId: '' });
+  // the branch comes from the switcher in the top bar
+  const branchId = useBranchId();
+  const [local, setSlice] = React.useState({ direction: '', groupId: '', mentorId: '' });
+  const slice = React.useMemo(() => ({ ...local, branchId }), [local, branchId]);
   const filters = useQuery({ queryKey: ['dashboard', 'filters'], queryFn: () => api<Filters>('/dashboard/filters'), staleTime: 300_000 });
   const q = useQuery({
     queryKey: ['dashboard', period, slice],
@@ -105,7 +111,7 @@ export default function DashboardPage() {
   });
   const d = q.data;
   const sliced = Object.values(slice).some(Boolean);
-  const set = (k: keyof typeof slice, v: string) => setSlice((s) => ({ ...s, [k]: v }));
+  const set = (k: keyof typeof local, v: string) => setSlice((s) => ({ ...s, [k]: v }));
 
   return (
     <>
@@ -119,16 +125,6 @@ export default function DashboardPage() {
 
       {/* slices: one row above the charts */}
       <div className="mb-5 grid grid-cols-2 gap-2 md:flex md:flex-wrap md:items-center">
-        {(filters.data?.branches.length ?? 0) > 1 && (
-          <NativeSelect value={slice.branchId} onChange={(e) => set('branchId', e.target.value)} className="md:w-44" aria-label="Филиал">
-            <option value="">Все филиалы</option>
-            {filters.data!.branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
         <NativeSelect value={slice.direction} onChange={(e) => set('direction', e.target.value)} className="md:w-44" aria-label="Направление">
           <option value="">Все направления</option>
           {filters.data?.directions.map((x) => (
@@ -151,8 +147,8 @@ export default function DashboardPage() {
             </option>
           ))}
         </NativeSelect>
-        {sliced && (
-          <Button variant="ghost" size="sm" onClick={() => setSlice({ branchId: '', direction: '', groupId: '', mentorId: '' })}>
+        {Object.values(local).some(Boolean) && (
+          <Button variant="ghost" size="sm" onClick={() => setSlice({ direction: '', groupId: '', mentorId: '' })}>
             Сбросить
           </Button>
         )}
@@ -234,6 +230,7 @@ export default function DashboardPage() {
             <DirectionsCard rows={d.directions} />
           </div>
 
+          {d.partners && <PartnersCard partners={d.partners} profit={d.money.profit} />}
           <GroupsCard groups={d.groups} />
           <Attention a={d.attention} />
         </div>
@@ -376,6 +373,47 @@ function DirectionsCard({ rows }: { rows: Dashboard['directions'] }) {
           </li>
         ))}
         {rows.length === 0 && <li className="text-sm text-fg-subtle">Нет данных</li>}
+      </ul>
+    </Card>
+  );
+}
+
+/* ---------------- partners: shares of the net profit ---------------- */
+
+function PartnersCard({ partners, profit }: { partners: NonNullable<Dashboard['partners']>; profit: number }) {
+  const total = partners.reduce((s, p) => s + p.percent, 0);
+  return (
+    <Card className="p-4 sm:p-5" data-testid="partners-card">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div>
+          <h2 className="text-[15px] font-bold text-fg">Доли партнёров</h2>
+          <p className="text-xs text-fg-subtle">
+            {profit > 0 ? `от чистой прибыли ${money(profit)} за месяц` : 'Прибыли за месяц нет — распределять нечего'}
+            {total < 100 && ` · не распределено ${100 - total}%`}
+          </p>
+        </div>
+        <Link to="/admin/settings#partners" className="text-xs font-semibold text-primary hover:underline">
+          Изменить доли
+        </Link>
+      </div>
+      <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
+        {partners.map((p, i) => (
+          <li key={`${p.name}-${i}`} className="flex items-center gap-3">
+            <Avatar name={p.name} size={36} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="min-w-0 truncate font-semibold text-fg" title={p.name}>
+                  {p.name}
+                </span>
+                <span className="tabular shrink-0 text-fg-muted">{p.percent}%</span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2" aria-hidden>
+                <div className="h-full rounded-r-[4px] bg-[var(--viz-2)]" style={{ width: `${p.percent}%` }} />
+              </div>
+              <div className="tabular mt-1 text-sm font-bold text-fg">{money(p.amount)}</div>
+            </div>
+          </li>
+        ))}
       </ul>
     </Card>
   );
