@@ -10,21 +10,28 @@
  *    An admin already there with the same name only gets the phone (and keeps the password).
  *    Others are created as «приглашён» without a password; then in Пользователи press «Пригласить снова»
  *    and send the link, or the person signs in by an SMS/Telegram code.
+ * 4. Creates the courses (A · WeDo, B · SPIKE), their methodology programs (WeDo: empty lessons 1…96),
+ *    the mentors and the 6 groups from center-data.ts, matched by name. Mentor phones come from
+ *    center.local.json «mentors»; without one a mentor gets a placeholder +7 000 000 00 0N (status «приглашён»)
+ *    to be replaced in Пользователи. New groups go to the first branch with no schedule — set both in «Группы».
+ *    Run `npm run db:clean-demo -- --yes` first to drop the demo data.
  */
 import 'reflect-metadata';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { Branch } from '../center/center.entities';
+import { Branch, Course, Group, GroupStatus } from '../center/center.entities';
+import { MethodologyLesson, Program } from '../methodology/methodology.entities';
 import { normalizePhone } from '../common/phone';
 import { Setting } from '../settings/setting.entity';
 import type { PartnerShare } from '../settings/settings.defaults';
 import { Role, User, UserStatus } from '../users/user.entity';
-import { CENTER_BRANCHES, CENTER_PARTNERS } from './center-data';
+import { CENTER_BRANCHES, CENTER_COURSES, CENTER_GROUPS, CENTER_MENTORS, CENTER_PARTNERS } from './center-data';
 import { buildDataSourceOptions } from './data-source';
 
 interface LocalFile {
   admins?: { fullName: string; phone: string; position?: string }[];
+  mentors?: { fullName: string; phone: string }[];
 }
 
 async function main() {
@@ -76,6 +83,69 @@ async function main() {
         }));
         await settings.save({ key: 'partners.shares', value: shares, updatedById: null });
         console.log(`[center] partner shares set: ${shares.map((s) => `${s.name} ${s.percent}%`).join(', ')}`);
+      }
+
+      // 4. courses → programs → mentors → groups
+      const courses = m.getRepository(Course);
+      const programs = m.getRepository(Program);
+      const lessons = m.getRepository(MethodologyLesson);
+      const courseOf = new Map<string, Course>();
+      const programOf = new Map<string, Program>();
+      for (const c of CENTER_COURSES) {
+        let course = await courses.findOne({ where: { name: c.name } });
+        if (!course) {
+          course = await courses.save(courses.create({ name: c.name, direction: c.direction, level: c.level, color: c.color, isActive: true }));
+          console.log(`[center] course created: ${c.name}`);
+        }
+        let program = await programs.findOne({ where: { name: c.program } });
+        if (!program) {
+          program = await programs.save(programs.create({ name: c.program, courseId: course.id, isActive: true }));
+          console.log(`[center] program created: ${c.program}`);
+        }
+        const programId = program.id;
+        if (c.lessons > 0 && (await lessons.count({ where: { programId } })) === 0) {
+          await lessons.save(Array.from({ length: c.lessons }, (_, i) => lessons.create({ programId, number: i + 1, topic: `Урок ${i + 1}` })));
+          console.log(`[center] ${c.program}: ${c.lessons} empty lessons created`);
+        }
+        if (!course.defaultProgramId) await courses.update(course.id, { defaultProgramId: programId });
+        courseOf.set(c.key, course);
+        programOf.set(c.key, program);
+      }
+
+      const mentorOf = new Map<string, User>();
+      for (const [i, mt] of CENTER_MENTORS.entries()) {
+        let mentor = await users.findOne({ where: { role: Role.MENTOR, fullName: mt.fullName } });
+        const given = normalizePhone(local.mentors?.find((x) => x.fullName === mt.fullName)?.phone);
+        if (!mentor) {
+          const phone = given ?? `+7000000000${i + 1}`;
+          if (await users.findOne({ where: { phone } })) throw new Error(`${phone} is already taken (mentor ${mt.fullName})`);
+          mentor = await users.save(users.create({ role: Role.MENTOR, fullName: mt.fullName, phone, status: UserStatus.INVITED }));
+          console.log(`[center] mentor created: ${mt.fullName}${given ? '' : ' (placeholder phone — set the real one in Пользователи)'}`);
+        } else if (given && mentor.phone !== given) {
+          await users.save(Object.assign(mentor, { phone: given }));
+          console.log(`[center] mentor phone set: ${mt.fullName}`);
+        }
+        mentorOf.set(mt.course, mentor);
+      }
+
+      const firstBranch = await branches.findOne({ where: { name: CENTER_BRANCHES[0].name } });
+      if (!firstBranch) throw new Error('no branch to put the groups in');
+      const groups = m.getRepository(Group);
+      for (const g of CENTER_GROUPS) {
+        if (await groups.findOne({ where: { name: g.name } })) continue;
+        await groups.save(
+          groups.create({
+            name: g.name,
+            courseId: courseOf.get(g.course)!.id,
+            branchId: firstBranch.id,
+            mentorId: mentorOf.get(g.course)?.id ?? null,
+            programId: programOf.get(g.course)!.id,
+            programStartNumber: 1,
+            schedule: [],
+            status: GroupStatus.ACTIVE,
+          }),
+        );
+        console.log(`[center] group created: ${g.name}`);
       }
     });
     console.log('[center] done');

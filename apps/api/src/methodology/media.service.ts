@@ -139,13 +139,14 @@ export class MediaService {
     return this.storage.getObject(`${m[0].output_prefix}/hls/${t.f}`);
   }
 
-  /** Personal watermark: a diagonal tiled pattern plus a clear footer line. */
+  /** Personal watermark: a diagonal tiled pattern, the centre's name (Settings → center.name) on top, and a clear footer line. */
   async watermark(src: Buffer, actor: Actor) {
     const img = sharp(src);
     const meta = await img.metadata();
     const w = meta.width ?? 1600;
     const h = meta.height ?? 900;
     const template = await this.settings.get('methodology.watermarkTemplate');
+    const brand = esc((await this.settings.get('center.name')) || 'S7 Robotics');
     const now = new Intl.DateTimeFormat('ru-RU', { timeZone: 'Asia/Almaty', dateStyle: 'short', timeStyle: 'short' }).format(new Date());
     const text = esc(template.replace('{name}', actor.fullName).replace('{phone}', actor.phone).replace('{datetime}', now));
     const fs = Math.max(14, Math.round(w / 70));
@@ -159,8 +160,10 @@ export class MediaService {
     </pattern>
   </defs>
   <rect width="100%" height="100%" fill="url(#wm)"/>
+  <rect x="${fs * 0.8}" y="${fs * 0.8}" width="${Math.round(fs * 1.3 * brand.length * 0.54 + fs * 1.6)}" height="${fs * 2.2}" rx="${fs * 0.5}" fill="#000" fill-opacity="0.45"/>
+  <text x="${fs * 1.6}" y="${fs * 2.35}" font-family="DejaVu Sans, Arial, sans-serif" font-size="${Math.round(fs * 1.3)}" font-weight="700" fill="#fff" fill-opacity="0.95">${brand}</text>
   <rect x="0" y="${h - fs * 2}" width="${w}" height="${fs * 2}" fill="#000" fill-opacity="0.35"/>
-  <text x="${w - fs}" y="${h - fs * 0.65}" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="${Math.round(fs * 0.85)}" fill="#fff" fill-opacity="0.9">S7 Robotics · ${text}</text>
+  <text x="${w - fs}" y="${h - fs * 0.65}" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="${Math.round(fs * 0.85)}" fill="#fff" fill-opacity="0.9">${brand} · ${text}</text>
 </svg>`;
     return img
       .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])

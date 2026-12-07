@@ -30,3 +30,36 @@ export const CENTER_PARTNERS: CenterPartner[] = [
   // the owner of this share was not named; rename it in Settings → Партнёры
   { fullName: 'Партнёр (не указан)', position: 'Партнёр', percent: 25, admin: false },
 ];
+
+/**
+ * Courses, their methodology and groups (used by `npm run db:center`, not by the demo seed).
+ * A groups work on LEGO WeDo, B groups on LEGO SPIKE. Group branches and schedules are set later in «Группы».
+ */
+export const CENTER_COURSES = [
+  {
+    key: 'A',
+    name: 'LEGO A · WeDo',
+    direction: 'LEGO',
+    level: 'A',
+    color: '#22A06B',
+    program: 'LEGO WeDo',
+    // empty lessons «Урок 1…96» are created; topics and presentations are filled in «Методика»
+    lessons: 96,
+  },
+  { key: 'B', name: 'LEGO B · SPIKE', direction: 'LEGO', level: 'B', color: '#1E9BE6', program: 'LEGO SPIKE', lessons: 0 },
+] as const;
+
+/** Mentors by first name (surnames and phones come later: Пользователи → edit). */
+export const CENTER_MENTORS = [
+  { fullName: 'Аружан', course: 'A' },
+  { fullName: 'Расул', course: 'B' },
+] as const;
+
+export const CENTER_GROUPS = [
+  { name: 'A1 · WeDo', course: 'A' },
+  { name: 'A2 · WeDo', course: 'A' },
+  { name: 'B1 · SPIKE', course: 'B' },
+  { name: 'B2 · SPIKE', course: 'B' },
+  { name: 'B3 · SPIKE', course: 'B' },
+  { name: 'B4 · SPIKE', course: 'B' },
+] as const;
