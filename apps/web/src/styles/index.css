@@ -221,3 +221,10 @@
     display: none !important;
   }
 }
+
+/* methodology must not be printed or saved through the print dialog */
+@media print {
+  .protected {
+    display: none !important;
+  }
+}

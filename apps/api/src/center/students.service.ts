@@ -43,13 +43,18 @@ export class StudentsService {
     const { skip, take, page, pageSize } = pageArgs(q);
     const qb = this.withRelations().orderBy('s.fullName', 'ASC').skip(skip).take(take);
     if (q.status) qb.andWhere('s.status = :status', { status: q.status });
-    if (q.groupId) qb.andWhere('EXISTS (SELECT 1 FROM group_enrollments x WHERE x.student_id = s.id AND x.group_id = :gid AND x.end_date IS NULL AND x.deleted_at IS NULL)', { gid: q.groupId });
+    if (q.groupId)
+      qb.andWhere(
+        'EXISTS (SELECT 1 FROM group_enrollments x WHERE x.student_id = s.id AND x.group_id = :gid AND x.end_date IS NULL AND x.deleted_at IS NULL)',
+        { gid: q.groupId },
+      );
     if (q.courseId)
       qb.andWhere(
         'EXISTS (SELECT 1 FROM group_enrollments x JOIN groups xg ON xg.id = x.group_id WHERE x.student_id = s.id AND xg.course_id = :cid AND x.end_date IS NULL AND x.deleted_at IS NULL)',
         { cid: q.courseId },
       );
-    if (q.parentId) qb.andWhere('EXISTS (SELECT 1 FROM parent_students x WHERE x.student_id = s.id AND x.parent_id = :pid AND x.deleted_at IS NULL)', { pid: q.parentId });
+    if (q.parentId)
+      qb.andWhere('EXISTS (SELECT 1 FROM parent_students x WHERE x.student_id = s.id AND x.parent_id = :pid AND x.deleted_at IS NULL)', { pid: q.parentId });
     const term = likeTerm(q.q);
     if (term) {
       const digits = q.q!.replace(/\D/g, '');

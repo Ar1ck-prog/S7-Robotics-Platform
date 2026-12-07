@@ -54,9 +54,7 @@ export class UsersService {
     await this.assertUnique(phone, email);
     if (dto.role === Role.ADMIN) await this.adminLimit.assertCanActivate();
 
-    const user = await this.users.save(
-      this.users.create({ role: dto.role, fullName: dto.fullName.trim(), phone, email, status: UserStatus.INVITED }),
-    );
+    const user = await this.users.save(this.users.create({ role: dto.role, fullName: dto.fullName.trim(), phone, email, status: UserStatus.INVITED }));
     await this.audit.log(actor, 'user.create', 'user', user.id, { role: user.role, fullName: user.fullName, phone });
     const invite = await this.auth.issueInvite(user.id, InvitePurpose.INVITE, actor);
     return { user: toPublicUser(user), invite };

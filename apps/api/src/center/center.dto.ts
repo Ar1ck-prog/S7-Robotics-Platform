@@ -57,7 +57,10 @@ export class CreateGroupDto {
   @ApiPropertyOptional({ description: 'Программа методики для группы' }) @IsOptional() @IsUUID() programId?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) programStartNumber?: number;
   @ApiProperty({ type: [ScheduleSlotDto] })
-  @IsArray() @ArrayMaxSize(14) @ValidateNested({ each: true }) @Type(() => ScheduleSlotDto)
+  @IsArray()
+  @ArrayMaxSize(14)
+  @ValidateNested({ each: true })
+  @Type(() => ScheduleSlotDto)
   schedule: ScheduleSlotDto[];
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(60) room?: string;
   @ApiPropertyOptional() @IsOptional() @IsInt() @Min(1) @Max(100) capacity?: number;
@@ -95,7 +98,9 @@ export class GenerateLessonsDto {
   @ApiProperty({ example: '2026-12-01' }) @IsDateString() from: string;
   @ApiProperty({ example: '2027-05-31' }) @IsDateString() to: string;
   @ApiPropertyOptional({ description: 'Удалить будущие запланированные занятия без отметок и пересоздать по новому расписанию' })
-  @IsOptional() @IsBoolean() replaceFuturePlanned?: boolean;
+  @IsOptional()
+  @IsBoolean()
+  replaceFuturePlanned?: boolean;
 }
 
 export class NewParentDto {
@@ -113,7 +118,11 @@ export class CreateStudentDto {
   @ApiPropertyOptional() @IsOptional() @IsString() notes?: string;
   @ApiPropertyOptional({ enum: StudentStatus }) @IsOptional() @IsEnum(StudentStatus) status?: StudentStatus;
   @ApiPropertyOptional({ type: [NewParentDto] })
-  @IsOptional() @IsArray() @ArrayMaxSize(4) @ValidateNested({ each: true }) @Type(() => NewParentDto)
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(4)
+  @ValidateNested({ each: true })
+  @Type(() => NewParentDto)
   parents?: NewParentDto[];
   @ApiPropertyOptional() @IsOptional() @IsUUID() groupId?: string;
 }

@@ -182,7 +182,10 @@ export class GroupsService {
       if (!to) throw new NotFoundException('Группа не найдена');
       const count = await m.count(GroupEnrollment, { where: { groupId: dto.toGroupId, endDate: IsNull() } });
       if (count >= to.capacity) throw new ConflictException(`Группа «${to.name}» заполнена`);
-      await m.update(GroupEnrollment, e.id, { endDate: addDays(date, -1) < e.startDate ? e.startDate : addDays(date, -1), endReason: `Перевод в «${to.name}»` });
+      await m.update(GroupEnrollment, e.id, {
+        endDate: addDays(date, -1) < e.startDate ? e.startDate : addDays(date, -1),
+        endReason: `Перевод в «${to.name}»`,
+      });
       await m.save(m.create(GroupEnrollment, { groupId: dto.toGroupId, studentId: dto.studentId, startDate: date }));
     });
     await this.audit.log(actor, 'group.transfer', 'student', dto.studentId, { fromGroupId, toGroupId: dto.toGroupId, date });

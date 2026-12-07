@@ -8,7 +8,7 @@ import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { api } from '@/lib/api';
 import { GROUP_STATUS, type Group, type GroupStatus, type ScheduleSlot } from '@/lib/domain';
 import { WEEKDAYS_FULL } from '@/lib/format';
-import { useBranches, useCourses, useMentors } from '@/lib/queries';
+import { useBranches, useCourses, useMentors, usePrograms } from '@/lib/queries';
 
 interface Draft {
   name: string;
@@ -21,6 +21,8 @@ interface Draft {
   startDate: string;
   endDate: string;
   schedule: ScheduleSlot[];
+  programId: string;
+  programStartNumber: number;
 }
 
 const todayIso = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Almaty' });
@@ -39,6 +41,8 @@ function fromGroup(g?: Group): Draft {
     room: g?.room ?? '',
     capacity: g?.capacity ?? 10,
     status: g?.status ?? 'recruiting',
+    programId: g?.programId ?? '',
+    programStartNumber: g?.programStartNumber ?? 1,
     startDate: g?.startDate ?? todayIso(),
     endDate: g?.endDate ?? '',
     schedule: g?.schedule?.length ? g.schedule : [{ weekday: 2, startTime: '16:00', durationMin: 90 }],
@@ -61,6 +65,7 @@ export function GroupFormDialog({
   const courses = useCourses();
   const branches = useBranches();
   const mentors = useMentors();
+  const programs = usePrograms();
   const [d, setD] = React.useState<Draft>(() => fromGroup(group));
   const [generate, setGenerate] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -81,6 +86,7 @@ export function GroupFormDialog({
       const body = {
         ...d,
         mentorId: d.mentorId || null,
+        programId: d.programId || null,
         room: d.room || undefined,
         startDate: d.startDate || null,
         endDate: d.endDate || null,
@@ -132,13 +138,7 @@ export function GroupFormDialog({
         <div className="grid gap-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Название" htmlFor="g-name" required className="sm:col-span-2">
-              <Input
-                id="g-name"
-                value={d.name}
-                onChange={(e) => setD({ ...d, name: e.target.value })}
-                placeholder="LEGO A · Вт/Чт 16:00"
-                autoFocus={!group}
-              />
+              <Input id="g-name" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} placeholder="LEGO A · Вт/Чт 16:00" autoFocus={!group} />
             </Field>
             <Field label="Курс" htmlFor="g-course" required>
               <NativeSelect id="g-course" value={d.courseId} onChange={(e) => setD({ ...d, courseId: e.target.value })}>
@@ -179,6 +179,27 @@ export function GroupFormDialog({
                 <Input id="g-cap" type="number" min={1} max={100} value={d.capacity} onChange={(e) => setD({ ...d, capacity: Number(e.target.value) || 1 })} />
               </Field>
             </div>
+            <Field label="Программа методики" htmlFor="g-program" hint="Каждое занятие получит следующий урок программы">
+              <NativeSelect id="g-program" value={d.programId} onChange={(e) => setD({ ...d, programId: e.target.value })}>
+                <option value="">Без программы</option>
+                {programs.data
+                  ?.filter((p) => !d.courseId || !p.courseId || p.courseId === d.courseId)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.lessonsCount})
+                    </option>
+                  ))}
+              </NativeSelect>
+            </Field>
+            <Field label="Начать с урока №" htmlFor="g-pstart">
+              <Input
+                id="g-pstart"
+                type="number"
+                min={1}
+                value={d.programStartNumber}
+                onChange={(e) => setD({ ...d, programStartNumber: Math.max(1, Number(e.target.value) || 1) })}
+              />
+            </Field>
             <Field label="Старт" htmlFor="g-start">
               <Input id="g-start" type="date" value={d.startDate} onChange={(e) => setD({ ...d, startDate: e.target.value })} />
             </Field>
@@ -216,7 +237,7 @@ export function GroupFormDialog({
             </div>
             <div className="grid gap-2">
               {d.schedule.map((s, i) => (
-                <div key={i} className="grid grid-cols-[1fr_110px_110px_auto] items-center gap-2 rounded-xl border border-line bg-surface-2/40 p-2.5">
+                <div key={i} className="grid grid-cols-[minmax(0,1fr)_110px_110px_auto] items-center gap-2 rounded-xl border border-line bg-surface-2/40 p-2.5">
                   <NativeSelect aria-label="День недели" value={s.weekday} onChange={(e) => setSlot(i, { weekday: Number(e.target.value) })}>
                     {WEEKDAYS_FULL.map((w, idx) => (
                       <option key={w} value={idx + 1}>

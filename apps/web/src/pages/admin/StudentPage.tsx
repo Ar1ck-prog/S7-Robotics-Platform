@@ -100,7 +100,7 @@ export default function StudentPage() {
           <TabsTrigger value="history">История групп</TabsTrigger>
         </TabsList>
         <TabsContent value="overview">
-          <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
             <div className="grid content-start gap-5">
               <Card>
                 <CardHeader title="Группы" icon={<CalendarDays />} />

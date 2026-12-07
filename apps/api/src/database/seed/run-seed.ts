@@ -10,6 +10,7 @@ import { AuthService } from '../../auth/auth.service';
 import { todayLocal } from '../../common/time';
 import { buildDataSourceOptions } from '../data-source';
 import { DEMO_PHONES, seedCenter, seedLessons, seedStudents, seedUsers } from './center.seed';
+import { seedMethodology } from './methodology.seed';
 import { rng, type SeedContext } from './seed-context';
 
 async function main() {
@@ -41,6 +42,7 @@ async function main() {
       await seedCenter(ctx);
       await seedStudents(ctx);
       await seedLessons(ctx);
+      await seedMethodology(ctx);
     });
     console.log('[seed] done');
     console.log(`  admin  ${DEMO_PHONES.admin}  (password from BOOTSTRAP_ADMIN_PASSWORD if it existed, else ${password})`);

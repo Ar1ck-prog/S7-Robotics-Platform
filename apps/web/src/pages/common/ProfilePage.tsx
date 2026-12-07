@@ -39,7 +39,7 @@ export default function ProfilePage() {
   return (
     <>
       <PageHeader title="Профиль" />
-      <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="grid content-start gap-5">
           <Card>
             <CardBody className="flex items-center gap-4">

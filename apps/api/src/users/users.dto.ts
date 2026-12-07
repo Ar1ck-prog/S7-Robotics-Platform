@@ -4,16 +4,23 @@ import { PageQuery } from '../common/pagination';
 import { Role, UserStatus } from './user.entity';
 
 export class CreateUserDto {
-  @ApiProperty({ enum: Role }) @IsEnum(Role)
+  @ApiProperty({ enum: Role })
+  @IsEnum(Role)
   role: Role;
 
-  @ApiProperty() @IsString() @MinLength(2) @MaxLength(160)
+  @ApiProperty()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(160)
   fullName: string;
 
-  @ApiProperty({ example: '+7 701 123 45 67' }) @IsString()
+  @ApiProperty({ example: '+7 701 123 45 67' })
+  @IsString()
   phone: string;
 
-  @ApiPropertyOptional() @IsOptional() @IsEmail({}, { message: 'Некорректный email' })
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsEmail({}, { message: 'Некорректный email' })
   email?: string;
 }
 
@@ -25,9 +32,15 @@ export class UserQuery extends PageQuery {
 }
 
 export class UpdateProfileDto {
-  @ApiPropertyOptional() @IsOptional() @IsString() @MinLength(2) @MaxLength(160)
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  @MaxLength(160)
   fullName?: string;
 
-  @ApiPropertyOptional() @IsOptional() @IsEmail({}, { message: 'Некорректный email' })
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsEmail({}, { message: 'Некорректный email' })
   email?: string;
 }

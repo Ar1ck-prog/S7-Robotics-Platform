@@ -3,9 +3,11 @@ FROM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
+COPY apps/web/package.json apps/web/package.json
+COPY apps/worker/package.json apps/worker/package.json
 RUN npm ci -w @s7/api --include-workspace-root=false
 COPY apps/api apps/api
-RUN npm -w @s7/api run build && npm prune -w @s7/api --omit=dev
+RUN npm -w @s7/api run build && npm prune -w @s7/api --omit=dev && mkdir -p apps/api/node_modules
 
 # ---------- runtime ----------
 FROM node:22-bookworm-slim

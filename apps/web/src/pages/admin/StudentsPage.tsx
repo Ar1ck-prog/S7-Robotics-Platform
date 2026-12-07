@@ -180,8 +180,8 @@ export default function StudentsPage() {
               {query.data.items.map((s) => {
                 const parent = s.parents[0]?.parent;
                 return (
-                  <li key={s.id}>
-                    <Link to={`/admin/students/${s.id}`} className="flex items-center gap-3 px-4 py-3.5 active:bg-surface-2">
+                  <li key={s.id} className="flex items-center gap-3 pr-4 active:bg-surface-2">
+                    <Link to={`/admin/students/${s.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-4">
                       <Avatar name={s.fullName} size={44} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
@@ -192,17 +192,16 @@ export default function StudentsPage() {
                         </div>
                         <div className="truncate text-[13px] text-fg-subtle">{s.enrollments.map((e) => e.group.name).join(', ') || 'без группы'}</div>
                       </div>
-                      {parent?.phone && (
-                        <a
-                          href={`tel:${parent.phone}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary-soft-fg"
-                          aria-label={`Позвонить ${parent.fullName}`}
-                        >
-                          <Phone className="size-4" />
-                        </a>
-                      )}
                     </Link>
+                    {parent?.phone && (
+                      <a
+                        href={`tel:${parent.phone}`}
+                        className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary-soft-fg"
+                        aria-label={`Позвонить ${parent.fullName}`}
+                      >
+                        <Phone className="size-4" />
+                      </a>
+                    )}
                   </li>
                 );
               })}

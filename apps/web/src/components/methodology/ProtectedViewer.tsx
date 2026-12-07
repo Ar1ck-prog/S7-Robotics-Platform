@@ -1,0 +1,253 @@
+import { useQuery } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, Loader2, Maximize2, Minimize2, ShieldCheck, TriangleAlert } from 'lucide-react';
+import * as React from 'react';
+import { Button } from '@/components/ui/button';
+import { api } from '@/lib/api';
+import { useUser } from '@/lib/auth';
+import type { MaterialKind, MediaSession } from '@/lib/domain';
+import { cn } from '@/lib/utils';
+
+/**
+ * Protected methodology viewer.
+ * Pages arrive as watermarked images through personal URLs that expire in ~60 s; the viewer silently renews them.
+ * No download button, no context menu, no drag, not printable. The original file never reaches the browser.
+ */
+export function ProtectedViewer({
+  materialId,
+  groupLessonId,
+  kind,
+  title,
+  className,
+}: {
+  materialId: string;
+  groupLessonId?: string;
+  kind: MaterialKind;
+  title?: string;
+  className?: string;
+}) {
+  const session = useQuery({
+    queryKey: ['media-session', materialId, groupLessonId],
+    queryFn: () => api<MediaSession>('/media/session', { method: 'POST', body: { materialId, groupLessonId } }),
+    // renew links before they expire; never cache them
+    refetchInterval: (q) => Math.max(15, (q.state.data?.ttl ?? 60) - 15) * 1000,
+    refetchOnWindowFocus: true,
+    gcTime: 0,
+    staleTime: 0,
+  });
+  const [page, setPage] = React.useState(1);
+  const [full, setFull] = React.useState(false);
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const s = session.data;
+  const pages = s?.pages ?? 0;
+
+  React.useEffect(() => setPage(1), [materialId]);
+
+  const go = React.useCallback((delta: number) => setPage((p) => Math.min(Math.max(1, p + delta), Math.max(1, pages))), [pages]);
+
+  React.useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') (e.preventDefault(), go(1));
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') (e.preventDefault(), go(-1));
+      // block "save page" / "print" while the viewer is focused
+      if ((e.ctrlKey || e.metaKey) && ['s', 'p'].includes(e.key.toLowerCase())) e.preventDefault();
+    };
+    el.addEventListener('keydown', onKey);
+    return () => el.removeEventListener('keydown', onKey);
+  }, [go]);
+
+  React.useEffect(() => {
+    const onFs = () => setFull(document.fullscreenElement === rootRef.current);
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void rootRef.current?.requestFullscreen?.();
+  };
+
+  // swipe on phones
+  const touch = React.useRef<number | null>(null);
+
+  return (
+    <div
+      ref={rootRef}
+      tabIndex={0}
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
+      onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+      onTouchEnd={(e) => {
+        if (touch.current === null) return;
+        const dx = e.changedTouches[0].clientX - touch.current;
+        if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+        touch.current = null;
+      }}
+      className={cn(
+        'protected group/viewer relative flex flex-col overflow-hidden rounded-2xl bg-slate-950 text-white outline-none ring-brand-500 focus-visible:ring-2',
+        full && 'rounded-none',
+        className,
+      )}
+      aria-label={title ? `Методика: ${title}` : 'Методика'}
+    >
+      <div className={cn('relative flex min-h-56 flex-1 items-center justify-center', full ? 'h-full' : 'aspect-video')}>
+        {session.isLoading ? (
+          <Loader2 className="size-7 animate-spin text-white/60" />
+        ) : session.isError ? (
+          <div className="grid place-items-center gap-2 p-6 text-center text-sm text-white/80">
+            <TriangleAlert className="size-6 text-warning" />
+            {(session.error as Error).message}
+            <Button size="sm" variant="secondary" onClick={() => session.refetch()}>
+              Повторить
+            </Button>
+          </div>
+        ) : s && s.status !== 'ready' ? (
+          <div className="grid place-items-center gap-2 p-6 text-center text-sm text-white/80">
+            <Loader2 className="size-6 animate-spin" />
+            Материал ещё обрабатывается. Обычно это занимает до минуты.
+          </div>
+        ) : kind === 'video' && s?.hls ? (
+          <ProtectedVideo src={s.hls} />
+        ) : s && pages > 0 ? (
+          <>
+            <img
+              key={`${materialId}-${page}`}
+              src={s.urls[page - 1]}
+              alt={`Страница ${page} из ${pages}`}
+              draggable={false}
+              onError={() => session.refetch()}
+              className="pointer-events-none max-h-full max-w-full select-none object-contain"
+            />
+            {/* warm up the next page (one extra logged view) */}
+            {page < pages && <link rel="prefetch" href={s.urls[page]} />}
+            {/* transparent shield: long-press / right click hit this, not the image */}
+            <div className="absolute inset-0" aria-hidden />
+            <button
+              type="button"
+              aria-label="Предыдущая страница"
+              disabled={page <= 1}
+              onClick={() => go(-1)}
+              className="absolute inset-y-0 left-0 flex w-1/5 items-center justify-start pl-3 opacity-0 transition-opacity disabled:hidden group-hover/viewer:opacity-100"
+            >
+              <span className="grid size-10 place-items-center rounded-full bg-black/45 backdrop-blur">
+                <ChevronLeft className="size-5" />
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-label="Следующая страница"
+              disabled={page >= pages}
+              onClick={() => go(1)}
+              className="absolute inset-y-0 right-0 flex w-1/5 items-center justify-end pr-3 opacity-0 transition-opacity disabled:hidden group-hover/viewer:opacity-100"
+            >
+              <span className="grid size-10 place-items-center rounded-full bg-black/45 backdrop-blur">
+                <ChevronRight className="size-5" />
+              </span>
+            </button>
+          </>
+        ) : (
+          <span className="text-sm text-white/60">Нет страниц</span>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2 border-t border-white/10 bg-black/40 px-3 py-2 text-xs">
+        <ShieldCheck className="size-4 shrink-0 text-brand-300" />
+        <span className="hidden truncate text-white/70 sm:inline">Защищённый просмотр · водяной знак · просмотры фиксируются</span>
+        <div className="ml-auto flex items-center gap-1">
+          {kind !== 'video' && pages > 0 && (
+            <>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                className="text-white hover:bg-white/10 hover:text-white"
+                aria-label="Назад"
+                disabled={page <= 1}
+                onClick={() => go(-1)}
+              >
+                <ChevronLeft />
+              </Button>
+              <span className="tabular min-w-14 text-center font-semibold">
+                {page} / {pages}
+              </span>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                className="text-white hover:bg-white/10 hover:text-white"
+                aria-label="Вперёд"
+                disabled={page >= pages}
+                onClick={() => go(1)}
+              >
+                <ChevronRight />
+              </Button>
+            </>
+          )}
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="text-white hover:bg-white/10 hover:text-white"
+            aria-label={full ? 'Выйти из полноэкранного режима' : 'Во весь экран'}
+            onClick={toggleFull}
+          >
+            {full ? <Minimize2 /> : <Maximize2 />}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** HLS video with a moving personal watermark overlay (video frames are not re-encoded per viewer). */
+function ProtectedVideo({ src }: { src: string }) {
+  const ref = React.useRef<HTMLVideoElement>(null);
+  const user = useUser();
+  const [pos, setPos] = React.useState({ x: 10, y: 12 });
+
+  React.useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    let destroy: (() => void) | undefined;
+    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = src;
+    } else {
+      void import('hls.js').then(({ default: Hls }) => {
+        if (!Hls.isSupported()) return;
+        const hls = new Hls({
+          xhrSetup: (xhr) => {
+            xhr.withCredentials = false;
+          },
+        });
+        hls.loadSource(src);
+        hls.attachMedia(video);
+        destroy = () => hls.destroy();
+      });
+    }
+    return () => destroy?.();
+  }, [src]);
+
+  React.useEffect(() => {
+    const t = setInterval(() => setPos({ x: 5 + Math.random() * 55, y: 8 + Math.random() * 70 }), 7000);
+    return () => clearInterval(t);
+  }, []);
+
+  return (
+    <div className="relative h-full w-full">
+      <video
+        ref={ref}
+        controls
+        playsInline
+        controlsList="nodownload noplaybackrate"
+        disablePictureInPicture
+        className="h-full w-full bg-black object-contain"
+        onContextMenu={(e) => e.preventDefault()}
+      />
+      <div
+        className="pointer-events-none absolute select-none whitespace-nowrap rounded bg-black/25 px-2 py-1 text-xs font-semibold text-white/55 transition-all duration-1000"
+        style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
+        aria-hidden
+      >
+        {user.fullName} · {user.phone} · {new Date().toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}
+      </div>
+    </div>
+  );
+}

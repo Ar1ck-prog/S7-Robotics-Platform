@@ -76,8 +76,8 @@ export function addDays(date: string, n: number): string {
 }
 
 export function daysBetween(from: string, to: string): number {
-  const a = Date.UTC(...(from.split('-').map(Number) as [number, number, number]).map((v, i) => (i === 1 ? v - 1 : v)) as [number, number, number]);
-  const b = Date.UTC(...(to.split('-').map(Number) as [number, number, number]).map((v, i) => (i === 1 ? v - 1 : v)) as [number, number, number]);
+  const a = Date.UTC(...((from.split('-').map(Number) as [number, number, number]).map((v, i) => (i === 1 ? v - 1 : v)) as [number, number, number]));
+  const b = Date.UTC(...((to.split('-').map(Number) as [number, number, number]).map((v, i) => (i === 1 ? v - 1 : v)) as [number, number, number]));
   return Math.round((b - a) / 86400000);
 }
 

@@ -37,8 +37,7 @@ export const SETTINGS_DEFAULTS = {
   'payments.reminderDaysBefore': [3, 1] as number[],
   'payments.remindOnOverdue': true,
   'payments.methods': ['Наличные', 'Kaspi-перевод', 'Карта', 'Другое'] as string[],
-  'payments.instructions':
-    'Оплатить можно наличными на ресепшене или переводом Kaspi по номеру центра. В комментарии укажите ФИО ребёнка.',
+  'payments.instructions': 'Оплатить можно наличными на ресепшене или переводом Kaspi по номеру центра. В комментарии укажите ФИО ребёнка.',
 
   'recalc.excusedAbsence': 'credit' as RecalcRule,
   /** Cancellation by the center is always credited; kept as a setting for transparency. */

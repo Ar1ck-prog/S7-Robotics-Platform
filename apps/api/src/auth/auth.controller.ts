@@ -92,12 +92,7 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('invite/:token/accept')
   @HttpCode(200)
-  async accept(
-    @Param('token') token: string,
-    @Body() dto: AcceptInviteDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
+  async accept(@Param('token') token: string, @Body() dto: AcceptInviteDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     return this.respond(res, await this.auth.acceptInvite(token, dto, this.meta(req)));
   }
 }

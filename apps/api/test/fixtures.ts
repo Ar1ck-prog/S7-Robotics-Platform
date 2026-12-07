@@ -13,31 +13,70 @@ export async function buildCenter(ctx: TestCtx) {
     await http()
       .post('/api/groups')
       .set(admin.auth)
-      .send({ name: 'LEGO A · Пн/Ср', courseId: course.id, branchId: branch.id, mentorId: mentorA.user.id, capacity: 8, schedule: [{ weekday: 1, startTime: '16:00', durationMin: 90 }, { weekday: 3, startTime: '16:00', durationMin: 90 }] })
+      .send({
+        name: 'LEGO A · Пн/Ср',
+        courseId: course.id,
+        branchId: branch.id,
+        mentorId: mentorA.user.id,
+        capacity: 8,
+        schedule: [
+          { weekday: 1, startTime: '16:00', durationMin: 90 },
+          { weekday: 3, startTime: '16:00', durationMin: 90 },
+        ],
+      })
       .expect(201)
   ).body;
   const groupB = (
     await http()
       .post('/api/groups')
       .set(admin.auth)
-      .send({ name: 'LEGO A · Вт/Чт', courseId: course.id, branchId: branch.id, mentorId: mentorB.user.id, capacity: 2, schedule: [{ weekday: 2, startTime: '17:00', durationMin: 90 }] })
+      .send({
+        name: 'LEGO A · Вт/Чт',
+        courseId: course.id,
+        branchId: branch.id,
+        mentorId: mentorB.user.id,
+        capacity: 2,
+        schedule: [{ weekday: 2, startTime: '17:00', durationMin: 90 }],
+      })
       .expect(201)
   ).body;
   const famA = (
     await http()
       .post('/api/students')
       .set(admin.auth)
-      .send({ fullName: 'Алихан Жумабаев', birthDate: '2016-04-02', groupId: groupA.id, parents: [{ fullName: 'Айгерим Жумабаева', phone: uniquePhone(), relation: 'mother' }] })
+      .send({
+        fullName: 'Алихан Жумабаев',
+        birthDate: '2016-04-02',
+        groupId: groupA.id,
+        parents: [{ fullName: 'Айгерим Жумабаева', phone: uniquePhone(), relation: 'mother' }],
+      })
       .expect(201)
   ).body;
   const famB = (
     await http()
       .post('/api/students')
       .set(admin.auth)
-      .send({ fullName: 'Дана Ким', birthDate: '2015-09-12', groupId: groupB.id, parents: [{ fullName: 'Виктор Ким', phone: uniquePhone(), relation: 'father' }] })
+      .send({
+        fullName: 'Дана Ким',
+        birthDate: '2015-09-12',
+        groupId: groupB.id,
+        parents: [{ fullName: 'Виктор Ким', phone: uniquePhone(), relation: 'father' }],
+      })
       .expect(201)
   ).body;
-  return { admin, mentorA, mentorB, branch, course, groupA, groupB, studentA: famA.student, studentB: famB.student, inviteA: famA.invites[0], inviteB: famB.invites[0] };
+  return {
+    admin,
+    mentorA,
+    mentorB,
+    branch,
+    course,
+    groupA,
+    groupB,
+    studentA: famA.student,
+    studentB: famB.student,
+    inviteA: famA.invites[0],
+    inviteB: famB.invites[0],
+  };
 }
 
 export async function acceptInvite(ctx: TestCtx, url: string, password = 'Parent123!') {

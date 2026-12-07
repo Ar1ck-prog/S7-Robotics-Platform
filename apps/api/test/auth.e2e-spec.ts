@@ -61,12 +61,7 @@ describe('Auth, invitations, admin limit (e2e)', () => {
   it('admin invites a parent; link works once; consent is required', async () => {
     const admin = await asRole(ctx, Role.ADMIN);
     const phone = uniquePhone();
-    const created = await ctx
-      .http()
-      .post('/api/users')
-      .set(admin.auth)
-      .send({ role: Role.PARENT, fullName: 'Айгерим Родитель', phone })
-      .expect(201);
+    const created = await ctx.http().post('/api/users').set(admin.auth).send({ role: Role.PARENT, fullName: 'Айгерим Родитель', phone }).expect(201);
     expect(created.body.user.status).toBe(UserStatus.INVITED);
     const token = created.body.invite.url.split('/invite/')[1];
 
@@ -126,7 +121,12 @@ describe('Auth, invitations, admin limit (e2e)', () => {
       expect(limit.body).toEqual({ current: 1, max: 7 });
 
       for (let i = 0; i < 6; i++) {
-        await ctx.http().post('/api/users').set(root.auth).send({ role: Role.ADMIN, fullName: `Админ ${i}`, phone: uniquePhone() }).expect(201);
+        await ctx
+          .http()
+          .post('/api/users')
+          .set(root.auth)
+          .send({ role: Role.ADMIN, fullName: `Админ ${i}`, phone: uniquePhone() })
+          .expect(201);
       }
       const eighth = await ctx.http().post('/api/users').set(root.auth).send({ role: Role.ADMIN, fullName: 'Лишний', phone: uniquePhone() }).expect(409);
       expect(eighth.body.message).toMatch(/лимит администраторов \(7\)/);
@@ -149,9 +149,17 @@ describe('Auth, invitations, admin limit (e2e)', () => {
       const root = admins.find((a) => a.status === UserStatus.ACTIVE)!;
       const token = await login(ctx, root);
       const victim = admins.find((a) => a.id !== root.id)!;
-      await ctx.http().post(`/api/users/${victim.id}/block`).set({ Authorization: `Bearer ${token}` }).expect(201);
+      await ctx
+        .http()
+        .post(`/api/users/${victim.id}/block`)
+        .set({ Authorization: `Bearer ${token}` })
+        .expect(201);
       // 7 left (8 - 1) with limit 7 → unblocking would make 8
-      await ctx.http().post(`/api/users/${victim.id}/unblock`).set({ Authorization: `Bearer ${token}` }).expect(409);
+      await ctx
+        .http()
+        .post(`/api/users/${victim.id}/unblock`)
+        .set({ Authorization: `Bearer ${token}` })
+        .expect(409);
     });
   });
 });

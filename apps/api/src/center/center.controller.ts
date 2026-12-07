@@ -126,7 +126,11 @@ export class StudentsController {
   @Roles(Role.ADMIN) @Post('students/:id/parents') link(@Param('id', uuid) id: Id, @Body() dto: NewParentDto, @CurrentUser() a: Actor) {
     return this.students.linkParent(id, dto, a);
   }
-  @Roles(Role.ADMIN) @Delete('students/:id/parents/:parentId') unlink(@Param('id', uuid) id: Id, @Param('parentId', uuid) parentId: Id, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN) @Delete('students/:id/parents/:parentId') unlink(
+    @Param('id', uuid) id: Id,
+    @Param('parentId', uuid) parentId: Id,
+    @CurrentUser() a: Actor,
+  ) {
     return this.students.unlinkParent(id, parentId, a);
   }
   @Roles(Role.ADMIN) @Get('families/:parentId') family(@Param('parentId', uuid) parentId: Id) {

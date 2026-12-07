@@ -25,7 +25,12 @@ describe('Center structure & access (e2e)', () => {
     // Dec 7 2026 is Monday → Mon/Wed slots in two weeks = 4 lessons
     const r = await ctx.http().post(`/api/groups/${c.groupA.id}/lessons/generate`).set(c.admin.auth).send({ from: '2026-12-07', to: '2026-12-20' }).expect(201);
     expect(r.body.created).toBe(4);
-    const again = await ctx.http().post(`/api/groups/${c.groupA.id}/lessons/generate`).set(c.admin.auth).send({ from: '2026-12-07', to: '2026-12-20' }).expect(201);
+    const again = await ctx
+      .http()
+      .post(`/api/groups/${c.groupA.id}/lessons/generate`)
+      .set(c.admin.auth)
+      .send({ from: '2026-12-07', to: '2026-12-20' })
+      .expect(201);
     expect(again.body.created).toBe(0);
     const list = await ctx.http().get('/api/lessons').query({ from: '2026-12-07', to: '2026-12-20', groupId: c.groupA.id }).set(c.admin.auth).expect(200);
     expect(list.body.map((l: { programNumber: number }) => l.programNumber)).toEqual([1, 2, 3, 4]);
@@ -71,7 +76,12 @@ describe('Center structure & access (e2e)', () => {
     const third = await ctx.http().post('/api/students').set(c.admin.auth).send({ fullName: 'Мадина Ахметова' }).expect(201);
     const full = await ctx.http().post(`/api/groups/${c.groupB.id}/students`).set(c.admin.auth).send({ studentId: third.body.student.id }).expect(409);
     expect(full.body.message).toMatch(/заполнена/);
-    await ctx.http().post(`/api/groups/${c.groupB.id}/transfer`).set(c.admin.auth).send({ studentId: extra.body.student.id, toGroupId: c.groupA.id, date: '2026-12-10' }).expect(201);
+    await ctx
+      .http()
+      .post(`/api/groups/${c.groupB.id}/transfer`)
+      .set(c.admin.auth)
+      .send({ studentId: extra.body.student.id, toGroupId: c.groupA.id, date: '2026-12-10' })
+      .expect(201);
     const s = await ctx.http().get(`/api/students/${extra.body.student.id}`).set(c.admin.auth).expect(200);
     expect(s.body.history).toHaveLength(2);
     expect(s.body.history.find((h: { endDate: string | null }) => h.endDate === '2026-12-09').endReason).toMatch(/Перевод/);

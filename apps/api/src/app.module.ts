@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -12,6 +13,8 @@ import { buildDataSourceOptions } from './database/data-source';
 import { BootstrapAdminService } from './database/bootstrap-admin.service';
 import { HealthController } from './health/health.controller';
 import { MeController } from './me/me.controller';
+import { MethodologyModule } from './methodology/methodology.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { QueueModule } from './queue/queue.module';
 import { SettingsModule } from './settings/settings.module';
 import { StorageModule } from './storage/storage.module';
@@ -25,6 +28,7 @@ import { StorageModule } from './storage/storage.module';
       skipIf: () => process.env.NODE_ENV === 'test',
     }),
     ScheduleModule.forRoot(),
+    EventEmitterModule.forRoot(),
     AuditModule,
     SettingsModule,
     IdentityModule,
@@ -32,12 +36,10 @@ import { StorageModule } from './storage/storage.module';
     QueueModule,
     AccessModule,
     CenterModule,
+    NotificationsModule,
+    MethodologyModule,
   ],
   controllers: [HealthController, MeController],
-  providers: [
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
-    { provide: APP_GUARD, useExisting: AuthGuard },
-    BootstrapAdminService,
-  ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, { provide: APP_GUARD, useExisting: AuthGuard }, BootstrapAdminService],
 })
 export class AppModule {}

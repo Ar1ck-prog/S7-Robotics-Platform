@@ -132,3 +132,30 @@ export interface Page<T> {
   page: number;
   pageSize: number;
 }
+
+/** Multipart upload with progress (fetch has no upload progress). Retries once after a token refresh. */
+export function uploadWithProgress<T>(path: string, form: FormData, onProgress?: (pct: number) => void, retried = false): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api${path}`);
+    xhr.withCredentials = true;
+    if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(Math.round((e.loaded / e.total) * 100));
+    xhr.onerror = () => reject(new ApiError(0, 'Нет соединения с сервером'));
+    xhr.onload = async () => {
+      if (xhr.status === 401 && !retried && (await refreshOnce())) {
+        uploadWithProgress<T>(path, form, onProgress, true).then(resolve, reject);
+        return;
+      }
+      let data: unknown = null;
+      try {
+        data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        /* not json */
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data as T);
+      else reject(new ApiError(xhr.status, messageFrom(data, xhr.status), data));
+    };
+    xhr.send(form);
+  });
+}

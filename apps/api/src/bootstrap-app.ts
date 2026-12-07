@@ -14,7 +14,9 @@ export function configureApp(app: INestApplication) {
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
   app.use(cookieParser());
   app.enableCors({
-    origin: env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
+    origin: env.CORS_ORIGINS.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
     credentials: true,
   });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, transformOptions: { enableImplicitConversion: false } }));
