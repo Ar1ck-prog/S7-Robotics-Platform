@@ -12,19 +12,29 @@ export interface InviteItem {
   phone?: string;
   expiresAt?: string;
   purpose?: 'invite' | 'reset';
+  /** parent links: the children the cabinet is for (named in the message) */
+  children?: string[];
 }
 
-function waLink(item: InviteItem) {
-  const text =
-    item.purpose === 'reset'
-      ? tr('Здравствуйте, {0}! Ссылка для нового пароля на платформе S7 Robotics: {1}', item.fullName.split(' ')[0], item.url)
-      : tr(
-          'Здравствуйте, {0}! Вас пригласили на платформу S7 Robotics. Задайте пароль по ссылке: {1}\nСсылка действует 72 часа.',
-          item.fullName.split(' ')[0],
-          item.url,
-        );
+/** Message for WhatsApp. Imported parents are called «Родитель · <child>»: they get a plain greeting, not «Здравствуйте, Родитель». */
+export function inviteMessage(item: InviteItem) {
+  // stored name, not a UI string: compare with the raw prefix the import writes
+  const first = /^Родитель\s·/.test(item.fullName) ? '' : item.fullName.split(' ')[0];
+  const hello = first ? tr('Здравствуйте, {0}!', first) : tr('Здравствуйте!');
+  const until = item.expiresAt ? tr('Ссылка одноразовая, действует до {0}.', date(item.expiresAt, 'd MMMM, HH:mm')) : tr('Ссылка одноразовая.');
+  if (item.purpose === 'reset') return `${hello} ${tr('Ссылка для нового пароля на платформе S7 Robotics: {0}', item.url)}\n${until}`;
+  if (item.children?.length)
+    return [
+      `${hello} ${tr('Это ваш кабинет родителя в S7 Robotics ({0}): расписание, посещаемость, отчёты ментора и оплаты.', item.children.join(', '))}`,
+      tr('Задайте свой пароль по ссылке: {0}', item.url),
+      tr('Логин — этот номер телефона.') + ' ' + until,
+    ].join('\n');
+  return `${hello} ${tr('Вас пригласили на платформу S7 Robotics. Задайте пароль по ссылке: {0}', item.url)}\n${until}`;
+}
+
+export function waLink(item: InviteItem) {
   const digits = item.phone?.replace(/\D/g, '');
-  return `https://wa.me/${digits ?? ''}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${digits ?? ''}?text=${encodeURIComponent(inviteMessage(item))}`;
 }
 
 export function InviteRow({ item }: { item: InviteItem }) {
@@ -65,7 +75,7 @@ export function InviteLinksDialog({ items, onClose, title = tr('Ссылки-п�
     <Dialog open={items.length > 0} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
         title={title}
-        description={tr('Отправьте ссылку человеку — по ней он задаст пароль. Ссылка одноразовая и действует 72 часа.')}
+        description={tr('Отправьте ссылку человеку — по ней он задаст пароль. Ссылка одноразовая, срок задаётся в настройках.')}
         footer={<Button onClick={onClose}>{tr('Готово')}</Button>}
       >
         <div className="grid gap-3">

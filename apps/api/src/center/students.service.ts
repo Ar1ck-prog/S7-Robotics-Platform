@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { Actor } from '../common/actor';
 import { likeTerm, pageArgs } from '../common/pagination';
 import { normalizePhone } from '../common/phone';
+import { todayLocal } from '../common/time';
 import { Role, toPublicUser, User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { CreateStudentDto, NewParentDto, StudentQuery, UpdateStudentDto } from './center.dto';
@@ -138,11 +139,24 @@ export class StudentsService {
     return this.get(actor, id);
   }
 
+  /** Removes the child: groups are left today and open contracts are terminated, so nothing is billed any more. */
   async remove(id: string, actor: Actor) {
-    await this.students.softDelete(id);
-    await this.ds.query(`UPDATE group_enrollments SET end_date = COALESCE(end_date, now()::date) WHERE student_id = $1`, [id]);
-    await this.audit.log(actor, 'student.delete', 'student', id);
-    return { ok: true };
+    const today = todayLocal();
+    const closed = await this.ds.transaction(async (m) => {
+      await m.softDelete(Student, id);
+      await m.query(
+        `UPDATE group_enrollments SET end_date = $2, end_reason = COALESCE(end_reason, 'Ученик удалён') WHERE student_id = $1 AND end_date IS NULL`,
+        [id, today],
+      );
+      const [rows] = await m.query(
+        `UPDATE contracts SET status = 'terminated', terminated_at = $2, end_date = $2, termination_reason = 'Ученик удалён из CRM'
+          WHERE student_id = $1 AND status IN ('draft', 'active') AND deleted_at IS NULL RETURNING id`,
+        [id, today],
+      );
+      return (rows as unknown[]).length;
+    });
+    await this.audit.log(actor, 'student.delete', 'student', id, { contractsTerminated: closed });
+    return { ok: true, contractsTerminated: closed };
   }
 
   async linkParent(studentId: string, dto: NewParentDto, actor: Actor) {

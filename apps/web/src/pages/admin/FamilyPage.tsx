@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, KeyRound, Mail, Phone, UserPlus, UsersRound } from 'lucide-react';
 import * as React from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { InviteLinksDialog, type InviteItem } from '@/components/shared/InviteLinks';
 import { CreateStudentDialog } from '@/components/shared/StudentForm';
+import { UserActions } from '@/components/shared/UserActions';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, KeyValue, PageHeader } from '@/components/ui/data';
 import { Avatar, Badge, Card, CardBody, CardHeader, Skeleton } from '@/components/ui/surface';
@@ -24,6 +25,7 @@ export default function FamilyPage() {
   const q = useQuery({ queryKey: ['family', parentId], queryFn: () => api<Family>(`/families/${parentId}`) });
   const [invites, setInvites] = React.useState<InviteItem[]>([]);
   const [adding, setAdding] = React.useState(false);
+  const navigate = useNavigate();
   const link = useMutation({
     mutationFn: (u: MiniUser) => api<InviteLink>(`/users/${u.id}/${u.status === 'active' ? 'reset-password' : 'invite'}`, { method: 'POST' }),
     onSuccess: (r, u) =>
@@ -59,6 +61,7 @@ export default function FamilyPage() {
             <Button variant="secondary" loading={link.isPending} onClick={() => link.mutate(parent)}>
               <KeyRound /> {parent.status === 'active' ? tr('Сброс пароля') : tr('Приглашение')}
             </Button>
+            <UserActions user={parent} onChanged={(a) => (a === 'delete' ? navigate('/admin/students') : q.refetch())} />
           </>
         }
       />

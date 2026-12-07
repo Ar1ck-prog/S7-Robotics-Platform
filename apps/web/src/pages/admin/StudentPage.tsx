@@ -1,14 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRightLeft, CalendarDays, KeyRound, LogOut, MessageSquareText, Pencil, Phone, Plus, School, UserPlus } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRightLeft,
+  CalendarDays,
+  KeyRound,
+  LogOut,
+  MessageSquareText,
+  MoreHorizontal,
+  Pencil,
+  Phone,
+  Plus,
+  School,
+  Trash2,
+  Unlink,
+  UserPlus,
+} from 'lucide-react';
 import * as React from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { InviteLinksDialog, type InviteItem } from '@/components/shared/InviteLinks';
 import { StudentActivity } from '@/components/shared/StudentActivity';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, KeyValue, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/data';
 import { Field, Input, NativeSelect, Textarea } from '@/components/ui/form';
-import { Dialog, DialogContent, Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/overlay';
+import { ConfirmDialog, Dialog, DialogContent, Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/overlay';
 import { Avatar, Badge, Card, CardBody, CardHeader, Skeleton } from '@/components/ui/surface';
 import { api } from '@/lib/api';
 import { RELATION, scheduleLabel, STUDENT_STATUS, type InviteLink, type Relation, type Student, type StudentStatus } from '@/lib/domain';
@@ -42,6 +57,25 @@ export default function StudentPage() {
   const link = useMutation({
     mutationFn: ({ parentId, reset }: { parentId: string; reset: boolean }) =>
       api<InviteLink>(`/users/${parentId}/${reset ? 'reset-password' : 'invite'}`, { method: 'POST' }),
+  });
+  const navigate = useNavigate();
+  const [confirmRemove, setConfirmRemove] = React.useState(false);
+  const [unlinkOf, setUnlinkOf] = React.useState<{ id: string; fullName: string } | null>(null);
+  const remove = useMutation({
+    mutationFn: () => api<{ contractsTerminated: number }>(`/students/${studentId}`, { method: 'DELETE' }),
+    onSuccess: (r) => {
+      invalidate();
+      toast.success(r.contractsTerminated ? tr('Ученик удалён, договоров закрыто: {0}', r.contractsTerminated) : tr('Ученик удалён'));
+      navigate('/admin/students');
+    },
+  });
+  const unlink = useMutation({
+    mutationFn: (parentId: string) => api(`/students/${studentId}/parents/${parentId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      invalidate();
+      setUnlinkOf(null);
+      toast.success(tr('Родитель отвязан'));
+    },
   });
 
   if (q.isLoading)
@@ -90,6 +124,18 @@ export default function StudentPage() {
             <Button onClick={() => setEnrolling(true)}>
               <Plus /> {tr('В группу')}
             </Button>
+            <Menu>
+              <MenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label={tr('Ещё')}>
+                  <MoreHorizontal />
+                </Button>
+              </MenuTrigger>
+              <MenuContent>
+                <MenuItem danger onSelect={() => setConfirmRemove(true)}>
+                  <Trash2 /> {tr('Удалить ученика')}
+                </MenuItem>
+              </MenuContent>
+            </Menu>
           </>
         }
       />
@@ -156,7 +202,7 @@ export default function StudentPage() {
                   </Button>
                 }
               />
-              <CardBody className="grid gap-3">
+              <CardBody className="grid grid-cols-[minmax(0,1fr)] gap-3">
                 {s.parents.map((p) => (
                   <div key={p.id} className="rounded-xl border border-line p-3.5">
                     <div className="flex items-center gap-3">
@@ -165,7 +211,7 @@ export default function StudentPage() {
                         <Link to={`/admin/families/${p.parentId}`} className="block truncate font-semibold hover:text-primary">
                           {p.parent.fullName}
                         </Link>
-                        <div className="text-[13px] text-fg-subtle">
+                        <div className="truncate text-[13px] text-fg-subtle">
                           {RELATION[p.relation]} · {phone(p.parent.phone)}
                         </div>
                       </div>
@@ -173,6 +219,15 @@ export default function StudentPage() {
                         <a href={`tel:${p.parent.phone}`}>
                           <Phone />
                         </a>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={tr('Отвязать: {0}', p.parent.fullName)}
+                        title={tr('Отвязать от ребёнка')}
+                        onClick={() => setUnlinkOf({ id: p.parentId, fullName: p.parent.fullName })}
+                      >
+                        <Unlink />
                       </Button>
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-2">
@@ -236,6 +291,28 @@ export default function StudentPage() {
       <TransferDialog studentId={s.id} fromGroupId={transfer} onClose={() => setTransfer(null)} onSaved={invalidate} />
       <AddParentDialog studentId={s.id} open={addParent} onOpenChange={setAddParent} onSaved={(inv) => (invalidate(), inv && setInvites([inv]))} />
       <InviteLinksDialog items={invites} onClose={() => setInvites([])} />
+      <ConfirmDialog
+        open={confirmRemove}
+        onOpenChange={setConfirmRemove}
+        title={tr('Удалить {0}?', s.fullName)}
+        description={tr(
+          'Ребёнок пропадёт из групп и списков, открытые договоры закроются сегодняшним днём, новые счета выставляться не будут. Посещаемость и оплаты останутся в отчётах и журнале.',
+        )}
+        confirmText={tr('Удалить')}
+        tone="danger"
+        loading={remove.isPending}
+        onConfirm={() => remove.mutate()}
+      />
+      <ConfirmDialog
+        open={!!unlinkOf}
+        onOpenChange={(o) => !o && setUnlinkOf(null)}
+        title={tr('Отвязать {0}?', unlinkOf?.fullName ?? '')}
+        description={tr('Родитель перестанет видеть этого ребёнка в кабинете. Аккаунт родителя и его другие дети останутся.')}
+        confirmText={tr('Отвязать')}
+        tone="danger"
+        loading={unlink.isPending}
+        onConfirm={() => unlinkOf && unlink.mutate(unlinkOf.id)}
+      />
     </>
   );
 }
