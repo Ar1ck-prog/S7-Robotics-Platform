@@ -14,6 +14,7 @@ import { seedChats } from './chat.seed';
 import { seedClasswork } from './classwork.seed';
 import { seedTasks } from './tasks.seed';
 import { seedFinance } from './finance.seed';
+import { seedLeads } from './leads.seed';
 import { seedMethodology } from './methodology.seed';
 import { rng, type SeedContext } from './seed-context';
 
@@ -51,6 +52,7 @@ async function main() {
       await seedChats(ctx);
       await seedTasks(ctx);
       await seedFinance(ctx);
+      await seedLeads(ctx);
     });
     console.log('[seed] done');
     console.log(`  admin  ${DEMO_PHONES.admin}  (password from BOOTSTRAP_ADMIN_PASSWORD if it existed, else ${password})`);

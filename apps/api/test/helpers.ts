@@ -19,7 +19,18 @@ export async function createTestApp(): Promise<TestCtx> {
   configureApp(app);
   await app.init();
   const ds = app.get(DataSource);
+  await resetDatabase(ds);
   return { app, ds, http: () => request(app.getHttpServer()) };
+}
+
+/** Each test file starts from an empty centre: files share one DB and totals/numbering are centre-wide. */
+async function resetDatabase(ds: DataSource) {
+  const [{ db }] = await ds.query(`SELECT current_database() AS db`);
+  if (!String(db).endsWith('_test')) throw new Error(`Refusing to wipe "${db}": e2e tests need a *_test database`);
+  const tables: { tablename: string }[] = await ds.query(
+    `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('migrations', 'settings')`,
+  );
+  if (tables.length) await ds.query(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`);
 }
 
 // random start per test file: files run in sequence against one database

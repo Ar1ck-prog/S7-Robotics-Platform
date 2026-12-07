@@ -112,6 +112,11 @@
   --s7-danger-soft: #fef2f2;
   --s7-info: var(--color-brand-700);
   --s7-info-soft: var(--color-brand-50);
+
+  /* charts: categorical slots validated (dataviz validate_palette.js, light vs #ffffff) */
+  --viz-1: #1e9be6;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
 }
 
 .dark {
@@ -138,6 +143,11 @@
   --s7-warning-soft: rgb(251 191 36 / 0.12);
   --s7-danger: #f87171;
   --s7-danger-soft: rgb(248 113 113 / 0.12);
+
+  /* charts: dark steps of the same hues, validated vs #111a2b */
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
   --s7-info: var(--color-brand-300);
   --s7-info-soft: rgb(30 155 230 / 0.14);
 }
