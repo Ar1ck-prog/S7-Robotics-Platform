@@ -3,7 +3,7 @@ import { Avatar as AvatarPrimitive, Progress as ProgressPrimitive } from 'radix-
 import * as React from 'react';
 import { avatarHue, cn, initials } from '@/lib/utils';
 
-export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+export function Card({ className, ...props }: React.ComponentProps<'div'>) {
   return <div className={cn('rounded-2xl border border-line bg-surface shadow-card', className)} {...props} />;
 }
 
