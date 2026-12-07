@@ -43,10 +43,15 @@ export function useRealtime() {
     s.onAny((event: string, payload: unknown) => {
       listeners.get(event)?.forEach((l) => l(payload));
     });
-    s.on('notification', (n: { title: string; body?: string }) => {
+    s.on('notification', (n: { type: string; title: string; body?: string; link?: string | null }) => {
       qc.invalidateQueries({ queryKey: ['counters'] });
       qc.invalidateQueries({ queryKey: ['notifications'] });
-      toast(n.title, { description: n.body });
+      // a chat message while the chat screen is open is already visible — no toast
+      if (n.type === 'chat.message' && window.location.pathname.endsWith('/chats')) return;
+      toast(n.title, {
+        description: n.body,
+        action: n.link ? { label: 'Открыть', onClick: () => window.dispatchEvent(new CustomEvent('s7:navigate', { detail: n.link })) } : undefined,
+      });
     });
     s.on('counters', () => qc.invalidateQueries({ queryKey: ['counters'] }));
     s.on('connect_error', () => {

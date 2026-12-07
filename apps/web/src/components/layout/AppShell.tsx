@@ -247,6 +247,13 @@ export function AppShell() {
   const { data: counters } = useCounters();
   const location = useLocation();
   useRealtime();
+  const navigate = useNavigate();
+  // "Open" on a notification toast
+  React.useEffect(() => {
+    const go = (e: Event) => navigate((e as CustomEvent<string>).detail);
+    window.addEventListener('s7:navigate', go);
+    return () => window.removeEventListener('s7:navigate', go);
+  }, [navigate]);
 
   React.useEffect(() => {
     localStorage.setItem('s7-sidebar', collapsed ? 'collapsed' : 'expanded');
