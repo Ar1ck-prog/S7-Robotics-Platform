@@ -23,6 +23,8 @@
     "db:clean-demo:prod": "node dist/database/clean-demo.js",
     "db:import-methodology": "ts-node src/database/import-methodology.ts",
     "db:import-methodology:prod": "node dist/database/import-methodology.js",
+    "db:import-students": "ts-node src/database/import-students.ts",
+    "db:import-students:prod": "node dist/database/import-students.js",
     "test": "jest --config jest.config.js",
     "test:e2e": "jest --config test/jest-e2e.config.js --runInBand"
   },

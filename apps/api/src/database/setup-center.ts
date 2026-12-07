@@ -14,7 +14,7 @@
  *    (+7 000 000 01 0N): run `npm run db:admin-links` and send each person their link — they enter
  *    their own phone, email and password there.
  * 4. Creates the courses (A · WeDo, B · SPIKE), their methodology programs (WeDo: empty lessons 1…96),
- *    the mentors and the 6 groups from center-data.ts, matched by name. Mentor phones come from
+ *    the mentors (position «Ментор · <branch>») and the 6 groups from center-data.ts, matched by name. Mentor phones come from
  *    center.local.json «mentors»; without one a mentor gets a placeholder +7 000 000 00 0N (status «приглашён»)
  *    to be replaced in Пользователи. New groups go to the first branch with no schedule — set both in «Группы».
  *    Run `npm run db:clean-demo -- --yes` first to drop the demo data.
@@ -128,16 +128,27 @@ async function main() {
       for (const [i, mt] of CENTER_MENTORS.entries()) {
         let mentor = await users.findOne({ where: { role: Role.MENTOR, fullName: mt.fullName } });
         const given = normalizePhone(local.mentors?.find((x) => x.fullName === mt.fullName)?.phone);
+        // «Ментор · 15 мкр»: shows in Пользователи which branch the person works at
+        const position = `Ментор · ${CENTER_BRANCHES[mt.branch].name.replace(/^S7 Robotics · /, '')}`;
         if (!mentor) {
-          const phone = given ?? `+7000000000${i + 1}`;
+          const phone = given ?? `${PLACEHOLDER_PHONE_PREFIX}000${i + 1}`;
           if (await users.findOne({ where: { phone } })) throw new Error(`${phone} is already taken (mentor ${mt.fullName})`);
-          mentor = await users.save(users.create({ role: Role.MENTOR, fullName: mt.fullName, phone, status: UserStatus.INVITED }));
+          mentor = await users.save(users.create({ role: Role.MENTOR, fullName: mt.fullName, position, phone, status: UserStatus.INVITED }));
           console.log(`[center] mentor created: ${mt.fullName}${given ? '' : ' (placeholder phone — set the real one in Пользователи)'}`);
-        } else if (given && mentor.phone !== given) {
-          await users.save(Object.assign(mentor, { phone: given }));
-          console.log(`[center] mentor phone set: ${mt.fullName}`);
+        } else {
+          const patch: Partial<User> = {};
+          if (given && mentor.phone !== given) {
+            const owner = await users.findOne({ where: { phone: given } });
+            if (owner && owner.id !== mentor.id) throw new Error(`${given} already belongs to ${owner.fullName} (mentor ${mt.fullName})`);
+            patch.phone = given;
+          }
+          if (!mentor.position) patch.position = position;
+          if (Object.keys(patch).length) {
+            await users.save(Object.assign(mentor, patch));
+            console.log(`[center] mentor updated: ${mt.fullName} (${Object.keys(patch).join(', ')})`);
+          }
         }
-        mentorOf.set(mt.course, mentor);
+        if (mt.course) mentorOf.set(mt.course, mentor);
       }
 
       const firstBranch = await branches.findOne({ where: { name: CENTER_BRANCHES[0].name } });
