@@ -1,30 +1,57 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { JwtModule } from '@nestjs/jwt';
+import { APP_GUARD } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AuthController } from './auth/auth.controller';
-import { AuthService } from './auth/auth.service';
-import { HealthController } from './health.controller';
-import { CompilerController } from './compiler/compiler.controller';
-import { MentorController } from './mentor/mentor.controller';
-import { UserEntity } from './users/user.entity';
+import { AccessModule } from './access/access.module';
+import { AuditModule } from './audit/audit.module';
+import { CenterModule } from './center/center.module';
+import { AuthGuard } from './auth/auth.guard';
+import { IdentityModule } from './auth/identity.module';
+import { buildDataSourceOptions } from './database/data-source';
+import { BootstrapAdminService } from './database/bootstrap-admin.service';
+import { HealthController } from './health/health.controller';
+import { MeController } from './me/me.controller';
+import { MethodologyModule } from './methodology/methodology.module';
+import { ClassworkModule } from './classwork/classwork.module';
+import { ParentModule } from './parent/parent.module';
+import { ChatModule } from './chat/chat.module';
+import { TasksModule } from './tasks/tasks.module';
+import { FinanceModule } from './finance/finance.module';
+import { AnalyticsModule } from './analytics/analytics.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { QueueModule } from './queue/queue.module';
+import { SettingsModule } from './settings/settings.module';
+import { StorageModule } from './storage/storage.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || 'change_me_for_production',
-      signOptions: { expiresIn: '8h' }
+    TypeOrmModule.forRootAsync({ useFactory: () => buildDataSourceOptions() }),
+    ThrottlerModule.forRoot({
+      throttlers: [{ name: 'default', ttl: 60_000, limit: 300 }],
+      // e2e tests fire hundreds of logins; brute force is still covered by account lockout
+      skipIf: () => process.env.NODE_ENV === 'test',
     }),
-    TypeOrmModule.forRoot({
-      type: 'postgres',
-      url: process.env.DATABASE_URL,
-      autoLoadEntities: true,
-      synchronize: process.env.NODE_ENV !== 'production'
-    }),
-    TypeOrmModule.forFeature([UserEntity])
+    ScheduleModule.forRoot(),
+    EventEmitterModule.forRoot(),
+    AuditModule,
+    SettingsModule,
+    IdentityModule,
+    StorageModule,
+    QueueModule,
+    AccessModule,
+    CenterModule,
+    NotificationsModule,
+    MethodologyModule,
+    ClassworkModule,
+    ParentModule,
+    ChatModule,
+    TasksModule,
+    FinanceModule,
+    AnalyticsModule,
   ],
-  controllers: [AuthController, HealthController, MentorController, CompilerController],
-  providers: [AuthService]
+  controllers: [HealthController, MeController],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }, { provide: APP_GUARD, useExisting: AuthGuard }, BootstrapAdminService],
 })
 export class AppModule {}

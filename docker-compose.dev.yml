@@ -1,0 +1,9 @@
+# Local development: infra only, ports bound to 127.0.0.1 (non-default ports to avoid clashes).
+#   npm run dev:infra   then   npm run dev:api / dev:web / dev:worker
+services:
+  postgres:
+    ports: ["127.0.0.1:55432:5432"]
+  redis:
+    ports: ["127.0.0.1:56379:6379"]
+  minio:
+    ports: ["127.0.0.1:59000:9000", "127.0.0.1:59001:9001"]

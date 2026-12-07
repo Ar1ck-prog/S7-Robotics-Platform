@@ -1,0 +1,398 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, CheckCircle2, FileText, Film, Image as ImageIcon, Layers, Loader2, Plus, Search, Trash2, UploadCloud, XCircle } from 'lucide-react';
+import * as React from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { EmptyState, ErrorState, PageHeader, StatTile } from '@/components/ui/data';
+import { Checkbox, Field, Input, Label, SearchInput } from '@/components/ui/form';
+import { ConfirmDialog, Dialog, DialogContent } from '@/components/ui/overlay';
+import { Badge, Card, Progress, Skeleton } from '@/components/ui/surface';
+import { api, uploadWithProgress } from '@/lib/api';
+import { fileSize, lessonNumberFromName, type Material, type ProgramDetails } from '@/lib/domain';
+import { plural } from '@/lib/format';
+import { useGroups } from '@/lib/queries';
+import { cn } from '@/lib/utils';
+
+export const kindIcon = (k: Material['kind']) => (k === 'video' ? <Film /> : k === 'image' ? <ImageIcon /> : <FileText />);
+
+export default function ProgramPage() {
+  const { programId = '' } = useParams();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ['program', programId],
+    queryFn: () => api<ProgramDetails>(`/programs/${programId}`),
+    // keep polling while files are being converted
+    refetchInterval: (query) =>
+      query.state.data?.lessons.some((l) => l.materials.some((m) => m.status === 'pending' || m.status === 'processing')) ? 4000 : false,
+  });
+  const [search, setSearch] = React.useState('');
+  const [bulk, setBulk] = React.useState<File[]>([]);
+  const [assign, setAssign] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [dragOver, setDragOver] = React.useState(false);
+  const fileInput = React.useRef<HTMLInputElement>(null);
+
+  const addLesson = useMutation({
+    mutationFn: () => api<{ id: string; number: number }>(`/programs/${programId}/lessons`, { method: 'POST', body: {} }),
+    onSuccess: (l) => {
+      qc.invalidateQueries({ queryKey: ['program', programId] });
+      navigate(`/admin/methodology/lessons/${l.id}`);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => api(`/programs/${programId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['programs'] });
+      toast.success('Программа удалена');
+      navigate('/admin/methodology');
+    },
+  });
+
+  if (q.isLoading) return <Skeleton className="h-80 rounded-2xl" />;
+  if (q.isError || !q.data) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const p = q.data;
+  const all = p.lessons.flatMap((l) => l.materials);
+  const withMaterials = p.lessons.filter((l) => l.materials.length).length;
+  const lessons = p.lessons.filter((l) => !search || `${l.number} ${l.topic}`.toLowerCase().includes(search.toLowerCase()));
+
+  const onFiles = (files: FileList | File[] | null) => {
+    if (!files?.length) return;
+    setBulk(Array.from(files));
+  };
+
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setDragOver(true);
+      }}
+      onDragLeave={(e) => e.currentTarget === e.target && setDragOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        onFiles(e.dataTransfer.files);
+      }}
+    >
+      <PageHeader
+        back={
+          <Link to="/admin/methodology" className="mb-2 inline-flex items-center gap-1 text-sm font-semibold text-fg-subtle hover:text-fg">
+            <ArrowLeft className="size-4" /> Методика
+          </Link>
+        }
+        title={p.name}
+        description={p.course ? `Курс ${p.course.name}` : 'Программа без курса'}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setAssign(true)}>
+              <Layers /> Группы
+            </Button>
+            <Button onClick={() => fileInput.current?.click()}>
+              <UploadCloud /> Загрузить файлы
+            </Button>
+            <input ref={fileInput} type="file" multiple hidden onChange={(e) => (onFiles(e.target.files), (e.target.value = ''))} />
+          </>
+        }
+      />
+
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile label="Уроков" value={p.lessons.length} icon={<Layers />} />
+        <StatTile label="С материалами" value={`${withMaterials}/${p.lessons.length}`} tone="success" icon={<CheckCircle2 />} />
+        <StatTile
+          label="Файлов"
+          value={all.length}
+          hint={
+            all.some((m) => m.status !== 'ready')
+              ? `в обработке: ${all.filter((m) => m.status === 'pending' || m.status === 'processing').length}`
+              : 'все готовы'
+          }
+          icon={<FileText />}
+          tone="neutral"
+        />
+        <StatTile
+          label="Группы"
+          value={p.groups.length}
+          hint={p.groups.length ? p.groups.map((g) => g.name).join(', ') : 'не назначена'}
+          icon={<Layers />}
+          tone={p.groups.length ? 'brand' : 'warning'}
+        />
+      </div>
+
+      <button
+        type="button"
+        onClick={() => fileInput.current?.click()}
+        className={cn(
+          'mb-5 flex w-full items-center gap-4 rounded-2xl border-2 border-dashed p-5 text-left transition-colors',
+          dragOver ? 'border-brand-500 bg-primary-soft' : 'border-line-strong bg-surface hover:border-brand-500/60 hover:bg-surface-2/50',
+        )}
+      >
+        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary-soft-fg">
+          <UploadCloud className="size-6" />
+        </span>
+        <span>
+          <span className="block font-bold">Перетащите сюда файлы всей программы</span>
+          <span className="block text-sm text-fg-subtle">
+            Номер урока берётся из названия: «05 Механизмы.pptx», «Урок 12.pdf», «lesson_096.mp4». PowerPoint, PDF, Word, картинки и видео.
+          </span>
+        </span>
+      </button>
+
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+          <SearchInput className="sm:max-w-xs" placeholder="Номер или тема урока" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Button variant="ghost" size="sm" className="ml-auto" loading={addLesson.isPending} onClick={() => addLesson.mutate()}>
+            <Plus /> Урок
+          </Button>
+        </div>
+        {!lessons.length ? (
+          <EmptyState icon={<Search />} title={search ? 'Ничего не нашли' : 'Уроков нет'} />
+        ) : (
+          <ul className="divide-y divide-line">
+            {lessons.map((l) => {
+              const used = p.groups.filter((g) => g.nextNumber === l.number);
+              return (
+                <li key={l.id}>
+                  <Link to={`/admin/methodology/lessons/${l.id}`} className="flex items-center gap-4 px-4 py-3 hover:bg-surface-2/60">
+                    <span
+                      className={cn(
+                        'tabular grid size-10 shrink-0 place-items-center rounded-xl text-sm font-extrabold',
+                        l.materials.length ? 'bg-primary-soft text-primary-soft-fg' : 'bg-surface-2 text-fg-subtle',
+                      )}
+                    >
+                      {l.number}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className={cn('truncate font-semibold', /^Урок \d+$/.test(l.topic) && 'text-fg-subtle')}>{l.topic}</div>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {l.materials.map((m) => (
+                          <span
+                            key={m.id}
+                            className="inline-flex max-w-56 items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold text-fg-muted [&_svg]:size-3"
+                          >
+                            {kindIcon(m.kind)}
+                            <span className="truncate">{m.title}</span>
+                            {m.status !== 'ready' && (
+                              <span className={cn('ml-0.5', m.status === 'failed' ? 'text-danger' : 'text-primary')}>
+                                {m.status === 'failed' ? '!' : <Loader2 className="inline size-3 animate-spin" />}
+                              </span>
+                            )}
+                          </span>
+                        ))}
+                        {!l.materials.length && <span className="text-[11px] text-fg-subtle">нет материалов</span>}
+                      </div>
+                    </div>
+                    {used.map((g) => (
+                      <Badge key={g.id} size="sm" tone="brand" className="hidden md:inline-flex">
+                        следующий у «{g.name}»
+                      </Badge>
+                    ))}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      <div className="mt-6 flex justify-end">
+        <Button variant="ghost" className="text-danger" onClick={() => setConfirmDelete(true)}>
+          <Trash2 /> Удалить программу
+        </Button>
+      </div>
+
+      <BulkUploadDialog program={p} files={bulk} onClose={() => setBulk([])} />
+      <AssignDialog program={p} open={assign} onOpenChange={setAssign} />
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title="Удалить программу?"
+        description="Удалить можно только программу, которую не используют группы. Материалы останутся в архиве."
+        tone="danger"
+        confirmText="Удалить"
+        loading={remove.isPending}
+        onConfirm={() => remove.mutate()}
+      />
+    </div>
+  );
+}
+
+function BulkUploadDialog({ program, files, onClose }: { program: ProgramDetails; files: File[]; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [progress, setProgress] = React.useState<number | null>(null);
+  const [result, setResult] = React.useState<{ results: { file: string; lessonNumber: number | null; ok: boolean; error?: string }[] } | null>(null);
+  React.useEffect(() => {
+    if (files.length) {
+      setResult(null);
+      setProgress(null);
+    }
+  }, [files]);
+  const mapped = files.map((f) => ({ file: f, n: lessonNumberFromName(f.name) })).sort((a, b) => (a.n ?? 999) - (b.n ?? 999));
+  const ok = mapped.filter((m) => m.n);
+  const missing = mapped.filter((m) => !m.n);
+  const total = files.reduce((s, f) => s + f.size, 0);
+  const existing = new Set(program.lessons.map((l) => l.number));
+
+  const start = async () => {
+    const form = new FormData();
+    ok.forEach((m) => form.append('files', m.file, m.file.name));
+    setProgress(0);
+    try {
+      const r = await uploadWithProgress<{
+        results: { file: string; lessonNumber: number | null; ok: boolean; error?: string }[];
+        uploaded: number;
+        failed: number;
+      }>(`/programs/${program.id}/bulk-upload`, form, setProgress);
+      setResult(r);
+      qc.invalidateQueries({ queryKey: ['program', program.id] });
+      qc.invalidateQueries({ queryKey: ['programs'] });
+      toast.success(`Загружено файлов: ${r.uploaded}. Обработка идёт в фоне.`);
+    } catch (e) {
+      toast.error((e as Error).message);
+      setProgress(null);
+    }
+  };
+
+  return (
+    <Dialog open={files.length > 0} onOpenChange={(o) => !o && progress === null && onClose()}>
+      <DialogContent
+        size="lg"
+        title={result ? 'Готово' : 'Загрузка материалов'}
+        description={
+          result
+            ? 'Файлы загружены и разложены по урокам. Конвертация займёт немного времени.'
+            : `${files.length} ${plural(files.length, ['файл', 'файла', 'файлов'])}, ${fileSize(total)}. Проверьте, к каким урокам они попадут.`
+        }
+        footer={
+          result ? (
+            <Button onClick={onClose}>Закрыть</Button>
+          ) : (
+            <>
+              <Button variant="secondary" disabled={progress !== null} onClick={onClose}>
+                Отмена
+              </Button>
+              <Button disabled={!ok.length} loading={progress !== null} onClick={start}>
+                <UploadCloud /> Загрузить {ok.length}
+              </Button>
+            </>
+          )
+        }
+      >
+        {progress !== null && !result && (
+          <div className="mb-4">
+            <div className="mb-1.5 flex justify-between text-xs font-semibold">
+              <span>{progress < 100 ? 'Отправка на сервер…' : 'Раскладываем по урокам…'}</span>
+              <span className="tabular">{progress}%</span>
+            </div>
+            <Progress value={progress} />
+          </div>
+        )}
+        <ul className="grid max-h-[50vh] gap-1.5 overflow-y-auto">
+          {(result
+            ? result.results.map((r) => ({ key: r.file, name: r.file, n: r.lessonNumber, ok: r.ok, error: r.error }))
+            : mapped.map((m) => ({
+                key: m.file.name + m.file.size,
+                name: m.file.name,
+                n: m.n,
+                ok: !!m.n,
+                error: m.n ? undefined : 'нет номера урока в названии',
+              }))
+          ).map((r) => (
+            <li
+              key={r.key}
+              className={cn('flex items-center gap-3 rounded-xl border px-3 py-2 text-sm', r.ok ? 'border-line' : 'border-danger/30 bg-danger-soft/40')}
+            >
+              {r.ok ? <CheckCircle2 className="size-4 shrink-0 text-success" /> : <XCircle className="size-4 shrink-0 text-danger" />}
+              <span className="min-w-0 flex-1 truncate">{r.name}</span>
+              {r.n ? (
+                <Badge size="sm" tone={existing.has(r.n) ? 'brand' : 'warning'}>
+                  урок №{r.n}
+                  {!existing.has(r.n) && !result ? ' (новый)' : ''}
+                </Badge>
+              ) : null}
+              {r.error && <span className="text-xs text-danger">{r.error}</span>}
+            </li>
+          ))}
+        </ul>
+        {!result && missing.length > 0 && (
+          <p className="mt-3 text-[13px] text-fg-subtle">Файлы без номера пропустим — переименуйте их или загрузите в нужный урок вручную.</p>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AssignDialog({ program, open, onOpenChange }: { program: ProgramDetails; open: boolean; onOpenChange: (v: boolean) => void }) {
+  const qc = useQueryClient();
+  const groups = useGroups();
+  const [selected, setSelected] = React.useState<string[]>([]);
+  const [start, setStart] = React.useState(1);
+  React.useEffect(() => {
+    if (open) setSelected(program.groups.map((g) => g.id));
+  }, [open, program.groups]);
+  const items = (groups.data?.items ?? []).filter((g) => g.status !== 'archived');
+  const m = useMutation({
+    mutationFn: () =>
+      api(`/programs/${program.id}/assign`, {
+        method: 'POST',
+        body: { groupIds: selected.filter((id) => !program.groups.some((g) => g.id === id)), startNumber: start },
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['program', program.id] });
+      qc.invalidateQueries({ queryKey: ['programs'] });
+      qc.invalidateQueries({ queryKey: ['groups'] });
+      qc.invalidateQueries({ queryKey: ['lessons'] });
+      toast.success('Программа назначена. Номера уроков пересчитаны.');
+      onOpenChange(false);
+    },
+  });
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title="Группы, которые идут по программе"
+        description="Каждое проведённое занятие группы получает следующий урок программы. Отменённые занятия номер не занимают."
+        footer={
+          <Button loading={m.isPending} onClick={() => m.mutate()}>
+            Сохранить
+          </Button>
+        }
+      >
+        <div className="grid gap-4">
+          <ul className="grid max-h-72 gap-1 overflow-y-auto">
+            {items.map((g) => {
+              const already = program.groups.some((x) => x.id === g.id);
+              const other = g.programId && g.programId !== program.id;
+              return (
+                <li key={g.id}>
+                  <label className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 hover:bg-surface-2">
+                    <Checkbox
+                      checked={selected.includes(g.id)}
+                      disabled={already}
+                      onCheckedChange={(v) => setSelected((s) => (v === true ? [...s, g.id] : s.filter((x) => x !== g.id)))}
+                    />
+                    <span className="size-2.5 rounded-full" style={{ background: g.course.color }} />
+                    <span className="flex-1 text-sm font-semibold">{g.name}</span>
+                    {already && (
+                      <Badge size="sm" tone="success">
+                        уже по программе
+                      </Badge>
+                    )}
+                    {other && !already && (
+                      <Badge size="sm" tone="warning">
+                        сменит программу
+                      </Badge>
+                    )}
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          <Field label="С какого урока начинают новые группы" hint="Например, если группа уже прошла 20 уроков по старой системе — укажите 21">
+            <Input type="number" min={1} value={start} onChange={(e) => setStart(Math.max(1, Number(e.target.value)))} className="w-32" />
+          </Field>
+          <Label className="text-[13px] font-normal text-fg-subtle">Убрать программу у группы можно в настройках группы.</Label>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

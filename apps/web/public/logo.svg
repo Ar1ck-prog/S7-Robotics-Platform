@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 56" fill="none" role="img" aria-label="S7 Robotics">
+  <defs>
+    <linearGradient id="g" x1="8" y1="8" x2="92" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#47B1EE"/>
+      <stop offset="0.55" stop-color="#1E9BE6"/>
+      <stop offset="1" stop-color="#0F64A0"/>
+    </linearGradient>
+  </defs>
+  <path d="M39.6 14.2 A18 18 0 1 0 28 46 C44 46 56 10 72 10 A18 18 0 1 1 60.4 41.8" stroke="url(#g)" stroke-width="11" stroke-linecap="round"/>
+</svg>

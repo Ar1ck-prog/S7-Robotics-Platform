@@ -1,5 +1,8 @@
+# Netlify still serves the old hackathon MVP, now from legacy/.
+# The new platform (apps/) is deployed with Docker Compose, see README.
 [build]
-  command = "npm run check"
+  base = "legacy"
+  command = "node --check core.js && node --check app.js"
   publish = "."
 
 [[headers]]
