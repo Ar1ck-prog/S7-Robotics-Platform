@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Actor } from '../common/actor';
 import { CurrentUser, Roles } from '../common/decorators';
 import { SettingsService } from '../settings/settings.service';
-import { CreateUserDto, UpdateProfileDto, UpdateUserDto, UserQuery } from './users.dto';
+import { CreateUserDto, ParentInvitesDto, UpdateProfileDto, UpdateUserDto, UserQuery } from './users.dto';
 import { Role, toPublicUser } from './user.entity';
 import { UsersService } from './users.service';
 
@@ -32,6 +32,18 @@ export class UsersController {
   async adminLimit() {
     const [{ admins }, max] = await Promise.all([this.users.adminStats(), this.settings.get('admins.maxActive')]);
     return { current: admins, max };
+  }
+
+  @Roles(Role.ADMIN)
+  @Get('parent-access')
+  parentAccess() {
+    return this.users.parentAccess();
+  }
+
+  @Roles(Role.ADMIN)
+  @Post('parent-invites')
+  parentInvites(@Body() dto: ParentInvitesDto, @CurrentUser() actor: Actor) {
+    return this.users.parentInvites(dto, actor);
   }
 
   @Roles(Role.ADMIN)

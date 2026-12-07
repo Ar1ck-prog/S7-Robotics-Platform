@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, Building2, Calculator, GraduationCap, Handshake, Plus, RotateCcw, ShieldCheck, Sparkles, Wallet, X } from 'lucide-react';
+import { BellRing, Building2, Calculator, GraduationCap, Handshake, MapPin, Plus, RotateCcw, ShieldCheck, Sparkles, Wallet, X } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
+import { CatalogSettings } from '@/components/admin/CatalogSettings';
 import { Button } from '@/components/ui/button';
 import { ErrorState, PageHeader } from '@/components/ui/data';
 import { Field, Input, NativeSelect, Switch, Textarea } from '@/components/ui/form';
@@ -17,6 +18,7 @@ type Requisites = { legalName: string; bin: string; bank: string; iban: string; 
 
 const SECTIONS = [
   { id: 'center', label: tr('Центр и реквизиты'), icon: Building2 },
+  { id: 'catalog', label: tr('Филиалы и курсы'), icon: MapPin },
   { id: 'partners', label: tr('Партнёры и доли'), icon: Handshake },
   { id: 'payments', label: tr('Оплата'), icon: Wallet },
   { id: 'recalc', label: tr('Перерасчёты'), icon: Calculator },
@@ -125,6 +127,8 @@ export default function SettingsPage() {
               <Input value={req.address} onChange={(e) => setReq({ address: e.target.value })} />
             </Field>
           </Section>
+
+          <CatalogSettings />
 
           <Section
             id="partners"

@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import { IsEmail, IsEnum, IsIn, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEmail, IsEnum, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { PageQuery } from '../common/pagination';
 import { Role, UserStatus } from './user.entity';
 
@@ -56,4 +56,16 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsIn(['ru', 'kk', 'en'])
   locale?: string;
+}
+
+export class ParentInvitesDto {
+  @ApiPropertyOptional({ type: [String], description: 'only these parents; empty = every parent who has not signed in yet' })
+  @IsOptional()
+  @IsUUID('all', { each: true })
+  ids?: string[];
+
+  @ApiPropertyOptional({ description: 'skip parents who already have a link that still works' })
+  @IsOptional()
+  @IsBoolean()
+  onlyWithoutLink?: boolean;
 }

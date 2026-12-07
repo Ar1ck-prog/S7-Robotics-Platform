@@ -138,4 +138,51 @@ export class UsersService {
   async adminStats() {
     return { admins: await this.adminLimit.countAdmins() };
   }
+
+  /**
+   * «Доступ родителям»: every parent with their children and how far they got — no link yet, link sent (still valid
+   * or expired), signed in. The admin works through this list after importing the families.
+   */
+  async parentAccess(): Promise<ParentAccessRow[]> {
+    return this.users.query(
+      `SELECT u.id, u.full_name AS "fullName", u.phone, u.status, u.last_login_at AS "lastLoginAt",
+              (SELECT max(i.created_at) FROM user_invites i WHERE i.user_id = u.id AND i.purpose = 'invite') AS "invitedAt",
+              EXISTS (SELECT 1 FROM user_invites i WHERE i.user_id = u.id AND i.used_at IS NULL AND i.expires_at > now()) AS "linkActive",
+              COALESCE(array_agg(s.full_name ORDER BY s.full_name) FILTER (WHERE s.id IS NOT NULL), '{}') AS children
+         FROM users u
+         LEFT JOIN parent_students ps ON ps.parent_id = u.id AND ps.deleted_at IS NULL
+         LEFT JOIN students s ON s.id = ps.student_id AND s.deleted_at IS NULL
+        WHERE u.role = 'PARENT' AND u.deleted_at IS NULL
+        GROUP BY u.id
+        ORDER BY u.full_name`,
+    );
+  }
+
+  /**
+   * One-time links for parents who have not activated their account (each sets their own password and gives consent
+   * to data processing on the link page). Passwords are never generated or sent: the admin would know them and they
+   * would sit in chat histories.
+   */
+  async parentInvites(dto: { ids?: string[]; onlyWithoutLink?: boolean }, actor: Actor) {
+    let rows = (await this.parentAccess()).filter((p) => p.status === UserStatus.INVITED);
+    if (dto.ids?.length) rows = rows.filter((p) => dto.ids!.includes(p.id));
+    if (dto.onlyWithoutLink) rows = rows.filter((p) => !p.linkActive);
+    const out: (Pick<ParentAccessRow, 'id' | 'fullName' | 'phone' | 'children'> & { url: string; expiresAt: Date })[] = [];
+    for (const p of rows) {
+      const { url, expiresAt } = await this.auth.issueInvite(p.id, InvitePurpose.INVITE, actor);
+      out.push({ id: p.id, fullName: p.fullName, phone: p.phone, children: p.children, url, expiresAt });
+    }
+    return out;
+  }
+}
+
+export interface ParentAccessRow {
+  id: string;
+  fullName: string;
+  phone: string;
+  status: UserStatus;
+  lastLoginAt: Date | null;
+  invitedAt: Date | null;
+  linkActive: boolean;
+  children: string[];
 }

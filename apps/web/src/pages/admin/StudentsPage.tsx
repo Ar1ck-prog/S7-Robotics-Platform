@@ -1,7 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Phone, UserPlus, UsersRound } from 'lucide-react';
+import { KeyRound, Phone, UserPlus, UsersRound } from 'lucide-react';
 import * as React from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { ParentAccessDialog } from '@/components/admin/ParentAccessDialog';
 import { CreateStudentDialog } from '@/components/shared/StudentForm';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, Pagination, Segmented, Table, Td, Th, Tr } from '@/components/ui/data';
@@ -31,6 +32,7 @@ export default function StudentsPage() {
   const [groupId, setGroupId] = React.useState('');
   const [page, setPage] = React.useState(1);
   const [creating, setCreating] = React.useState(false);
+  const [access, setAccess] = React.useState(params.get('access') === '1');
   const dq = useDebounced(q);
   const branchId = useBranchId(); // from the top bar
   const groups = useGroups({ branchId: branchId || undefined });
@@ -60,11 +62,17 @@ export default function StudentsPage() {
         title={tr('Ученики и семьи')}
         description={query.data ? `${query.data.total} ${query.data.total === 1 ? tr('ученик') : tr('учеников')}` : tr('Дети, родители, группы')}
         actions={
-          <Button onClick={() => setCreating(true)}>
-            <UserPlus /> {tr('Добавить ученика')}
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => setAccess(true)}>
+              <KeyRound /> {tr('Доступ родителям')}
+            </Button>
+            <Button onClick={() => setCreating(true)}>
+              <UserPlus /> {tr('Добавить ученика')}
+            </Button>
+          </>
         }
       />
+      <ParentAccessDialog open={access} onOpenChange={setAccess} />
       <Card className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-line p-4 lg:flex-row lg:items-center">
           <SearchInput

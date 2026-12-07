@@ -138,7 +138,7 @@ export function InviteUserDialog({ open, onOpenChange, role: fixedRole }: { open
   );
 }
 
-function EditUserDialog({ user, open, onOpenChange }: { user: User; open: boolean; onOpenChange: (v: boolean) => void }) {
+function EditUserDialog({ user, open, onOpenChange, onSaved }: { user: User; open: boolean; onOpenChange: (v: boolean) => void; onSaved?: () => void }) {
   const invalidate = useInvalidateUsers();
   const initial = () => ({ fullName: user.fullName, position: user.position ?? '', phone: user.phone, email: user.email ?? '' });
   const [form, setForm] = React.useState(initial);
@@ -150,6 +150,7 @@ function EditUserDialog({ user, open, onOpenChange }: { user: User; open: boolea
     mutationFn: () => api(`/users/${user.id}`, { method: 'PATCH', body: { ...form, email: form.email || undefined, position: form.position.trim() || null } }),
     onSuccess: () => {
       invalidate();
+      onSaved?.();
       onOpenChange(false);
       toast.success(tr('Сохранено'));
     },
@@ -185,8 +186,8 @@ function EditUserDialog({ user, open, onOpenChange }: { user: User; open: boolea
   );
 }
 
-/** Row menu: link, edit, block/unblock, delete. */
-export function UserActions({ user }: { user: User }) {
+/** Row menu: link, edit, block/unblock, delete. `onChanged` refreshes the page the menu sits on (e.g. the family card). */
+export function UserActions({ user, onChanged }: { user: User; onChanged?: (action: 'edit' | 'block' | 'unblock' | 'delete') => void }) {
   const me = useUser();
   const invalidate = useInvalidateUsers();
   const [invite, setInvite] = React.useState<InviteItem[]>([]);
@@ -202,6 +203,7 @@ export function UserActions({ user }: { user: User }) {
       api(action === 'delete' ? `/users/${user.id}` : `/users/${user.id}/${action}`, { method: action === 'delete' ? 'DELETE' : 'POST' }),
     onSuccess: (_r, action) => {
       invalidate();
+      onChanged?.(action);
       setConfirm(null);
       toast.success(
         action === 'block' ? tr('Доступ закрыт, все сеансы завершены') : action === 'unblock' ? tr('Доступ восстановлен') : tr('Пользователь удалён'),
@@ -246,7 +248,7 @@ export function UserActions({ user }: { user: User }) {
         </MenuContent>
       </Menu>
       <InviteLinksDialog items={invite} onClose={() => setInvite([])} />
-      <EditUserDialog user={user} open={editing} onOpenChange={setEditing} />
+      <EditUserDialog user={user} open={editing} onOpenChange={setEditing} onSaved={() => onChanged?.('edit')} />
       <ConfirmDialog
         open={!!confirm}
         onOpenChange={(o) => !o && setConfirm(null)}
