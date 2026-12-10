@@ -348,7 +348,7 @@ async function run(m: EntityManager, rows: StudentRow[], start: string, report: 
     planned.contract = true;
   }
 
-  // brothers and sisters share one parent account: «Родитель · Бек, Нұғман»
+  // brothers and sisters share one parent account: «Родитель · <ребёнок 1>, <ребёнок 2>»
   for (const f of parentsByPhone.values()) {
     if (f.created && f.children.length > 1) await m.update(User, f.user.id, { fullName: `Родитель · ${f.children.join(', ')}`.slice(0, 160) });
   }
