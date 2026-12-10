@@ -362,7 +362,7 @@ export class AiDataAccessService {
       return done(outcome);
     } catch (err) {
       const timeout = /statement timeout|canceling statement/i.test((err as Error).message);
-      this.log.warn(`${tool.name} failed: ${timeout ? 'timeout' : (err as Error).message}`);
+      this.log.warn(` failed: `);
       return done({
         category: tool.category,
         level,

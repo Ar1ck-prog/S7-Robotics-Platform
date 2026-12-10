@@ -56,6 +56,13 @@ const STYLES: Record<string, string> = {
   brief: 'Отвечай максимально кратко, только суть.',
 };
 
+/** Minimizes user-supplied identifiers before any external model call. Tool access remains server-side. */
+const MODEL_EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
+const MODEL_PHONE = /\+?\d(?:[\s().\-–—/·_]*\d){6,}/g;
+export function minimizeModelHistory(text: string) {
+  return text.normalize("NFKC").replace(MODEL_EMAIL, "[email]").replace(MODEL_PHONE, "[номер]").replace(/\b\d{12,}\b/g, "[идентификатор]").slice(0, 2000);
+}
+
 /**
  * The server part of the system prompt. It is always first and cannot be changed in settings; the centre's own
  * instructions are appended below it and are told they cannot cancel these rules. The real enforcement is the gate.
@@ -116,7 +123,7 @@ export class AiDataChatService {
     if ((await this.spentToday(sub.profile)) >= Number(e.settings.dailyBudgetUsd)) await fail(HttpStatus.TOO_MANY_REQUESTS, 'Дневной бюджет ИИ исчерпан');
     await this.gate.markRequest(sub, true, null);
 
-    const history = messages.slice(-20).map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
+    const history = messages.slice(-20).map((m) => ({ role: m.role, content: minimizeModelHistory(m.content) }));
     const tools = this.gate.offeredTools(e);
     const maxCalls = Math.min(e.settings.maxToolCalls, HARD_MAX_TOOL_CALLS);
     const outcomes: ToolCallOutcome[] = [];
