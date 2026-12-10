@@ -30,3 +30,6 @@ apps/api/center.local.json
 # real student lists (children's names, parent phones) for npm run db:import-students
 *.local.csv
 students*.csv
+
+# local process logs
+work/
