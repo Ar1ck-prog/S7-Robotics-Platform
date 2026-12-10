@@ -185,7 +185,7 @@ describe('AI studio and assistant (e2e, fake model)', () => {
   });
 
   it('parent digest: only for the own child, built from sent reports, first name only', async () => {
-    const d = new Date(Date.now() - 2 * 3600_000);
+    const d = new Date(); // Keep the lesson on the enrolment's current centre-local day; this test can run after midnight.
     d.setUTCMinutes(0, 0, 0);
     const lesson = (
       await ctx
