@@ -188,6 +188,12 @@ export class ExternalAssistantService {
     if (!runtime) throw new AssistantUnavailable('DeepSeek не подключён: добавьте и включите ключ в «Интеграции»', false);
     const e = await this.gate.effective(AiProfile.WHATSAPP);
     if (!e.global.aiEnabled || !e.settings.enabled) throw new AssistantUnavailable('ИИ отключён в «Доступ к данным»', false);
+    const subject = { profile: AiProfile.WHATSAPP, userId: null, role: null, source: 'whatsapp' as const, requestId: randomUUID() };
+    if ((await this.gate.requestsToday(null, AiProfile.WHATSAPP)) >= e.settings.dailyRequestLimit) {
+      await this.gate.markRequest(subject, false, 'дневной лимит вопросов к ИИ исчерпан');
+      throw new AssistantUnavailable('Дневной лимит вопросов к ИИ исчерпан', false);
+    }
+    await this.gate.markRequest(subject, true, null);
     const model = e.settings.model || runtime.model || opts.model;
     // the WhatsApp profile: public and de-identified tools only (hard ceiling in code); every call goes through the gate
     const tools = this.gate.offeredTools(e);
@@ -196,7 +202,6 @@ export class ExternalAssistantService {
       function: { name: t.name, description: t.description, parameters: toParameters(t.input) },
     }));
     const maxCalls = Math.min(e.settings.maxToolCalls, 6);
-    const subject = { profile: AiProfile.WHATSAPP, userId: null, role: null, source: 'whatsapp' as const, requestId: randomUUID() };
     // the last 12 turns are enough context and keep cost and exposure low
     const messages: ChatMessage[] = [
       { role: 'system', content: systemPrompt(opts.persona) },
