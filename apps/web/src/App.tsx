@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { FullscreenLoader, HomeRedirect, RequireAuth } from '@/components/layout/guards';
 import { InvitePage } from '@/pages/auth/InvitePage';
@@ -58,7 +58,22 @@ const router = createBrowserRouter([
               { path: '/admin/methodology/lessons/:lessonId', element: P(() => import('@/pages/admin/MethodologyLessonPage')) },
               { path: '/admin/inventory', element: P(() => import('@/pages/admin/InventoryPage')) },
               { path: '/admin/assistant', element: P(() => import('@/pages/admin/AssistantPage')) },
-              { path: '/admin/assistant/integrations', element: P(() => import('@/pages/admin/AiAdminIntegrationsPage')) },
+              { path: '/admin/assistant/integrations', element: <Navigate to="/admin/ai-admin/integrations" replace /> },
+              {
+                path: '/admin/ai-admin',
+                element: P(() => import('@/pages/admin/ai-admin/AiAdminLayout')),
+                children: [
+                  { index: true, element: P(() => import('@/pages/admin/ai-admin/OverviewPage')) },
+                  { path: 'conversations', element: P(() => import('@/pages/admin/ai-admin/ConversationsPage')) },
+                  { path: 'conversations/:id', element: P(() => import('@/pages/admin/ai-admin/ConversationsPage')) },
+                  { path: 'leads', element: P(() => import('@/pages/admin/ai-admin/LeadsTab')) },
+                  { path: 'knowledge', element: P(() => import('@/pages/admin/ai-admin/KnowledgePage')) },
+                  { path: 'behavior', element: P(() => import('@/pages/admin/ai-admin/BehaviorPage')) },
+                  { path: 'integrations', element: P(() => import('@/pages/admin/AiAdminIntegrationsPage')) },
+                  { path: 'test', element: P(() => import('@/pages/admin/ai-admin/TestChatPage')) },
+                  { path: 'analytics', element: P(() => import('@/pages/admin/ai-admin/AnalyticsPage')) },
+                ],
+              },
               { path: '/admin/chats', element: P(() => import('@/pages/common/ChatsPage')) },
               { path: '/admin/finance', element: P(() => import('@/pages/admin/FinancePage')) },
               { path: '/admin/contracts', element: P(() => import('@/pages/admin/ContractsPage')) },

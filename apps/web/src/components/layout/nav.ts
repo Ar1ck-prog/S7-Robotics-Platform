@@ -12,6 +12,7 @@ import {
   Inbox,
   LayoutGrid,
   ListChecks,
+  MessageCircleMore,
   MessagesSquare,
   Package,
   PlayCircle,
@@ -51,7 +52,8 @@ export const NAV: Record<Role, NavSection[]> = {
     {
       items: [
         { to: '/admin', label: tr('Дашборд'), icon: Gauge, end: true },
-        { to: '/admin/assistant', label: tr('ИИ-администратор'), short: tr('ИИ'), icon: Bot },
+        { to: '/admin/assistant', label: tr('ИИ-помощник'), short: tr('Помощник'), icon: Bot },
+        { to: '/admin/ai-admin', label: tr('ИИ-администратор'), short: tr('ИИ-админ'), icon: MessageCircleMore },
       ],
     },
     {

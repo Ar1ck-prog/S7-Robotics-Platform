@@ -6,6 +6,9 @@ import { defineConfig, devices } from '@playwright/test';
  *   npm run test:ui
  * Point at another stack with PW_BASE_URL.
  */
+// PW_CHROMIUM_PATH=/usr/bin/chromium runs the specs with a locally installed Chromium instead of Google Chrome
+const browser = process.env.PW_CHROMIUM_PATH ? { launchOptions: { executablePath: process.env.PW_CHROMIUM_PATH } } : { channel: 'chrome' as const };
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
@@ -19,7 +22,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
-    { name: 'mobile', use: { ...devices['Pixel 7'], channel: 'chrome' } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], ...browser } },
+    { name: 'mobile', use: { ...devices['Pixel 7'], ...browser } },
   ],
 });
