@@ -142,8 +142,10 @@ export default function BehaviorPage() {
           onChange={(v) => set('publishCatalog', v)}
         />
         <SwitchRow
-          label={tr('Создавать заявки')}
-          description={tr('Когда клиент оставил имя и интерес, ИИ предлагает заявку в CRM с источником WhatsApp.')}
+          label={tr('Предлагать заявки (создаёт администратор)')}
+          description={tr(
+            'Когда клиент хочет записаться, ИИ готовит предложение заявки в переписке. Заявка в CRM создаётся только после того, как администратор подтвердит её.',
+          )}
           checked={form.createLeads}
           onChange={(v) => set('createLeads', v)}
         />

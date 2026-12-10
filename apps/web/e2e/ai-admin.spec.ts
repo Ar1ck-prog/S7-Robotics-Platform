@@ -115,7 +115,7 @@ function makeBackend() {
         deliveredAt: null,
         readAt: null,
         approvedAt: null,
-        aiMeta: { usedFacts: ['K1'] },
+        aiMeta: { usedFacts: ['K1'], leadSuggestion: { parentName: 'Айгерим', childName: 'Тимур', childAge: 9, interest: 'робототехника' } },
       },
     ],
     c2: [
@@ -239,6 +239,8 @@ function makeBackend() {
       conv.c1.drafts = 0;
       return json(route, { id: m[1], status: 'queued' });
     }
+    m = path.match(/^\/ai-admin\/conversations\/([^/]+)\/lead$/);
+    if (m) return json(route, { id: 'new-lead' });
     if (path === '/ai-admin/knowledge/preview') return json(route, [{ ref: 'K1', kind: 'schedule', title: 'Расписание', content: 'Вт и Чт, 17:00' }]);
     if (path === '/ai-admin/analytics')
       return json(route, {
@@ -397,6 +399,25 @@ test('inbox renders conversations with badges and the thread', async ({ page }) 
     await expect(page).toHaveURL(/conversations$/);
   }
   expect(b.errors).toEqual([]);
+});
+
+test('AI lead suggestion card opens the create-lead dialog prefilled; the admin confirms', async ({ page }) => {
+  const b = await setup(page);
+  await openThread(page, 'Айгерим');
+  const card = page.getByRole('region', { name: 'ИИ предлагает создать заявку' });
+  await expect(card).toBeVisible();
+  await expect(card.getByText(/Тимур/)).toBeVisible();
+  expect(b.calls.some((c) => c.path.endsWith('/lead'))).toBe(false); // nothing is created automatically
+  await card.getByRole('button', { name: 'Создать заявку' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Создать заявку' });
+  await expect(dlg.getByLabel('Имя родителя')).toHaveValue('Айгерим');
+  await expect(dlg.getByLabel('Имя ребёнка')).toHaveValue('Тимур');
+  await expect(dlg.getByLabel('Возраст ребёнка')).toHaveValue('9');
+  await expect(dlg.getByLabel('Комментарий')).toHaveValue('Интерес: робототехника');
+  await dlg.getByRole('button', { name: 'Создать заявку' }).click();
+  await expect
+    .poll(() => b.calls.find((c) => c.path === '/ai-admin/conversations/c1/lead')?.body)
+    .toEqual({ name: 'Айгерим', childName: 'Тимур', childAge: 9, comment: 'Интерес: робототехника' });
 });
 
 test('approving a draft calls the approve endpoint', async ({ page }) => {

@@ -75,6 +75,29 @@ export interface WaMessage {
   aiMeta: Record<string, unknown> | null;
 }
 
+/** What the AI picked up about an enrolment wish (aiMeta.leadSuggestion); the administrator creates the lead. */
+export interface LeadSuggestion {
+  parentName: string | null;
+  childName: string | null;
+  childAge: number | null;
+  interest: string | null;
+}
+
+/** The latest suggestion in a conversation (newest message wins). */
+export function latestLeadSuggestion(messages: WaMessage[]): LeadSuggestion | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const v = messages[i].aiMeta?.leadSuggestion as Partial<LeadSuggestion> | undefined;
+    if (v && typeof v === 'object')
+      return {
+        parentName: v.parentName ?? null,
+        childName: v.childName ?? null,
+        childAge: typeof v.childAge === 'number' ? v.childAge : null,
+        interest: v.interest ?? null,
+      };
+  }
+  return null;
+}
+
 export interface ConversationDetail extends Omit<ConversationRow, 'leadName' | 'leadStatus' | 'drafts' | 'recentFailures'> {
   lead: { id: string; name: string; childName: string | null; childAge: number | null; status: string; source: string } | null;
   messages: WaMessage[];

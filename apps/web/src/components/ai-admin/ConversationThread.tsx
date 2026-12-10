@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Hand, Info, MoreVertical, Trash2, UserPlus } from 'lucide-react';
+import { Sparkles, Archive, ArchiveRestore, ArrowLeft, CheckCircle2, Hand, Info, MoreVertical, Trash2, UserPlus } from 'lucide-react';
 import * as React from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
@@ -14,7 +14,7 @@ import { ErrorState, Segmented } from '@/components/ui/data';
 import { ConfirmDialog, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/overlay';
 import { Avatar, Badge, Skeleton } from '@/components/ui/surface';
 import { api } from '@/lib/api';
-import { type AiSettings, type ConversationDetail, displayName, errText, fetchSettings, KEY, MODE_HINT, MODE_LABEL, type Mode } from '@/lib/ai-admin';
+import { type AiSettings, type ConversationDetail, displayName, errText, fetchSettings, KEY, latestLeadSuggestion, MODE_HINT, MODE_LABEL, type Mode } from '@/lib/ai-admin';
 import { phone as fmtPhone, relativeDay, time } from '@/lib/format';
 import { parseISO } from 'date-fns';
 import { tr } from '@/lib/i18n';
@@ -136,6 +136,7 @@ export function ConversationThread({ id, onBack, onGone }: { id: string; onBack:
   const s: AiSettings | undefined = settings.data;
   const autoIdle = c.mode === 'auto' && s && !(s.aiEnabled && s.autoSendEnabled);
   const name = displayName(c);
+  const suggestion = latestLeadSuggestion(c.messages);
   const items: React.ReactNode[] = [];
   let lastDay = '';
   for (const m of c.messages) {
@@ -252,6 +253,23 @@ export function ConversationThread({ id, onBack, onGone }: { id: string; onBack:
             </span>
           </Note>
         )}
+        {suggestion && !c.lead && (
+          <div role="region" aria-label={tr('ИИ предлагает создать заявку')} className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-500/30 bg-primary-soft px-3.5 py-2.5 text-sm">
+            <Sparkles className="size-4 shrink-0 text-brand-500" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{tr('ИИ предлагает создать заявку')}</p>
+              <p className="break-words text-fg-muted">
+                {[suggestion.parentName, suggestion.childName && `${tr('ребёнок')} ${suggestion.childName}`, suggestion.childAge && `${suggestion.childAge} ${tr('лет')}`, suggestion.interest]
+                  .filter(Boolean)
+                  .join(' · ') || tr('Клиент хочет записаться')}
+              </p>
+            </div>
+            <Button size="sm" onClick={() => setLeadOpen(true)}>
+              <UserPlus />
+              {tr('Создать заявку')}
+            </Button>
+          </div>
+        )}
         {c.mode === 'manual' && <p className="text-xs text-fg-subtle">{tr('Режим «Вручную»: ИИ не пишет в этой переписке.')}</p>}
       </div>
 
@@ -294,7 +312,7 @@ export function ConversationThread({ id, onBack, onGone }: { id: string; onBack:
         onConfirm={() => setMode.mutate('auto')}
       />
       <TemplateDialog conversationId={id} open={templateOpen} onOpenChange={setTemplateOpen} onSent={refresh} />
-      <CreateLeadDialog conversationId={id} defaultName={c.profileName ?? ''} open={leadOpen} onOpenChange={setLeadOpen} onDone={refresh} />
+      <CreateLeadDialog conversationId={id} defaultName={c.profileName ?? ''} suggestion={suggestion} open={leadOpen} onOpenChange={setLeadOpen} onDone={refresh} />
       <EraseDialog
         conversationId={id}
         label={name}

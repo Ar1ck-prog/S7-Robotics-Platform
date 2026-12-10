@@ -1,4 +1,4 @@
-import { BarChart3, BookText, FlaskConical, Gauge, Inbox, MessagesSquare, PlugZap, SlidersHorizontal } from 'lucide-react';
+import { BarChart3, BookText, DatabaseZap, FlaskConical, Gauge, Inbox, MessagesSquare, PlugZap, ScrollText, SlidersHorizontal } from 'lucide-react';
 import { NavLink, Outlet, useMatch } from 'react-router';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
@@ -9,6 +9,8 @@ const TABS = [
   { to: '/admin/ai-admin/leads', label: tr('Заявки'), icon: Inbox },
   { to: '/admin/ai-admin/knowledge', label: tr('База знаний'), icon: BookText },
   { to: '/admin/ai-admin/behavior', label: tr('Поведение ИИ'), icon: SlidersHorizontal },
+  { to: '/admin/ai-admin/data-access', label: tr('Доступ к данным'), icon: DatabaseZap },
+  { to: '/admin/ai-admin/access-log', label: tr('Журнал доступа'), icon: ScrollText },
   { to: '/admin/ai-admin/integrations', label: tr('Интеграции'), icon: PlugZap },
   { to: '/admin/ai-admin/test', label: tr('Тестовый чат'), icon: FlaskConical },
   { to: '/admin/ai-admin/analytics', label: tr('Аналитика'), icon: BarChart3 },

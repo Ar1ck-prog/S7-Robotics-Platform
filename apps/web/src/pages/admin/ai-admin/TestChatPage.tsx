@@ -2,7 +2,9 @@ import { useMutation } from '@tanstack/react-query';
 import { Bot, FlaskConical, MessageSquarePlus, RotateCcw, Send } from 'lucide-react';
 import * as React from 'react';
 import { Note, usd } from '@/components/ai-admin/parts';
+import { AccessCheckChat } from '@/components/ai-access/AccessCheckChat';
 import { Button } from '@/components/ui/button';
+import { Segmented } from '@/components/ui/data';
 import { NativeSelect, Textarea } from '@/components/ui/form';
 import { Badge, Card } from '@/components/ui/surface';
 import { api } from '@/lib/api';
@@ -44,7 +46,7 @@ const INTENT: Record<string, string> = {
 };
 const MAX_TURNS = 20;
 
-export default function TestChatPage() {
+function WhatsAppSandbox() {
   const [turns, setTurns] = React.useState<Turn[]>([]);
   const [result, setResult] = React.useState<TestResult | null>(null);
   const [text, setText] = React.useState('');
@@ -277,6 +279,26 @@ export default function TestChatPage() {
           )}
         </Card>
       </div>
+    </div>
+  );
+}
+
+type Mode2 = 'sandbox' | 'access';
+
+export default function TestChatPage() {
+  const [mode, setMode] = React.useState<Mode2>('sandbox');
+  return (
+    <div className="grid gap-4">
+      <Segmented<Mode2>
+        className="justify-self-start"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: 'sandbox', label: tr('Песочница WhatsApp') },
+          { value: 'access', label: tr('Проверка доступа') },
+        ]}
+      />
+      {mode === 'sandbox' ? <WhatsAppSandbox /> : <AccessCheckChat />}
     </div>
   );
 }

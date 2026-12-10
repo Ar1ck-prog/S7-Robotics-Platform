@@ -6,18 +6,21 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/form';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { api } from '@/lib/api';
-import { errText } from '@/lib/ai-admin';
+import { errText, type LeadSuggestion } from '@/lib/ai-admin';
 import { tr } from '@/lib/i18n';
 
 export function CreateLeadDialog({
   conversationId,
   defaultName,
+  suggestion,
   open,
   onOpenChange,
   onDone,
 }: {
   conversationId: string;
   defaultName: string;
+  /** what the AI picked up from the chat; the administrator can still edit everything */
+  suggestion?: LeadSuggestion | null;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   onDone: () => void;
@@ -27,8 +30,13 @@ export function CreateLeadDialog({
   const [childAge, setChildAge] = React.useState('');
   const [comment, setComment] = React.useState('');
   React.useEffect(() => {
-    if (open) setName(defaultName);
-  }, [open, defaultName]);
+    if (!open) return;
+    setName(suggestion?.parentName?.trim() || defaultName);
+    setChildName(suggestion?.childName?.trim() ?? '');
+    setChildAge(suggestion?.childAge ? String(suggestion.childAge) : '');
+    setComment(suggestion?.interest?.trim() ? tr('Интерес: {0}', suggestion.interest.trim()) : '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const age = childAge.trim() ? Number(childAge) : null;
   const ageBad = age !== null && (!Number.isInteger(age) || age < 2 || age > 18);
   const create = useMutation({
