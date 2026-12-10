@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -27,6 +28,11 @@ import { InventoryModule } from '../inventory/inventory.module';
 import { MethodologyModule } from '../methodology/methodology.module';
 import { Role } from '../users/user.entity';
 import { AiAssistantService } from './ai-assistant.service';
+import { AiProviderConfigController } from './ai-provider-config.controller';
+import { AiProviderConfig } from './ai-provider-config.entity';
+import { AiProviderConfigService } from './ai-provider-config.service';
+import { AiSecretsService } from './ai-secrets.service';
+import { AiUsage } from './ai-usage.entity';
 import { AiStudioService } from './ai-studio.service';
 import { AiEngine, AnthropicAiEngine, DemoAiEngine, DisabledAiEngine } from './ai.engine';
 import { AiService, type BriefingLang, type LeadGoal } from './ai.service';
@@ -205,12 +211,14 @@ export class AiController {
 }
 
 @Module({
-  imports: [AnalyticsModule, InventoryModule, MethodologyModule],
-  controllers: [AiController],
+  imports: [AnalyticsModule, InventoryModule, MethodologyModule, TypeOrmModule.forFeature([AiProviderConfig, AiUsage])],
+  controllers: [AiController, AiProviderConfigController],
   providers: [
     AiService,
     AiStudioService,
     AiAssistantService,
+    AiProviderConfigService,
+    AiSecretsService,
     {
       provide: AiEngine,
       useFactory: () => {
