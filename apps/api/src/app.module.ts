@@ -27,6 +27,7 @@ import { QueueModule } from './queue/queue.module';
 import { SettingsModule } from './settings/settings.module';
 import { StorageModule } from './storage/storage.module';
 import { WhatsAppModule } from './whatsapp/whatsapp.module';
+import { AiAccessModule } from './ai-access/ai-access.module';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { WhatsAppModule } from './whatsapp/whatsapp.module';
     AnalyticsModule,
     InventoryModule,
     AiModule,
+    AiAccessModule,
     WhatsAppModule,
   ],
   controllers: [HealthController, MeController],

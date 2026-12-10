@@ -1,8 +1,29 @@
 import { Injectable } from '@nestjs/common';
 
 export interface ChatMessage {
-  role: 'system' | 'user' | 'assistant';
-  content: string;
+  role: 'system' | 'user' | 'assistant' | 'tool';
+  content: string | null;
+  tool_calls?: ToolCall[];
+  tool_call_id?: string;
+}
+
+export interface ToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+}
+
+export interface ToolSpec {
+  type: 'function';
+  function: { name: string; description: string; parameters: Record<string, unknown> };
+}
+
+export interface ToolTurnResult {
+  content: string | null;
+  toolCalls: ToolCall[];
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
 }
 
 export interface DeepSeekResult {
@@ -77,5 +98,52 @@ export class DeepSeekClient {
     const inputTokens = Number(data?.usage?.prompt_tokens ?? 0);
     const outputTokens = Number(data?.usage?.completion_tokens ?? 0);
     return { content, inputTokens, outputTokens, costUsd: (inputTokens * priceFor(model).inputPerM + outputTokens * priceFor(model).outputPerM) / 1_000_000 };
+  }
+
+  /** One model turn with tools (OpenAI-compatible function calling). The caller runs the loop and the tools. */
+  async turnWithTools(apiKey: string, model: string, messages: ChatMessage[], tools: ToolSpec[], maxTokens: number): Promise<ToolTurnResult> {
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.2,
+          max_tokens: maxTokens,
+          stream: false,
+          ...(tools.length ? { tools, tool_choice: 'auto' } : {}),
+        }),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (e) {
+      const timeout = (e as Error).name === 'TimeoutError';
+      throw new DeepSeekError(timeout ? 'DeepSeek не ответил вовремя' : 'Нет связи с DeepSeek', true, timeout ? 'timeout' : 'network');
+    }
+    const data = (await res.json().catch(() => ({}))) as Record<string, any>;
+    if (!res.ok) {
+      const msg =
+        res.status === 401
+          ? 'Неверный API-ключ DeepSeek'
+          : res.status === 402
+            ? 'На счёте DeepSeek закончились средства'
+            : `DeepSeek вернул ошибку ${res.status}`;
+      throw new DeepSeekError(msg, res.status === 429 || res.status >= 500, `http_${res.status}`);
+    }
+    const msg = data?.choices?.[0]?.message ?? {};
+    const toolCalls: ToolCall[] = Array.isArray(msg.tool_calls)
+      ? msg.tool_calls.filter((c: any) => c?.type === 'function' && typeof c?.function?.name === 'string').slice(0, 8)
+      : [];
+    const inputTokens = Number(data?.usage?.prompt_tokens ?? 0);
+    const outputTokens = Number(data?.usage?.completion_tokens ?? 0);
+    const price = priceFor(model);
+    return {
+      content: typeof msg.content === 'string' ? msg.content : null,
+      toolCalls,
+      inputTokens,
+      outputTokens,
+      costUsd: (inputTokens * price.inputPerM + outputTokens * price.outputPerM) / 1_000_000,
+    };
   }
 }

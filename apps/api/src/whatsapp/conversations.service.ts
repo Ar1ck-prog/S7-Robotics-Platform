@@ -398,18 +398,17 @@ export class ConversationsService {
   }
 
   /**
-   * Sandbox: the same assistant and knowledge base, but nothing is stored, nothing is sent, no lead is created.
+   * Sandbox: the same assistant and the same data-access gate (WhatsApp profile), but nothing is stored, nothing is sent, no lead is created.
    * It does spend DeepSeek tokens (counted as whatsapp_test).
    */
   async testChat(messages: Turn[], mode: ConversationMode) {
     const s = await this.settings.get();
     try {
-      const facts = await this.knowledge.publicFacts(s.publishCatalog);
-      const d = await this.assistant.decide(messages, facts, { persona: s.persona, model: s.model, operation: 'whatsapp_test' });
+      const d = await this.assistant.decide(messages, { persona: s.persona, model: s.model, operation: 'whatsapp_test' });
       const wouldAutoSend = s.aiEnabled && s.autoSendEnabled && mode === ConversationMode.AUTO && !d.handoff && !!d.reply;
       return {
         ...d,
-        facts: facts.filter((f) => d.usedFacts.includes(f.ref)).map((f) => ({ ref: f.ref, title: f.title })),
+        facts: d.usedFacts.map((t) => ({ ref: t, title: t })),
         outcome: mode === ConversationMode.MANUAL ? 'manual' : !d.reply ? 'handoff' : wouldAutoSend ? 'would_send' : 'draft',
         sandbox: true,
       };

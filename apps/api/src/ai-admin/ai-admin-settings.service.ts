@@ -44,6 +44,7 @@ export class AiAdminSettingsService {
   }
 
   async update(actor: Actor, patch: SettingsPatch) {
+    patch = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) as SettingsPatch;
     const s = await this.get();
     if (patch.model !== undefined && !/^[a-z0-9._-]{2,80}$/i.test(patch.model)) throw new BadRequestException('Некорректное имя модели');
     if (patch.persona !== undefined && patch.persona && patch.persona.length > 2000) throw new BadRequestException('Инструкции не длиннее 2000 символов');

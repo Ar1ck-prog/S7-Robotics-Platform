@@ -3,9 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { DataSource, EntityManager, In, IsNull, LessThan, Not } from 'typeorm';
 import { AiAdminSettingsService } from '../ai-admin/ai-admin-settings.service';
 import { AssistantUnavailable, ExternalAssistantService, Turn } from '../ai-admin/external-assistant.service';
-import { KnowledgeService } from '../ai-admin/knowledge.service';
 import { AuditService } from '../audit/audit.service';
-import { Lead, LeadStatus } from '../leads/lead.entity';
 import { WhatsAppJob } from '../queue/queues';
 import { CloudApiClient, explainMetaError, MetaApiError } from './cloud-api.client';
 import { ConversationMode, MessageAuthor, MessageDirection, MessageStatus, WaConversation, WaMessage } from './conversation.entities';
@@ -22,6 +20,21 @@ const STATUS_RANK: Partial<Record<MessageStatus, number>> = {
   [MessageStatus.READ]: 4,
 };
 const TEXTUAL = new Set(['text', 'interactive', 'button']);
+
+/** Model output derived from customer text: plain single-line text only, short; only ever a suggestion. */
+export function sanitizeLead(d: { parentName: string | null; childName: string | null; childAge: number | null; interest: string | null } | null) {
+  if (!d) return null;
+  const clean = (v: string | null | undefined, n: number) =>
+    v
+      ? v
+          .replace(/[\p{C}<>]/gu, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, n) || null
+      : null;
+  const out = { parentName: clean(d.parentName, 160), childName: clean(d.childName, 160), childAge: d.childAge ?? null, interest: clean(d.interest, 300) };
+  return out.parentName || out.childName || out.childAge || out.interest ? out : null;
+}
 
 /** Retry me later (BullMQ backoff). */
 export class RetryLater extends Error {}
@@ -48,7 +61,6 @@ export class WhatsAppJobsService {
     private readonly cloud: CloudApiClient,
     private readonly queue: WhatsAppQueueService,
     private readonly settings: AiAdminSettingsService,
-    private readonly knowledge: KnowledgeService,
     private readonly assistant: ExternalAssistantService,
     private readonly audit: AuditService,
   ) {}
@@ -208,7 +220,7 @@ export class WhatsAppJobsService {
     await msgs.update(triggerId, { aiMeta: { aiCalledAt: new Date().toISOString() } });
     let decision;
     try {
-      decision = await this.assistant.decide(turns, await this.knowledge.publicFacts(settings.publishCatalog), {
+      decision = await this.assistant.decide(turns, {
         persona: settings.persona,
         model: settings.model,
         operation: 'whatsapp_reply',
@@ -225,12 +237,11 @@ export class WhatsAppJobsService {
       const s = await this.settings.get();
       if (!s.aiEnabled || fresh.mode === ConversationMode.MANUAL) return null;
       if (!(await this.isLatestAndUnanswered(tx, conv.id, triggerId))) return null;
-      // the lead is written only after the re-checks, and never from an answer the guard blocked
-      let leadId: string | null = fresh.leadId;
-      if (decision.intent === 'enroll' && s.createLeads && !decision.blocked.length) leadId = await this.upsertLead(tx, fresh, decision.lead);
+      // the AI never creates CRM records: an enrolment wish becomes a suggestion an administrator confirms
+      const leadSuggestion = decision.intent === 'enroll' && s.createLeads && !decision.blocked.length && !fresh.leadId ? sanitizeLead(decision.lead) : null;
+      if (leadSuggestion) await tx.getRepository(WaMessage).update(triggerId, { aiMeta: { aiCalledAt: new Date().toISOString(), leadSuggestion } });
       await tx.getRepository(WaConversation).update(conv.id, {
         language: decision.language,
-        leadId,
         needsHuman: decision.handoff || fresh.needsHuman,
         handoffReason: decision.handoff ? decision.handoffReason : fresh.handoffReason,
       });
@@ -253,6 +264,7 @@ export class WhatsAppJobsService {
             blocked: decision.blocked,
             costUsd: decision.costUsd,
             replyTo: triggerId,
+            leadSuggestion,
           },
         }),
       );
@@ -270,52 +282,6 @@ export class WhatsAppJobsService {
       [conversationId, triggerId],
     );
     return row?.latest === triggerId && Number(row.answered) === 0;
-  }
-
-  /** Lead in the existing CRM funnel; one open lead per phone (normalised from WhatsApp, never from the model). */
-  private async upsertLead(
-    m: EntityManager,
-    conv: WaConversation,
-    draft: { parentName: string | null; childName: string | null; childAge: number | null; interest: string | null } | null,
-  ) {
-    const repo = m.getRepository(Lead);
-    // model output derived from customer text: plain single-line text only, short, marked as unverified
-    const clean = (v: string | null | undefined, n: number) =>
-      v
-        ? v
-            .replace(/[\p{C}<>]/gu, ' ')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .slice(0, n) || null
-        : null;
-    const open = conv.leadId
-      ? await repo.findOne({ where: { id: conv.leadId } })
-      : await repo.findOne({
-          where: { phone: conv.phone, status: Not(In([LeadStatus.REJECTED, LeadStatus.CONTRACT])), deletedAt: IsNull() },
-          order: { createdAt: 'DESC' },
-        });
-    if (open) {
-      const patch: Partial<Lead> = {};
-      if (!open.childName && draft?.childName) patch.childName = clean(draft.childName, 160);
-      if (!open.childAge && draft?.childAge) patch.childAge = draft.childAge;
-      if (Object.keys(patch).length) await repo.update(open.id, patch);
-      return open.id;
-    }
-    const lead = await repo.save(
-      repo.create({
-        name: clean(draft?.parentName, 160) || clean(conv.profileName, 160) || 'Клиент WhatsApp',
-        phone: conv.phone.slice(0, 20),
-        childName: clean(draft?.childName, 160),
-        childAge: draft?.childAge ?? null,
-        source: 'WhatsApp',
-        status: LeadStatus.NEW,
-        statusChangedAt: new Date(),
-        responsibleId: null,
-        comment: `Создано ИИ-администратором из WhatsApp (со слов клиента, не проверено)${draft?.interest ? `: ${clean(draft.interest, 300)}` : ''}`,
-      }),
-    );
-    await this.audit.log(null, 'lead.create', 'lead', lead.id, { source: 'WhatsApp', by: 'ai-admin' }, m);
-    return lead.id;
   }
 
   // ───────────────────────────── send ─────────────────────────────

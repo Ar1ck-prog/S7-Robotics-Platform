@@ -18,7 +18,13 @@ class UpdateAiProviderDto {
 @Roles(Role.ADMIN)
 export class AiProviderConfigController {
   constructor(private readonly configs: AiProviderConfigService) {}
-  @Get() list() { return this.configs.list(); }
-  @Put(':provider') update(@Param('provider', new ParseEnumPipe(AiProvider)) provider: AiProvider, @Body() dto: UpdateAiProviderDto) { return this.configs.update(provider, dto); }
-  @Delete(':provider/api-key') removeApiKey(@Param('provider', new ParseEnumPipe(AiProvider)) provider: AiProvider) { return this.configs.removeApiKey(provider); }
+  @Get() list() {
+    return this.configs.list();
+  }
+  @Put(':provider') update(@Param('provider', new ParseEnumPipe(AiProvider)) provider: AiProvider, @Body() dto: UpdateAiProviderDto) {
+    return this.configs.update(provider, dto);
+  }
+  @Delete(':provider/api-key') removeApiKey(@Param('provider', new ParseEnumPipe(AiProvider)) provider: AiProvider) {
+    return this.configs.removeApiKey(provider);
+  }
 }

@@ -2,10 +2,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiAdminController } from '../ai-admin/ai-admin.controller';
 import { AiAdminSettingsService } from '../ai-admin/ai-admin-settings.service';
-import { DeepSeekClient } from '../ai-admin/deepseek.client';
 import { ExternalAssistantService } from '../ai-admin/external-assistant.service';
 import { KnowledgeService } from '../ai-admin/knowledge.service';
 import { AiModule } from '../ai/ai.module';
+import { AiAccessModule } from '../ai-access/ai-access.module';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { loadEnv } from '../config/env';
 import { CloudApiClient } from './cloud-api.client';
@@ -25,7 +25,7 @@ import { WhatsAppProcessor } from './whatsapp.processor';
 const worker = () => loadEnv().QUEUES_ENABLED && process.env.WHATSAPP_WORKER !== 'false';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([WhatsAppIntegration, WhatsAppWebhookEvent]), AiModule, AnalyticsModule],
+  imports: [TypeOrmModule.forFeature([WhatsAppIntegration, WhatsAppWebhookEvent]), AiModule, AiAccessModule, AnalyticsModule],
   controllers: [WhatsAppController, WhatsAppWebhookController, AiAdminController],
   providers: [
     WhatsAppIntegrationService,
@@ -35,7 +35,6 @@ const worker = () => loadEnv().QUEUES_ENABLED && process.env.WHATSAPP_WORKER !==
     ConversationsService,
     AiAdminSettingsService,
     KnowledgeService,
-    DeepSeekClient,
     ExternalAssistantService,
     ...(worker() ? [WhatsAppProcessor] : []),
   ],

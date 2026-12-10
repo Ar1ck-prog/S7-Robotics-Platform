@@ -27,7 +27,6 @@ import { loadEnv } from '../config/env';
 import { InventoryModule } from '../inventory/inventory.module';
 import { MethodologyModule } from '../methodology/methodology.module';
 import { Role } from '../users/user.entity';
-import { AiAssistantService } from './ai-assistant.service';
 import { AiProviderConfigController } from './ai-provider-config.controller';
 import { AiProviderConfig } from './ai-provider-config.entity';
 import { AiProviderConfigService } from './ai-provider-config.service';
@@ -88,16 +87,6 @@ class ContractReviewDto {
   @IsString() @MinLength(50, { message: 'Текст договора слишком короткий' }) @MaxLength(20000) body: string;
 }
 
-class ChatTurnDto {
-  @IsIn(['user', 'assistant']) role: 'user' | 'assistant';
-  @IsString() @MinLength(1) @MaxLength(8000) content: string;
-}
-
-class ChatDto {
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(40) @ValidateNested({ each: true }) @Type(() => ChatTurnDto) messages: ChatTurnDto[];
-  @IsOptional() @IsIn(LANGS) lang?: BriefingLang;
-}
-
 class DigestQuery {
   @Matches(/^\d{4}-\d{2}$/, { message: 'Месяц в формате ГГГГ-ММ' }) month: string;
   @IsOptional() @IsIn(LANGS) lang?: BriefingLang;
@@ -110,7 +99,6 @@ export class AiController {
   constructor(
     private readonly ai: AiService,
     private readonly studio: AiStudioService,
-    private readonly assistant: AiAssistantService,
   ) {}
 
   @Roles(Role.ADMIN, Role.MENTOR)
@@ -141,13 +129,7 @@ export class AiController {
   }
 
   // ---------- assistant ----------
-
-  @Roles(Role.ADMIN)
-  @Paid()
-  @Post('assistant')
-  chat(@Body() dto: ChatDto, @CurrentUser() a: Actor) {
-    return this.assistant.chat(a, dto.messages, dto.lang ?? 'ru');
-  }
+  // POST /ai/assistant moved to AiChatController (ai-access): every data read goes through the AI data-access gate.
 
   // ---------- methodology ----------
 
@@ -216,7 +198,6 @@ export class AiController {
   providers: [
     AiService,
     AiStudioService,
-    AiAssistantService,
     AiProviderConfigService,
     AiSecretsService,
     {
@@ -228,6 +209,6 @@ export class AiController {
       },
     },
   ],
-  exports: [AiSecretsService, AiProviderConfigService],
+  exports: [AiSecretsService, AiProviderConfigService, AiService],
 })
 export class AiModule {}
