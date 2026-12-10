@@ -33,3 +33,6 @@ students*.csv
 
 # local process logs
 work/
+
+# local Claude/preview config
+.claude/
