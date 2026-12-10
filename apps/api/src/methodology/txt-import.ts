@@ -7,7 +7,7 @@ import type { LessonCard } from './docx-import';
  * with «Урок N» or «Занятие N» starts a lesson. Unrecognised content inside a
  * card is retained as a named section rather than turned into inferred lessons.
  */
-const LESSON_HEADER = /^(?:урок|занятие)\s*(?:№\s*)?(\d+)\s*[. :—–-]+\s*(.+)$/i;
+const LESSON_HEADER = /^(?:(?:урок|занятие)\s*(?:№\s*)?|№\s*)(\d+)\s*[. :—–-]+\s*(.+)$/i;
 
 const FIELD_LABELS = new Set([
   'Тема',
