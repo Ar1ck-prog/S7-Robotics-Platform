@@ -23,10 +23,16 @@ export class DeepSeekError extends Error {
 }
 
 /**
- * Estimated list price, USD per 1M tokens (deepseek-chat, cache miss). Used only for the spending limit and analytics;
- * the bill on platform.deepseek.com is the source of truth. Update when DeepSeek changes prices.
+ * Estimated list prices, USD per 1M tokens (cache miss). Used for the spending limit and analytics only; the bill on
+ * platform.deepseek.com is the source of truth. Unknown models are priced as the most expensive one, so a model
+ * name typed in settings can never make the budget look cheaper than it is. Update when DeepSeek changes prices.
  */
-export const DEEPSEEK_PRICE = { inputPerM: 0.27, outputPerM: 1.1 };
+export const DEEPSEEK_PRICES: Record<string, { inputPerM: number; outputPerM: number }> = {
+  'deepseek-chat': { inputPerM: 0.27, outputPerM: 1.1 },
+  'deepseek-reasoner': { inputPerM: 0.55, outputPerM: 2.19 },
+};
+const MAX_PRICE = { inputPerM: 0.55, outputPerM: 2.19 };
+export const priceFor = (model: string) => DEEPSEEK_PRICES[model] ?? MAX_PRICE;
 
 /** DeepSeek chat completions (OpenAI-compatible). The key is passed per call; it is never logged or stored here. */
 @Injectable()
@@ -70,6 +76,6 @@ export class DeepSeekClient {
     if (typeof content !== 'string' || !content.trim()) throw new DeepSeekError('DeepSeek вернул пустой ответ', true, 'empty');
     const inputTokens = Number(data?.usage?.prompt_tokens ?? 0);
     const outputTokens = Number(data?.usage?.completion_tokens ?? 0);
-    return { content, inputTokens, outputTokens, costUsd: (inputTokens * DEEPSEEK_PRICE.inputPerM + outputTokens * DEEPSEEK_PRICE.outputPerM) / 1_000_000 };
+    return { content, inputTokens, outputTokens, costUsd: (inputTokens * priceFor(model).inputPerM + outputTokens * priceFor(model).outputPerM) / 1_000_000 };
   }
 }

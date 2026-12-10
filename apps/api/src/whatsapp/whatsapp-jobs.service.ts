@@ -132,6 +132,8 @@ export class WhatsAppJobsService {
     });
     if (!result) return;
     const { conv, messageId, newer } = result;
+    // a switched-off integration cannot answer anyway: do not spend model calls (messages are still stored)
+    if (!(await this.integration.runtime())?.enabled) return;
     // the AI answers only the newest text of a conversation that is not MANUAL, and only when globally on
     if (newer && TEXTUAL.has(m.type) && m.body && settings.aiEnabled && conv.mode !== ConversationMode.MANUAL) {
       // a short delay lets several quick messages arrive; the job answers the newest one only
@@ -156,13 +158,11 @@ export class WhatsAppJobsService {
       const cur = await tx.getRepository(WaMessage).findOneOrFail({ where: { id: msg.id } });
       if (s.status === 'failed') {
         if (cur.status === MessageStatus.DELIVERED || cur.status === MessageStatus.READ) return;
-        await tx
-          .getRepository(WaMessage)
-          .update(cur.id, {
-            status: MessageStatus.FAILED,
-            errorCode: s.errorCode ?? 'failed',
-            errorMessage: explainMetaError(s.errorCode) ?? s.errorMessage ?? 'Meta: сообщение не доставлено',
-          });
+        await tx.getRepository(WaMessage).update(cur.id, {
+          status: MessageStatus.FAILED,
+          errorCode: s.errorCode ?? 'failed',
+          errorMessage: explainMetaError(s.errorCode) ?? s.errorMessage ?? 'Meta: сообщение не доставлено',
+        });
         return;
       }
       const next = s.status === 'sent' ? MessageStatus.SENT : s.status === 'delivered' ? MessageStatus.DELIVERED : MessageStatus.READ;
@@ -183,14 +183,17 @@ export class WhatsAppJobsService {
     const convs = this.ds.getRepository(WaConversation);
     const msgs = this.ds.getRepository(WaMessage);
     const conv = await convs.findOne({ where: { id: conversationId } });
-    if (!conv || !settings.aiEnabled || conv.mode === ConversationMode.MANUAL) return;
+    // after a handoff the AI stays silent until an administrator marks the dialogue as resolved
+    if (!conv || !settings.aiEnabled || conv.mode === ConversationMode.MANUAL || conv.needsHuman) return;
     if (!(await this.isLatestAndUnanswered(this.ds.manager, conv.id, triggerId))) return;
 
     const handoff = (reason: string) => convs.update(conv.id, { needsHuman: true, handoffReason: reason.slice(0, 200) });
-    const recent = await msgs.count({
-      where: { conversationId: conv.id, author: MessageAuthor.AI, createdAt: Not(LessThan(new Date(Date.now() - 3_600_000))) },
-    });
-    if (recent >= settings.maxRepliesPerHour) return handoff('Лимит ответов ИИ в час для этого диалога');
+    // the limit counts model calls (handoffs and blocked answers cost money too), marked on the customer message
+    const [{ calls }] = await this.ds.query(
+      `SELECT count(*)::int AS calls FROM wa_messages WHERE conversation_id = $1 AND (ai_meta->>'aiCalledAt')::timestamptz > now() - interval '1 hour'`,
+      [conv.id],
+    );
+    if (calls >= settings.maxRepliesPerHour) return handoff('Лимит обращений к ИИ в час для этого диалога');
     if ((await this.assistant.spentToday()) >= Number(settings.dailyBudgetUsd)) return handoff('Дневной бюджет ИИ исчерпан');
 
     const history = await msgs.find({
@@ -202,6 +205,7 @@ export class WhatsAppJobsService {
       .reverse()
       .filter((x) => x.body)
       .map((x) => ({ role: x.direction === MessageDirection.IN ? 'customer' : 'center', text: x.body! }));
+    await msgs.update(triggerId, { aiMeta: { aiCalledAt: new Date().toISOString() } });
     let decision;
     try {
       decision = await this.assistant.decide(turns, await this.knowledge.publicFacts(settings.publishCatalog), {
@@ -214,9 +218,6 @@ export class WhatsAppJobsService {
       return handoff(e instanceof AssistantUnavailable ? `ИИ недоступен: ${e.message}` : 'ИИ недоступен');
     }
 
-    let leadId: string | null = conv.leadId;
-    if (decision.intent === 'enroll' && settings.createLeads) leadId = await this.upsertLead(conv, decision.lead);
-
     const queued = await this.ds.transaction(async (tx) => {
       await lock(tx, conv.id);
       // re-read everything: the mode or the switches may have changed while DeepSeek was thinking
@@ -224,6 +225,9 @@ export class WhatsAppJobsService {
       const s = await this.settings.get();
       if (!s.aiEnabled || fresh.mode === ConversationMode.MANUAL) return null;
       if (!(await this.isLatestAndUnanswered(tx, conv.id, triggerId))) return null;
+      // the lead is written only after the re-checks, and never from an answer the guard blocked
+      let leadId: string | null = fresh.leadId;
+      if (decision.intent === 'enroll' && s.createLeads && !decision.blocked.length) leadId = await this.upsertLead(tx, fresh, decision.lead);
       await tx.getRepository(WaConversation).update(conv.id, {
         language: decision.language,
         leadId,
@@ -270,10 +274,20 @@ export class WhatsAppJobsService {
 
   /** Lead in the existing CRM funnel; one open lead per phone (normalised from WhatsApp, never from the model). */
   private async upsertLead(
+    m: EntityManager,
     conv: WaConversation,
     draft: { parentName: string | null; childName: string | null; childAge: number | null; interest: string | null } | null,
   ) {
-    const repo = this.ds.getRepository(Lead);
+    const repo = m.getRepository(Lead);
+    // model output derived from customer text: plain single-line text only, short, marked as unverified
+    const clean = (v: string | null | undefined, n: number) =>
+      v
+        ? v
+            .replace(/[\p{C}<>]/gu, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, n) || null
+        : null;
     const open = conv.leadId
       ? await repo.findOne({ where: { id: conv.leadId } })
       : await repo.findOne({
@@ -282,25 +296,25 @@ export class WhatsAppJobsService {
         });
     if (open) {
       const patch: Partial<Lead> = {};
-      if (!open.childName && draft?.childName) patch.childName = draft.childName.slice(0, 160);
+      if (!open.childName && draft?.childName) patch.childName = clean(draft.childName, 160);
       if (!open.childAge && draft?.childAge) patch.childAge = draft.childAge;
       if (Object.keys(patch).length) await repo.update(open.id, patch);
       return open.id;
     }
     const lead = await repo.save(
       repo.create({
-        name: (draft?.parentName || conv.profileName || 'Клиент WhatsApp').slice(0, 160),
+        name: clean(draft?.parentName, 160) || clean(conv.profileName, 160) || 'Клиент WhatsApp',
         phone: conv.phone.slice(0, 20),
-        childName: draft?.childName?.slice(0, 160) ?? null,
+        childName: clean(draft?.childName, 160),
         childAge: draft?.childAge ?? null,
         source: 'WhatsApp',
         status: LeadStatus.NEW,
         statusChangedAt: new Date(),
         responsibleId: null,
-        comment: draft?.interest ? `ИИ-администратор: ${draft.interest}`.slice(0, 1000) : 'Создано ИИ-администратором из WhatsApp',
+        comment: `Создано ИИ-администратором из WhatsApp (со слов клиента, не проверено)${draft?.interest ? `: ${clean(draft.interest, 300)}` : ''}`,
       }),
     );
-    await this.audit.log(null, 'lead.create', 'lead', lead.id, { source: 'WhatsApp', by: 'ai-admin' });
+    await this.audit.log(null, 'lead.create', 'lead', lead.id, { source: 'WhatsApp', by: 'ai-admin' }, m);
     return lead.id;
   }
 
@@ -336,7 +350,11 @@ export class WhatsAppJobsService {
       const rt = await this.integration.runtime();
       if (!rt || !rt.enabled) return fail('integration_disabled');
       if (cur.type !== 'template' && (!conv.lastInboundAt || Date.now() - conv.lastInboundAt.getTime() > WINDOW_MS)) return fail('window_closed');
-      await tx.getRepository(WaMessage).update(cur.id, { status: MessageStatus.SENDING, attempts: cur.attempts + 1 });
+      // conditional claim: an administrator's reject/cancel that slipped in after our read wins
+      const claimed = await tx
+        .getRepository(WaMessage)
+        .update({ id: cur.id, status: MessageStatus.QUEUED }, { status: MessageStatus.SENDING, attempts: cur.attempts + 1 });
+      if (claimed.affected !== 1) return null;
       return { msg: cur, conv, rt };
     });
     if (!claim) return;

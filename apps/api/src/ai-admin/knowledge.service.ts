@@ -21,6 +21,19 @@ export interface PublicFact {
   content: string;
 }
 
+/** Every call sends the whole list: keep cost bounded. Knowledge items come first and win over the catalog. */
+export const MAX_FACTS_CHARS = 20_000;
+function capFacts(facts: PublicFact[]) {
+  const out: PublicFact[] = [];
+  let total = 0;
+  for (const f of facts) {
+    total += f.title.length + f.content.length + 16;
+    if (total > MAX_FACTS_CHARS) break;
+    out.push(f);
+  }
+  return out;
+}
+
 const DAYS = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
 /**
@@ -72,7 +85,7 @@ export class KnowledgeService {
   async publicFacts(catalog: boolean): Promise<PublicFact[]> {
     const items = await this.ds.getRepository(WaKnowledgeItem).find({ where: { published: true }, order: { kind: 'ASC', sort: 'ASC', createdAt: 'ASC' } });
     const facts: PublicFact[] = items.map((i, n) => ({ ref: `K${n + 1}`, kind: i.kind, title: i.title, content: i.content.slice(0, 2000) }));
-    if (!catalog) return facts;
+    if (!catalog) return capFacts(facts);
 
     const courses: { name: string; direction: string; level: string | null; description: string | null; age_from: number | null; age_to: number | null }[] =
       await this.ds.query(`SELECT name, direction, level, description, age_from, age_to FROM courses WHERE deleted_at IS NULL AND is_active ORDER BY name`);
@@ -119,6 +132,6 @@ export class KnowledgeService {
         content: `${g.branch ? `Филиал: ${g.branch}. ` : ''}Расписание: ${slots || 'уточняется'}. ${g.free > 0 ? `Есть свободные места (${g.free}).` : 'Свободных мест нет.'}`,
       });
     });
-    return facts;
+    return capFacts(facts);
   }
 }

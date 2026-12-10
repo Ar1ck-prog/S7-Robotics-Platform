@@ -170,21 +170,17 @@ export class ConversationsService {
       if (!this.window(c).windowOpen) throw new ConflictException(explainMetaError('window_closed'));
       await this.settings.cancelAiDrafts(id, tx);
       await tx.getRepository(WaConversation).update(id, { needsHuman: false, handoffReason: null, unreadCount: 0 });
-      return tx
-        .getRepository(WaMessage)
-        .save(
-          tx
-            .getRepository(WaMessage)
-            .create({
-              conversationId: id,
-              direction: MessageDirection.OUT,
-              author: MessageAuthor.ADMIN,
-              authorUserId: actor.id,
-              type: 'text',
-              body: text,
-              status: MessageStatus.QUEUED,
-            }),
-        );
+      return tx.getRepository(WaMessage).save(
+        tx.getRepository(WaMessage).create({
+          conversationId: id,
+          direction: MessageDirection.OUT,
+          author: MessageAuthor.ADMIN,
+          authorUserId: actor.id,
+          type: 'text',
+          body: text,
+          status: MessageStatus.QUEUED,
+        }),
+      );
     });
     await this.queue.add({ kind: 'send', messageId: msg.id }, `send:${msg.id}`);
     await this.audit.log(actor, 'ai_admin.message.send', 'wa_message', msg.id, { conversationId: id });
@@ -199,22 +195,18 @@ export class ConversationsService {
     if (tpl.bodyParams !== t.params.length) throw new BadRequestException(`Шаблон ожидает параметров: ${tpl.bodyParams}`);
     await this.conv(id);
     const body = (tpl.bodyText ?? `[шаблон ${tpl.name}]`).replace(/\{\{\s*(\d+)\s*\}\}/g, (_, n) => t.params[Number(n) - 1] ?? '');
-    const msg = await this.ds
-      .getRepository(WaMessage)
-      .save(
-        this.ds
-          .getRepository(WaMessage)
-          .create({
-            conversationId: id,
-            direction: MessageDirection.OUT,
-            author: MessageAuthor.ADMIN,
-            authorUserId: actor.id,
-            type: 'template',
-            template: t,
-            body,
-            status: MessageStatus.QUEUED,
-          }),
-      );
+    const msg = await this.ds.getRepository(WaMessage).save(
+      this.ds.getRepository(WaMessage).create({
+        conversationId: id,
+        direction: MessageDirection.OUT,
+        author: MessageAuthor.ADMIN,
+        authorUserId: actor.id,
+        type: 'template',
+        template: t,
+        body,
+        status: MessageStatus.QUEUED,
+      }),
+    );
     await this.queue.add({ kind: 'send', messageId: msg.id }, `send:${msg.id}`);
     await this.audit.log(actor, 'ai_admin.message.template', 'wa_message', msg.id, { conversationId: id, template: t.name });
     return { id: msg.id, status: msg.status };
@@ -233,15 +225,13 @@ export class ConversationsService {
       if (!this.window(c).windowOpen) throw new ConflictException(explainMetaError('window_closed'));
       const text = (body ?? cur.body ?? '').trim();
       if (!text) throw new BadRequestException('Пустое сообщение');
-      await tx
-        .getRepository(WaMessage)
-        .update(cur.id, {
-          body: text.slice(0, 4096),
-          status: MessageStatus.QUEUED,
-          approvedById: actor.id,
-          approvedAt: new Date(),
-          aiMeta: { ...(cur.aiMeta ?? {}), edited: body !== undefined && body.trim() !== cur.body },
-        });
+      await tx.getRepository(WaMessage).update(cur.id, {
+        body: text.slice(0, 4096),
+        status: MessageStatus.QUEUED,
+        approvedById: actor.id,
+        approvedAt: new Date(),
+        aiMeta: { ...(cur.aiMeta ?? {}), edited: body !== undefined && body.trim() !== cur.body },
+      });
       await tx.getRepository(WaConversation).update(c.id, { needsHuman: false, handoffReason: null, unreadCount: 0 });
       return cur;
     });
@@ -269,6 +259,8 @@ export class ConversationsService {
     if (!m || m.status !== MessageStatus.FAILED || m.direction !== MessageDirection.OUT)
       throw new ConflictException('Повторить можно только неотправленное сообщение');
     if (m.errorCode === 'window_closed' || m.errorCode === '131047') throw new ConflictException(explainMetaError('window_closed'));
+    // the customer may already have it: a blind retry could send it twice — write a new message instead
+    if (m.errorCode === 'unknown_delivery') throw new ConflictException(explainMetaError('unknown_delivery'));
     if (m.author === MessageAuthor.AI && !m.approvedAt) throw new ConflictException('Черновик ИИ сначала нужно одобрить');
     await this.ds.getRepository(WaMessage).update(m.id, { status: MessageStatus.QUEUED, errorCode: null, errorMessage: null });
     await this.queue.add({ kind: 'send', messageId: m.id }, `send:${m.id}:retry${m.attempts}`);
@@ -330,6 +322,7 @@ export class ConversationsService {
              (SELECT count(*) FROM wa_messages WHERE status = 'failed' AND created_at > now() - interval '1 day')::int AS "failedToday",
              (SELECT count(*) FROM wa_conversations WHERE last_inbound_at > now() - interval '24 hours' AND deleted_at IS NULL)::int AS "openWindows",
              (SELECT count(*) FROM whatsapp_webhook_events WHERE processed_at IS NULL)::int AS "pendingEvents",
+             (SELECT count(*) FROM whatsapp_webhook_events WHERE attempts >= 20 AND processing_error IS NOT NULL AND processed_at > now() - interval '7 days')::int AS "lostEvents",
              (SELECT count(*) FROM leads WHERE source = 'WhatsApp' AND created_at > now() - interval '7 days' AND deleted_at IS NULL)::int AS "leadsWeek"`);
     const integration = await this.integration.viewCurrent();
     const deepseek = (

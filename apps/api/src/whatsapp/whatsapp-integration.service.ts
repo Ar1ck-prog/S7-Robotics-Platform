@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomBytes, timingSafeEqual } from 'crypto';
 import { Repository } from 'typeorm';
@@ -171,7 +171,9 @@ export class WhatsAppIntegrationService {
       const err = e instanceof MetaApiError ? e : new MetaApiError('network', 'Не удалось связаться с Meta API', true);
       const message = explainMetaError(err.code) ?? err.message;
       await this.repo.update(i.id, { lastCheckedAt: new Date(), lastError: `${err.code}: ${message}`.slice(0, 300) });
-      throw new ServiceUnavailableException(`Meta API: ${message} (код ${err.code})`);
+      // a failed check is still a result: the administrator sees which step failed and why
+      checks.unshift({ name: 'Meta API отвечает', ok: false, detail: `${message} (код ${err.code})` });
+      return { connected: false, phoneNumber: null, verifiedName: null, qualityRating: null, error: `Meta API: ${message} (код ${err.code})`, checks };
     }
   }
 }

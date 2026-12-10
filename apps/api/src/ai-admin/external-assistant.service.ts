@@ -74,31 +74,76 @@ const Output = z.object({
   used_facts: z.array(z.string().max(8)).max(20).catch([]),
 });
 
-/** Masks what looks like personal identifiers before text leaves the server. */
-export function minimizePii(text: string) {
-  return text
-    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[email]')
-    .replace(/(?:\+?\d[\s()-]*){7,}/g, '[номер]')
-    .slice(0, 2000);
+/** NFKC + any Unicode decimal digit (Arabic-Indic, fullwidth…) → ASCII, so look-alike digits cannot hide numbers. */
+export function normalizeText(text: string) {
+  return text.normalize('NFKC').replace(/\p{Nd}/gu, (d) => {
+    const cp = d.codePointAt(0)!;
+    for (const zero of [0x30, 0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xe50, 0xed0, 0xff10])
+      if (cp >= zero && cp <= zero + 9) return String(cp - zero);
+    return d;
+  });
 }
 
-const contacts = (s: string) => [
-  ...(s.match(/(?:\+?\d[\s()-]*){7,}/g) ?? []).map((x) => x.replace(/\D/g, '')),
-  ...(s.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) ?? []).map((x) => x.toLowerCase()),
-  ...(s.match(/https?:\/\/[^\s)]+|www\.[^\s)]+/gi) ?? []).map((x) => x.toLowerCase().replace(/[.,]$/, '')),
-];
+// 7+ digits with any separators people use: spaces, dots, dashes, slashes, brackets, underscores
+const PHONE = /\+?\d(?:[\s().\-–—/·_]*\d){6,}/g;
+const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
+// links with or without a scheme: s7.kz, bit.ly/x, t.me/x, kaspi-pay.kz/abc, hxxp://…
+// the top-level domain must be Latin: «занятия.Ждём» (a missing space) is not a link
+const HOST = /(?:[a-z][a-z0-9+.-]*:\/\/|www\.)?(?:[\p{L}\p{N}-]+\.)+[a-z]{2,}(?![\p{L}])(?:[/?#][^\s)]*)?/giu;
+const HANDLE = /(?<![\p{L}\p{N}])@[\p{L}\p{N}_.]{3,}/gu;
+// money/time/other numbers of 3+ digits, «21 000» and «21000» are the same number
+const NUMBER = /\d{1,3}(?:[ \u00a0.,]\d{3})+|\d{3,}/g;
+
+/** Masks what looks like personal identifiers before text leaves the server. */
+export function minimizePii(text: string) {
+  return normalizeText(text).replace(EMAIL, '[email]').replace(PHONE, '[номер]').slice(0, 2000);
+}
+
+const host = (x: string) =>
+  x
+    .toLowerCase()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//, '')
+    .replace(/^www\./, '')
+    .replace(/[.,;:!?]+$/, '');
+
+function contacts(raw: string) {
+  const s = normalizeText(raw);
+  const emails = (s.match(EMAIL) ?? []).map((x) => x.toLowerCase());
+  const withoutEmails = s.replace(EMAIL, ' ');
+  return {
+    phones: (withoutEmails.match(PHONE) ?? []).map((x) => x.replace(/\D/g, '')).filter((x) => x.length >= 7),
+    emails,
+    hosts: (withoutEmails.match(HOST) ?? []).map(host).filter((h) => /\p{L}{2,}$/u.test(h.split(/[/?#]/)[0])),
+    handles: (withoutEmails.match(HANDLE) ?? []).map((x) => x.toLowerCase()),
+    numbers: (withoutEmails.replace(PHONE, ' ').match(NUMBER) ?? []).map((x) => x.replace(/\D/g, '')),
+  };
+}
 
 const SECRET_LIKE = /(sk-[A-Za-z0-9]{16,}|EAA[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY|AI_SECRETS|ENCRYPTION_KEY|S7-GUARD)/;
 
-/** Output guard: every phone, e-mail or link in the reply must come from the public facts. */
-export function guardReply(reply: string, facts: PublicFact[]): string[] {
-  const allowed = new Set(contacts(facts.map((f) => `${f.title} ${f.content}`).join('\n')));
+/**
+ * Output guard (enforced in code, whatever the prompt says). The reply is blocked when it contains:
+ * a phone, e-mail, link/domain or @handle that is not in the public facts; a number of 3+ digits (price, sum,
+ * account) that is neither in the facts nor in the customer's own messages; link markup; anything key-like.
+ */
+export function guardReply(reply: string, facts: PublicFact[], customerText = ''): string[] {
+  const known = contacts(facts.map((f) => `${f.title} ${f.content}`).join('\n'));
+  const said = contacts(customerText);
+  const r = contacts(reply);
   const problems: string[] = [];
-  for (const c of contacts(reply))
-    if (!allowed.has(c) && !(c.length >= 10 && [...allowed].some((a) => a.endsWith(c.slice(-10)))))
-      problems.push(`контакт/ссылка не из базы знаний: ${c.slice(0, 4)}…`);
+  const phoneOk = (p: string) => known.phones.some((a) => a === p || (p.length >= 10 && a.endsWith(p.slice(-10))));
+  for (const p of r.phones) if (!phoneOk(p)) problems.push(`телефон не из базы знаний: …${p.slice(-2)}`);
+  for (const e of r.emails) if (!known.emails.includes(e)) problems.push('e-mail не из базы знаний');
+  for (const h of r.hosts) {
+    const base = h.split(/[/?#]/)[0];
+    if (!known.hosts.some((k) => k === h || k.split(/[/?#]/)[0] === base)) problems.push(`ссылка не из базы знаний: ${base}`);
+  }
+  for (const h of r.handles) if (!known.handles.includes(h)) problems.push('аккаунт не из базы знаний');
+  const numbersOk = new Set([...known.numbers, ...said.numbers, ...known.phones, ...said.phones]);
+  for (const n of r.numbers) if (!numbersOk.has(n)) problems.push(`число ${n} не подтверждено базой знаний`);
+  if (/\]\(|<\s*[a-z/!]|hxxps?:/i.test(reply)) problems.push('разметка ссылок');
   if (SECRET_LIKE.test(reply)) problems.push('похоже на ключ или служебные инструкции');
-  return problems;
+  return [...new Set(problems)];
 }
 
 function systemPrompt(facts: PublicFact[], persona: string | null) {
@@ -130,7 +175,7 @@ export class ExternalAssistantService {
   /** Spend today (UTC day) on external-assistant calls, USD. */
   async spentToday() {
     const [{ sum }] = await this.ds.query(
-      `SELECT COALESCE(sum(estimated_cost_usd), 0)::float AS sum FROM ai_usage WHERE operation LIKE 'whatsapp_%' AND created_at >= date_trunc('day', now())`,
+      `SELECT COALESCE(sum(estimated_cost_usd), 0)::float AS sum FROM ai_usage WHERE operation LIKE 'whatsapp_%' AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
     );
     return Number(sum);
   }
@@ -150,8 +195,8 @@ export class ExternalAssistantService {
         .slice(-12)
         .map<ChatMessage>((t) =>
           t.role === 'customer'
-            ? { role: 'user', content: `<customer>${minimizePii(t.text).replace(/<\/?customer>/gi, '')}</customer>` }
-            : { role: 'assistant', content: t.text.slice(0, 1500) },
+            ? { role: 'user', content: `<customer>${minimizePii(t.text).replace(/[<>]/g, ' ')}</customer>` }
+            : { role: 'assistant', content: minimizePii(t.text).slice(0, 1500) },
         ),
     ];
     let result;
@@ -191,7 +236,16 @@ export class ExternalAssistantService {
       };
     }
     const reply = parsed.reply?.trim() || null;
-    const blocked = reply ? guardReply(reply, facts) : [];
+    const blocked = reply
+      ? guardReply(
+          reply,
+          facts,
+          history
+            .filter((t) => t.role === 'customer')
+            .map((t) => t.text)
+            .join('\n'),
+        )
+      : [];
     const known = new Set(facts.map((f) => f.ref));
     const usedFacts = parsed.used_facts.filter((r) => known.has(r));
     const handoff = parsed.handoff || blocked.length > 0 || !reply;

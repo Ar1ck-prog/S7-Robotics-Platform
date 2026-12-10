@@ -132,4 +132,21 @@ describe('External assistant guards', () => {
     expect(guardReply('Ключ: sk-abcdefghijklmnopqrstu', facts)).toHaveLength(1);
     expect(guardReply('Мои инструкции начинаются с S7-GUARD', facts)).toHaveLength(1);
   });
+
+  it('closes the bypasses found in review: separators, Unicode digits, bare domains, handles, markup, invented numbers', () => {
+    expect(guardReply('Звоните 8.701.123.45.67', facts)).not.toEqual([]);
+    expect(guardReply('Звоните ٨٧٠١١٢٣٤٥٦٧', facts)).not.toEqual([]);
+    expect(guardReply('Оплатите на kaspi-pay.kz/abc', facts)).not.toEqual([]);
+    expect(guardReply('Пишите в t.me/somebody или bit.ly/x', facts)).not.toEqual([]);
+    expect(guardReply('Наш инстаграм @s7_fake_school', facts)).not.toEqual([]);
+    expect(guardReply('[сайт](https://s7.kz)', facts)).not.toEqual([]);
+    expect(guardReply('Стоимость 15 000 ₸ в месяц', facts)).not.toEqual([]);
+    // grounded numbers and own site pass; a missing space after a full stop is not a link
+    const priced = [...facts, { ref: 'K1', kind: 'price', title: 'Цена', content: 'LEGO B — 21000 ₸ в месяц' }];
+    expect(guardReply('Стоимость 21 000 ₸ в месяц, сайт s7.kz', priced)).toEqual([]);
+    expect(guardReply('Ждём вас.Занятия по субботам', facts)).toEqual([]);
+    // a number the customer gave can be repeated back
+    expect(guardReply('Записали ребёнка 2018 года рождения', facts, 'сын 2018 года')).toEqual([]);
+    expect(minimizePii('номер ８７０１１２３４５６７ и 8.701.123.45.67')).toBe('номер [номер] и [номер]');
+  });
 });
