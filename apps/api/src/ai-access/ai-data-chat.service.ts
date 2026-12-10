@@ -83,7 +83,7 @@ export class AiDataChatService {
 
   private async spentToday(profile: AiProfile) {
     const [r] = await this.ds.query(
-      `SELECT COALESCE(sum(estimated_cost_usd), 0)::float AS usd FROM ai_usage WHERE operation = $1 AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
+      `SELECT COALESCE(sum(estimated_cost_usd), 0)::float AS usd FROM ai_usage WHERE operation = $1 AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Almaty') AT TIME ZONE 'Asia/Almaty'`,
       [`data_chat_${profile}`],
     );
     return Number(r?.usd ?? 0);
@@ -122,6 +122,7 @@ export class AiDataChatService {
     const outcomes: ToolCallOutcome[] = [];
     const run = async (name: string, input: unknown) => {
       if (outcomes.length >= maxCalls) {
+        await this.gate.logDenied(sub, name, 'лимит вызовов инструментов');
         const o: ToolCallOutcome = {
           tool: name,
           category: null,
@@ -143,7 +144,7 @@ export class AiDataChatService {
     const system = this.systemPrompt(e);
     const r =
       e.settings.provider === 'anthropic'
-        ? await this.viaAnthropic(system, history, tools, run)
+        ? await this.viaAnthropic(system, history, tools, run, e.settings.maxAnswerTokens, sub.profile)
         : await this.viaDeepSeek(e, sub, system, history, tools, run, maxCalls);
     const strip = ({ content: _c, ...o }: ToolCallOutcome) => o;
     return {
@@ -183,6 +184,7 @@ export class AiDataChatService {
     let cost = 0;
     let calls = 0;
     const deadline = Date.now() + TOTAL_TIMEOUT_MS;
+    let ok = false;
     try {
       for (let step = 0; step <= maxCalls + 1; step++) {
         if (Date.now() > deadline) throw new DeepSeekError('ИИ отвечал слишком долго', true, 'timeout');
@@ -193,6 +195,7 @@ export class AiDataChatService {
         output += turn.outputTokens;
         cost += turn.costUsd;
         if (!turn.toolCalls.length) {
+          ok = true;
           return {
             text: (turn.content ?? '').trim() || 'Не удалось сформулировать ответ.',
             usage: { inputTokens: input, outputTokens: output, costUsd: cost },
@@ -225,28 +228,57 @@ export class AiDataChatService {
       }
       throw err;
     } finally {
-      await this.ds.getRepository(AiUsage).insert({
-        provider: AiProvider.DEEPSEEK,
-        model,
-        operation: `data_chat_${sub.profile}`,
-        inputTokens: input,
-        outputTokens: output,
-        estimatedCostUsd: cost.toFixed(6),
-        succeeded: true,
-      });
+      await this.ds
+        .getRepository(AiUsage)
+        .insert({
+          provider: AiProvider.DEEPSEEK,
+          model,
+          operation: `data_chat_${sub.profile}`,
+          inputTokens: input,
+          outputTokens: output,
+          estimatedCostUsd: cost.toFixed(6),
+          succeeded: ok,
+        })
+        .catch(() => undefined);
     }
   }
 
   /** The existing Claude engine (or the demo engine in development); tools still go through the same gate. */
-  private async viaAnthropic(system: string, history: ChatTurn[], tools: DataTool[], run: (n: string, i: unknown) => Promise<string>) {
+  private async viaAnthropic(
+    system: string,
+    history: ChatTurn[],
+    tools: DataTool[],
+    run: (n: string, i: unknown) => Promise<string>,
+    maxTokens: number,
+    profile: AiProfile,
+  ) {
     const agentTools: AgentTool[] = tools.map((t) => ({
       name: t.name,
       description: t.description,
       input: t.input as z.ZodType<Record<string, unknown>>,
       run: (input) => run(t.name, input),
     }));
-    const r = await this.ai.converse({ system, messages: history, tools: agentTools, effort: 'medium' });
-    return { text: r.text, usage: { inputTokens: null, outputTokens: null, costUsd: null }, provider: 'anthropic', model: process.env.AI_MODEL ?? 'claude' };
+    const r = await this.ai.converse({ system, messages: history, tools: agentTools, effort: 'medium', maxTokens });
+    const model = process.env.AI_MODEL ?? 'claude';
+    // tokens are recorded; the USD budget applies to DeepSeek (known price list) — Claude is bounded by request limits
+    if (r.usage)
+      await this.ds
+        .getRepository(AiUsage)
+        .insert({
+          provider: AiProvider.ANTHROPIC,
+          model,
+          operation: `data_chat_${profile}`,
+          inputTokens: r.usage.inputTokens,
+          outputTokens: r.usage.outputTokens,
+          succeeded: true,
+        })
+        .catch(() => undefined);
+    return {
+      text: r.text,
+      usage: { inputTokens: r.usage?.inputTokens ?? null, outputTokens: r.usage?.outputTokens ?? null, costUsd: null },
+      provider: 'anthropic',
+      model,
+    };
   }
 }
 

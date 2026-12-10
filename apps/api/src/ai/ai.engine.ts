@@ -36,12 +36,16 @@ export interface AgentRequest {
   messages: AgentTurn[];
   tools: AgentTool[];
   effort?: 'low' | 'medium' | 'high';
+  /** cap of the final answer, tokens */
+  maxTokens?: number;
 }
 
 export interface AgentResult {
   text: string;
   /** names of the tools the model called, in order */
   toolsUsed: string[];
+  /** tokens of the whole tool loop, when the engine knows them */
+  usage?: { inputTokens: number; outputTokens: number };
 }
 
 export class AiUnavailableError extends Error {}
@@ -152,7 +156,7 @@ export class AnthropicAiEngine extends AiEngine {
     );
     const final = await this.client.beta.messages.toolRunner({
       model: this.model,
-      max_tokens: 16000,
+      max_tokens: r.maxTokens ?? 16000,
       max_iterations: 8,
       system: r.system,
       messages: r.messages.map((m) => ({ role: m.role, content: m.content })),
@@ -166,7 +170,7 @@ export class AnthropicAiEngine extends AiEngine {
       .join('')
       .trim();
     if (!text) throw new AiRefusalError();
-    return { text, toolsUsed };
+    return { text, toolsUsed, usage: { inputTokens: final.usage.input_tokens, outputTokens: final.usage.output_tokens } };
   }
 }
 

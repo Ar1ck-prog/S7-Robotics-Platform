@@ -71,6 +71,8 @@ class LogQuery {
   @IsOptional() @IsEnum(AiProfile) profile?: AiProfile;
   @IsOptional() @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value)) @IsBoolean() allowed?: boolean;
   @IsOptional() @IsString() @MaxLength(64) tool?: string;
+  @IsOptional() @IsEnum(DataCategory) category?: DataCategory;
+  @IsOptional() @IsIn(['chat', 'test', 'whatsapp']) source?: string;
   @IsOptional() @Transform(({ value }) => Number(value)) @IsInt() @Min(1) @Max(500) limit?: number;
   @IsOptional() @IsString() @MaxLength(40) before?: string;
 }

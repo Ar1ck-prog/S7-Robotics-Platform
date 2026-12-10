@@ -54,22 +54,44 @@ export const profileForRole = (role: Role) => (role === Role.ADMIN ? AiProfile.I
 
 const PROFILE_DEFAULTS: Record<AiProfile, Partial<AiProfileSettings>> = {
   internal_admin: { provider: 'anthropic', maxRecords: 30, maxToolCalls: 8, maxAnswerTokens: 1500 },
-  mentor: { provider: 'deepseek', maxRecords: 20, maxToolCalls: 6, maxAnswerTokens: 1000 },
-  parent: { provider: 'deepseek', maxRecords: 20, maxToolCalls: 5, maxAnswerTokens: 800, dailyRequestLimit: 50 },
+  // signed-in profiles carry personal data to an external AI provider: off until an administrator enables them
+  mentor: { provider: 'deepseek', enabled: false, maxRecords: 20, maxToolCalls: 6, maxAnswerTokens: 1000 },
+  parent: { provider: 'deepseek', enabled: false, maxRecords: 20, maxToolCalls: 5, maxAnswerTokens: 800, dailyRequestLimit: 50 },
   whatsapp: { provider: 'deepseek', maxRecords: 15, maxToolCalls: 4, maxAnswerTokens: 600 },
 };
 
-/** Only ids, numbers, booleans, dates and enum words are logged; any free text (a name searched for) is replaced. */
+/** Argument names whose values are safe to log: ids, numbers, dates, enum words. Free text (query, program) never is. */
+const LOGGABLE_KEYS = new Set(['limit', 'offset', 'days', 'months', 'month', 'from', 'to', 'groupId', 'studentId', 'status', 'lowStockOnly', 'number']);
+const SAFE_VALUE =
+  /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d{4}-\d{2}(-\d{2})?|new|in_progress|done|trial|active|paused|left|draft|terminated|expired|contacted|contract|rejected)$/i;
+
+/** Log form of tool arguments: no personal data, no model-chosen key names beyond the known ones. */
 export function sanitizeArgs(input: unknown): Record<string, unknown> | null {
-  if (!input || typeof input !== 'object') return null;
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(input as Record<string, unknown>).slice(0, 12)) {
-    if (typeof v === 'number' || typeof v === 'boolean') out[k] = v;
-    else if (typeof v === 'string' && (/^[0-9a-f-]{36}$/i.test(v) || /^\d{4}-\d{2}(-\d{2})?$/.test(v) || /^[a-z_]{1,20}$/.test(v))) out[k] = v;
-    else out[k] = '[text]';
+  let other = 0;
+  for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+    if (!LOGGABLE_KEYS.has(k)) {
+      if (k === 'query' || k === 'program') out[k] = '[text]';
+      else other++;
+      continue;
+    }
+    out[k] = typeof v === 'number' || typeof v === 'boolean' ? v : typeof v === 'string' && SAFE_VALUE.test(v) ? v : '[text]';
   }
+  if (other) out.otherArgs = other;
   return out;
 }
+
+/** Tool names that do not exist are logged in a neutral form: the model must not be able to forge internal markers. */
+const logToolName = (name: string, known: boolean) =>
+  known
+    ? name
+    : `unknown:${String(name)
+        .replace(/[^a-z0-9_]/gi, '')
+        .slice(0, 40)}`;
+
+const CACHE_MAX = 200;
+const CACHE_TTL_MS = 30_000;
 
 /**
  * The single gate between an AI model and platform data.
@@ -169,20 +191,17 @@ export class AiDataAccessService {
   }
 
   async setPermissions(actor: Actor, profile: AiProfile, levels: Partial<Record<DataCategory, AccessLevel>>) {
-    const repo = this.ds.getRepository(AiDataPermission);
-    const rejected: string[] = [];
-    for (const [category, level] of Object.entries(levels) as [DataCategory, AccessLevel][]) {
+    const entries = Object.entries(levels) as [DataCategory, AccessLevel][];
+    // validate everything first: a request is applied entirely or not at all
+    for (const [category, level] of entries)
       if (!Object.values(DataCategory).includes(category) || !Object.values(AccessLevel).includes(level))
         throw new BadRequestException('Неизвестная категория или уровень');
-      // storing above the ceiling would mislead the screen; the gate would cap it anyway
-      if (!atLeast(CEILING[profile][category], level)) {
-        rejected.push(category);
-        continue;
-      }
-      await repo.upsert({ profile, category, level }, ['profile', 'category']);
-    }
-    await this.audit.log(actor, 'ai_access.permissions', 'ai_profile', null, { profile, levels, rejected });
-    if (rejected.length) throw new BadRequestException(`Выше допустимого для профиля: ${rejected.join(', ')}`);
+    const rejected = entries.filter(([category, level]) => !atLeast(CEILING[profile][category], level)).map(([c]) => c);
+    if (rejected.length) throw new BadRequestException(`Выше допустимого для профиля (ограничение безопасности): ${rejected.join(', ')}`);
+    await this.ds.transaction(async (m) => {
+      for (const [category, level] of entries) await m.getRepository(AiDataPermission).upsert({ profile, category, level }, ['profile', 'category']);
+    });
+    await this.audit.log(actor, 'ai_access.permissions', 'ai_profile', null, { profile, levels });
     this.publicCache.clear();
     return (await this.overview()).profiles.find((p) => p.profile === profile);
   }
@@ -197,6 +216,7 @@ export class AiDataAccessService {
     }
     if (profile === AiProfile.WHATSAPP && patch.provider && patch.provider !== 'deepseek')
       throw new BadRequestException('WhatsApp-ассистент работает только через DeepSeek');
+    if (patch.model && /reasoner/i.test(patch.model)) throw new BadRequestException('Эта модель не поддерживает вызов инструментов — выберите deepseek-chat');
     Object.assign(s, { ...patch, dailyBudgetUsd: patch.dailyBudgetUsd !== undefined ? patch.dailyBudgetUsd.toFixed(2) : s.dailyBudgetUsd });
     s.maxRecords = Math.min(Math.max(s.maxRecords, 1), HARD_MAX_RECORDS);
     s.maxToolCalls = Math.min(Math.max(s.maxToolCalls, 0), HARD_MAX_TOOL_CALLS);
@@ -253,7 +273,7 @@ export class AiDataAccessService {
     const started = Date.now();
     const tool = TOOL_BY_NAME.get(toolName);
     const done = async (o: Omit<ToolCallOutcome, 'durationMs' | 'tool'>) => {
-      const outcome: ToolCallOutcome = { ...o, tool: toolName.slice(0, 64), durationMs: Date.now() - started };
+      const outcome: ToolCallOutcome = { ...o, tool: logToolName(toolName, !!tool), durationMs: Date.now() - started };
       await this.ds
         .getRepository(AiDataAccessLog)
         .insert({
@@ -298,11 +318,15 @@ export class AiDataAccessService {
     if (subject.profile === AiProfile.PARENT && (subject.role !== Role.PARENT || !subject.userId)) return deny('нужен вход родителя');
     if (subject.profile === AiProfile.INTERNAL_ADMIN && subject.role !== Role.ADMIN) return deny('нужен вход администратора');
 
-    const parsed = tool.input.safeParse(rawInput ?? {});
+    const cleaned =
+      rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput)
+        ? Object.fromEntries(Object.entries(rawInput as Record<string, unknown>).filter(([, v]) => v !== null))
+        : {};
+    const parsed = tool.input.safeParse(cleaned);
     if (!parsed.success)
       return deny(
-        `неверные параметры: ${parsed.error.issues
-          .map((i) => i.path.join('.') || i.message)
+        `неверные параметры${parsed.error.issues.some((i) => i.code === 'unrecognized_keys') ? ' (лишние поля)' : ''}: ${parsed.error.issues
+          .map((i) => i.path.filter((x) => LOGGABLE_KEYS.has(String(x)) || x === 'query' || x === 'program').join('.') || i.code)
           .join(', ')
           .slice(0, 120)}`,
         tool.category,
@@ -322,14 +346,19 @@ export class AiDataAccessService {
     // public data of the WhatsApp profile is the same for everyone: a short cache is safe there
     const cacheKey = subject.profile === AiProfile.WHATSAPP ? `${tool.name}:${level}:${limit}:${JSON.stringify(input)}` : null;
     const hit = cacheKey ? this.publicCache.get(cacheKey) : undefined;
-    if (hit && Date.now() - hit.at < 30_000) return done({ ...hit.value, reason: 'cache' });
+    if (hit && Date.now() - hit.at < CACHE_TTL_MS) return done({ ...hit.value, reason: 'cache' });
+    if (hit && cacheKey) this.publicCache.delete(cacheKey);
 
     try {
       const result = await this.readOnly((m) => tool.run({ m, profile: subject.profile, level, scope, limit, offset }, input));
       let content = JSON.stringify({ category: tool.category, level, ...(result.note ? { note: result.note } : {}), data: result.data });
       if (content.length > MAX_TOOL_RESULT_CHARS) content = `${content.slice(0, MAX_TOOL_RESULT_CHARS)}… (обрезано: уточни запрос или используй limit/offset)`;
       const outcome = { category: tool.category, level, allowed: true, reason: null, records: result.records, content };
-      if (cacheKey) this.publicCache.set(cacheKey, { at: Date.now(), value: { ...outcome, tool: tool.name, durationMs: 0 } });
+      if (cacheKey) {
+        // bounded: the oldest entry goes first (Map keeps insertion order)
+        if (this.publicCache.size >= CACHE_MAX) this.publicCache.delete(this.publicCache.keys().next().value as string);
+        this.publicCache.set(cacheKey, { at: Date.now(), value: { ...outcome, tool: tool.name, durationMs: 0 } });
+      }
       return done(outcome);
     } catch (err) {
       const timeout = /statement timeout|canceling statement/i.test((err as Error).message);
@@ -377,12 +406,14 @@ export class AiDataAccessService {
 
   // ───────────── log ─────────────
 
-  async logList(q: { profile?: AiProfile; allowed?: boolean; tool?: string; limit?: number; before?: string }) {
+  async logList(q: { profile?: AiProfile; allowed?: boolean; tool?: string; category?: string; source?: string; limit?: number; before?: string }) {
     const params: unknown[] = [];
     const cond: string[] = [`l.tool <> '__request__'`];
     if (q.profile) cond.push(`l.profile = $${params.push(q.profile)}`);
     if (q.allowed !== undefined) cond.push(`l.allowed = $${params.push(q.allowed)}`);
     if (q.tool) cond.push(`l.tool = $${params.push(q.tool)}`);
+    if (q.category) cond.push(`l.category = $${params.push(q.category)}`);
+    if (q.source) cond.push(`l.source = $${params.push(q.source)}`);
     if (q.before) cond.push(`l.created_at < $${params.push(q.before)}`);
     params.push(Math.min(Math.max(q.limit ?? 100, 1), 500));
     return this.ds.query(
@@ -397,28 +428,47 @@ export class AiDataAccessService {
   /** Requests of one user today (chat request markers) — the per-user daily limit. */
   async requestsToday(userId: string | null, profile: AiProfile) {
     const [r] = await this.ds.query(
-      `SELECT count(*)::int AS n FROM ai_data_access_log WHERE tool = '__request__' AND profile = $1 AND ($2::uuid IS NULL OR user_id = $2) AND created_at >= date_trunc('day', now())`,
+      `SELECT count(*)::int AS n FROM ai_data_access_log WHERE tool = '__request__' AND allowed AND source <> 'test' AND profile = $1 AND ($2::uuid IS NULL OR user_id = $2) AND created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Almaty') AT TIME ZONE 'Asia/Almaty'`,
       [profile, userId],
     );
     return Number(r?.n ?? 0);
   }
 
-  async markRequest(subject: AccessSubject, allowed: boolean, reason: string | null) {
+  /** A call refused before reaching the gate (over the per-request limit) is logged too. */
+  async logDenied(subject: AccessSubject, toolName: string, reason: string) {
     await this.ds
       .getRepository(AiDataAccessLog)
       .insert({
         profile: subject.profile,
         userId: subject.userId,
         source: subject.source,
-        tool: '__request__',
-        category: null,
+        tool: logToolName(toolName, TOOL_BY_NAME.has(toolName)),
+        category: TOOL_BY_NAME.get(toolName)?.category ?? null,
         level: null,
         records: 0,
-        allowed,
-        reason,
+        allowed: false,
+        reason: reason.slice(0, 200),
         durationMs: 0,
         args: null,
         requestId: subject.requestId,
-      });
+      })
+      .catch((e) => this.log.warn(`access log failed: ${(e as Error).message}`));
+  }
+
+  async markRequest(subject: AccessSubject, allowed: boolean, reason: string | null) {
+    await this.ds.getRepository(AiDataAccessLog).insert({
+      profile: subject.profile,
+      userId: subject.userId,
+      source: subject.source,
+      tool: '__request__',
+      category: null,
+      level: null,
+      records: 0,
+      allowed,
+      reason,
+      durationMs: 0,
+      args: null,
+      requestId: subject.requestId,
+    });
   }
 }

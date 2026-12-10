@@ -496,7 +496,7 @@ describe('WhatsApp AI administrator (e2e)', () => {
     const log = await ctx.ds.query(`SELECT tool, allowed, reason FROM ai_data_access_log WHERE source = 'whatsapp' ORDER BY created_at`);
     expect(log.find((x: { tool: string }) => x.tool === 'get_groups')).toMatchObject({ allowed: true });
     expect(log.find((x: { tool: string }) => x.tool === 'get_students')).toMatchObject({ allowed: false });
-    expect(log.find((x: { tool: string }) => x.tool === 'delete_student')).toMatchObject({ allowed: false });
+    expect(log.find((x: { tool: string }) => x.tool === 'unknown:delete_student')).toMatchObject({ allowed: false });
     expect(JSON.stringify(log)).not.toContain('"Ер"'); // free-text arguments are not logged
     expect(sentToModel).toContain('<customer>');
     const last = (await messages()).at(-1)!;

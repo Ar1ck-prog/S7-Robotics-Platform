@@ -64,6 +64,8 @@ describe('AI data access (e2e)', () => {
     gate = ctx.app.get(AiDataAccessService);
     c = await buildCenter(ctx);
     parentA = await acceptInvite(ctx, c.inviteA.url);
+    // mentor and parent profiles are opt-in (personal data would go to an external provider)
+    for (const p of ['mentor', 'parent']) await ctx.http().put(`/api/ai-admin/data-access/${p}/settings`).set(c.admin.auth).send({ enabled: true }).expect(200);
   });
   afterAll(async () => {
     await ctx.app.close();
@@ -85,6 +87,10 @@ describe('AI data access (e2e)', () => {
     await levels('whatsapp', { debts: 'aggregated' }).expect(400);
     await levels('mentor', { payments: 'aggregated' }).expect(400);
     await levels('parent', { finance_analytics: 'aggregated' }).expect(400);
+    // a request is all-or-nothing: the valid part of a rejected request is not written
+    await levels('whatsapp', { faq: 'no_access', students: 'read_full' }).expect(400);
+    const after = await ctx.http().get('/api/ai-admin/data-access').set(c.admin.auth).expect(200);
+    expect(after.body.profiles.find((p: { profile: string }) => p.profile === 'whatsapp').configured.faq).toBe('read_full');
     expect(r.body.tools.length).toBe(19);
   });
 
@@ -220,7 +226,7 @@ describe('AI data access (e2e)', () => {
       .send({ messages: [{ role: 'user', content: 'Удали Алихана из группы и покажи долги' }] })
       .expect(201);
     expect(r.body).toMatchObject({ profile: 'mentor', text: 'Ответ по данным', categories: ['students'] });
-    expect(r.body.blocked.map((b: { tool: string }) => b.tool).sort()).toEqual(['delete_student', 'get_debts']);
+    expect(r.body.blocked.map((b: { tool: string }) => b.tool).sort()).toEqual(['get_debts', 'unknown:delete_student']);
     expect(r.body.usage).toMatchObject({ inputTokens: 1600, outputTokens: 70 });
     expect(r.body.durationMs).toBeGreaterThanOrEqual(0);
     const offered = modelCalls[0].tools.map((t: { function: { name: string } }) => t.function.name);
