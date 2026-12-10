@@ -51,7 +51,7 @@ export const NAV: Record<Role, NavSection[]> = {
     {
       items: [
         { to: '/admin', label: tr('Дашборд'), icon: Gauge, end: true },
-        { to: '/admin/assistant', label: tr('ИИ-помощник'), short: tr('ИИ'), icon: Bot },
+        { to: '/admin/assistant', label: tr('ИИ-администратор'), short: tr('ИИ'), icon: Bot },
       ],
     },
     {

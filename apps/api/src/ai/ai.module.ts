@@ -228,5 +228,6 @@ export class AiController {
       },
     },
   ],
+  exports: [AiSecretsService],
 })
 export class AiModule {}

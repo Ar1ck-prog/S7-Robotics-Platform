@@ -58,6 +58,7 @@ const router = createBrowserRouter([
               { path: '/admin/methodology/lessons/:lessonId', element: P(() => import('@/pages/admin/MethodologyLessonPage')) },
               { path: '/admin/inventory', element: P(() => import('@/pages/admin/InventoryPage')) },
               { path: '/admin/assistant', element: P(() => import('@/pages/admin/AssistantPage')) },
+              { path: '/admin/assistant/integrations', element: P(() => import('@/pages/admin/AiAdminIntegrationsPage')) },
               { path: '/admin/chats', element: P(() => import('@/pages/common/ChatsPage')) },
               { path: '/admin/finance', element: P(() => import('@/pages/admin/FinancePage')) },
               { path: '/admin/contracts', element: P(() => import('@/pages/admin/ContractsPage')) },
