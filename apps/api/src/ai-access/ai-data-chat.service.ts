@@ -38,7 +38,7 @@ const TOTAL_TIMEOUT_MS = 60_000;
 /** Where a person changes things by hand (the AI only reads). */
 const SECTIONS: Record<AiProfile, string> = {
   internal_admin:
-    'Ученики и семьи — /admin/students; Группы — /admin/groups; Расписание — /admin/schedule; Оплаты и счета — /admin/finance; Договоры и тарифы — /admin/contracts; Методика — /admin/methodology; Заявки — /admin/leads; Склад — /admin/inventory; Задачи — /admin/tasks; Пользователи и роли — /admin/users.',
+    'Ученики и семьи — /admin/students; Группы — /admin/groups; Расписание — /admin/schedule; Оплаты и счета — /admin/finance; Договоры и тарифы — /admin/contracts; Методика — /admin/methodology; Заявки — /admin/leads; Задачи — /admin/tasks; Пользователи и роли — /admin/users.',
   mentor: 'Посещаемость и отзывы — в карточке занятия в кабинете ментора; всё остальное меняет администратор центра.',
   parent: 'Любые изменения (данные ребёнка, оплаты, договор, расписание) делает администратор центра — напишите ему в чат кабинета.',
   whatsapp: 'Изменения делает администратор центра.',

@@ -33,7 +33,6 @@ const BRIEFING_LINKS = [
   '/admin/tasks',
   '/admin/contracts',
   '/admin/students',
-  '/admin/inventory',
 ] as const;
 
 export const BriefingSchema = z.object({
@@ -240,10 +239,7 @@ export class AiService {
          (SELECT count(*)::int FROM lessons l WHERE l.deleted_at IS NULL AND l.status = 'planned' AND l.starts_at < now() - interval '2 hours' AND l.starts_at > now() - interval '7 days') AS "unmarkedLessons",
          (SELECT count(*)::int FROM lessons l WHERE l.deleted_at IS NULL AND l.status = 'done' AND l.feedback_sent_at IS NULL AND l.starts_at > now() - interval '3 days') AS "noFeedback",
          (SELECT count(*)::int FROM leads WHERE deleted_at IS NULL AND status = 'new' AND created_at < now() - interval '1 day') AS "staleLeads",
-         (SELECT count(*)::int FROM leads WHERE deleted_at IS NULL AND status = 'new') AS "newLeads",
-         (SELECT count(*)::int FROM inventory_items WHERE deleted_at IS NULL AND condition IN ('repair', 'broken')) AS "inventoryRepair",
-         (SELECT count(*)::int FROM inventory_items WHERE deleted_at IS NULL AND condition <> 'written_off' AND min_quantity IS NOT NULL AND quantity <= min_quantity) AS "inventoryLow",
-         (SELECT count(*)::int FROM inventory_moves WHERE deleted_at IS NULL AND kind = 'report' AND NOT resolved) AS "inventoryReports"`,
+         (SELECT count(*)::int FROM leads WHERE deleted_at IS NULL AND status = 'new') AS "newLeads"`,
       [today],
     );
     const prev = d.trend.at(-2);
@@ -262,7 +258,6 @@ export class AiService {
       `Прошедшие занятия без отметки посещаемости (7 дней): ${ops.unmarkedLessons}. Проведённые занятия без отчёта родителям (3 дня): ${ops.noFeedback}.`,
       `Заявки: новых ${ops.newLeads}, из них ждут ответа больше суток ${ops.staleLeads}; в работе ${d.leads.open}; конверсия месяца ${d.leads.conversionPct ?? '—'}%.`,
       `Группы: заполнены меньше чем наполовину ${lowFill}, полностью заполнены ${full}.`,
-      `Инвентарь: в ремонте или сломано ${ops.inventoryRepair} позиций, заканчивается ${ops.inventoryLow}, необработанных сообщений о поломках от менторов ${ops.inventoryReports}.`,
     ]
       .filter(Boolean)
       .join('\n');

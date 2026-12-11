@@ -26,7 +26,6 @@ const TOOL_LABEL: Record<string, string> = {
   get_debts: tr('Долги'),
   get_leads: tr('Заявки'),
   get_finance_summary: tr('Финансы'),
-  get_inventory: tr('Инвентарь'),
   get_methodology: tr('Методика'),
   center_snapshot: tr('Сводка центра'),
   find_students: tr('Ученики'),
@@ -36,14 +35,12 @@ const TOOL_LABEL: Record<string, string> = {
   leads: tr('Заявки'),
   finance_month: tr('Деньги за месяц'),
   methodology_lesson: tr('Методика'),
-  inventory: tr('Инвентарь'),
 };
 
 const SUGGESTIONS = [
   tr('Кто должен за этот месяц?'),
   tr('Какие группы недобраны и где есть места?'),
   tr('Что у нас завтра по расписанию?'),
-  tr('Хватает ли наборов и что в ремонте?'),
   tr('Сколько заработали и потратили в этом месяце?'),
   tr('Какие заявки ждут ответа?'),
   tr('Что проходим на уроке 5?'),

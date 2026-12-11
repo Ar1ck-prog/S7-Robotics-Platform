@@ -143,7 +143,7 @@ describe('AI data access (e2e)', () => {
       reason: 'ученик не относится к пользователю',
     });
     expect((await gate.execute(parent(), 'get_debts', {})).allowed).toBe(true);
-    for (const t of ['get_leads', 'get_tasks', 'get_inventory', 'get_finance_summary'])
+    for (const t of ['get_leads', 'get_tasks', 'get_finance_summary'])
       expect(await gate.execute(parent(), t, {})).toMatchObject({ allowed: false });
     const groups = JSON.stringify(data(await gate.execute(parent(), 'get_groups', {})));
     expect(groups).not.toContain(c.groupB.name);

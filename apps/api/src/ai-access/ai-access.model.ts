@@ -35,7 +35,6 @@ export enum DataCategory {
   DEBTS = 'debts',
   CONTRACTS = 'contracts',
   FINANCE = 'finance_analytics',
-  INVENTORY = 'inventory',
   LEADS = 'leads',
   TASKS = 'tasks',
   ORG_CONTACTS = 'org_contacts',
@@ -71,7 +70,6 @@ export const CATEGORY_LABELS: Record<DataCategory, string> = {
   debts: 'Задолженности',
   contracts: 'Договоры',
   finance_analytics: 'Финансовая аналитика',
-  inventory: 'Склад и оборудование',
   leads: 'Заявки CRM',
   tasks: 'Задачи',
   org_contacts: 'Контакты организации',
@@ -83,51 +81,29 @@ const A = AccessLevel.AGGREGATED;
 const L = AccessLevel.READ_LIMITED;
 const F = AccessLevel.READ_FULL;
 type Row = Record<DataCategory, AccessLevel>;
-const row = (
-  v: [
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-    AccessLevel,
-  ],
-): Row => {
+const row = (v: AccessLevel[]): Row => {
   const keys = Object.values(DataCategory);
   return Object.fromEntries(keys.map((k, i) => [k, v[i]])) as Row;
 };
 
-//                         stud par grp prog meth sched att prog ment price pay debt contr fin inv lead task org faq
+//                         stud par grp prog meth sched att prog ment price pay debt contr fin lead task org faq
 /** Hard maximum per profile. Enforced in AiDataAccessService on every tool call; not configurable. */
 export const CEILING: Record<AiProfile, Row> = {
-  internal_admin: row([F, F, F, F, F, F, F, F, F, F, F, F, F, F, F, F, F, F, F]),
+  internal_admin: row([F, F, F, F, F, F, F, F, F, F, F, F, F, F, F, F, F, F]),
   // own groups only; no money, no leads; parent names without phones at most
-  mentor: row([F, L, F, F, F, F, F, F, L, L, N, N, N, N, L, N, F, F, F]),
+  mentor: row([F, L, F, F, F, F, F, F, L, L, N, N, N, N, N, F, F, F]),
   // own children only; no other families, no staff data, no centre finances
-  parent: row([F, L, L, L, L, F, F, F, L, L, F, F, L, N, N, N, N, F, F]),
+  parent: row([F, L, L, L, L, F, F, F, L, L, F, F, L, N, N, N, F, F]),
   // public facts and de-identified statistics; nothing about an individual person, no money except public prices
-  whatsapp: row([A, N, A, L, N, L, A, N, A, L, N, N, N, N, N, N, N, F, F]),
+  whatsapp: row([A, N, A, L, N, L, A, N, A, L, N, N, N, N, N, N, F, F]),
 };
 
 /** Initial settings (conservative): administrators raise them in «Доступ к данным». */
 export const DEFAULTS: Record<AiProfile, Row> = {
-  internal_admin: row([L, N, F, F, F, F, F, A, L, F, A, L, A, A, L, L, L, F, F]),
-  mentor: row([L, N, F, F, F, F, L, L, N, L, N, N, N, N, L, N, L, F, F]),
-  parent: row([F, N, L, L, L, F, F, F, L, L, F, F, L, N, N, N, N, F, F]),
-  whatsapp: row([N, N, A, L, N, L, N, N, N, L, N, N, N, N, N, N, N, F, F]),
+  internal_admin: row([L, N, F, F, F, F, F, A, L, F, A, L, A, A, L, L, F, F]),
+  mentor: row([L, N, F, F, F, F, L, L, N, L, N, N, N, N, N, L, F, F]),
+  parent: row([F, N, L, L, L, F, F, F, L, L, F, F, L, N, N, N, F, F]),
+  whatsapp: row([N, N, A, L, N, L, N, N, N, L, N, N, N, N, N, N, F, F]),
 };
 
 export const PROFILE_LABELS: Record<AiProfile, string> = {

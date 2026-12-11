@@ -12,11 +12,9 @@ import {
   FileSignature,
   Inbox,
   type LucideIcon,
-  MessageCircle,
   Send,
   ShieldAlert,
   UserX,
-  Wrench,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -41,7 +39,6 @@ interface Notification {
 const ICONS: Record<string, { icon: LucideIcon; cls: string }> = {
   'feedback.sent': { icon: Send, cls: 'bg-primary-soft text-primary-soft-fg' },
   'attendance.absent': { icon: UserX, cls: 'bg-warning-soft text-warning' },
-  'chat.message': { icon: MessageCircle, cls: 'bg-primary-soft text-primary-soft-fg' },
   'methodology.released': { icon: BookOpenCheck, cls: 'bg-success-soft text-success' },
   'methodology.suspicious': { icon: ShieldAlert, cls: 'bg-danger-soft text-danger' },
   'task.assigned': { icon: ClipboardList, cls: 'bg-info-soft text-info' },
@@ -55,7 +52,6 @@ const ICONS: Record<string, { icon: LucideIcon; cls: string }> = {
   'lesson.moved': { icon: CalendarX2, cls: 'bg-warning-soft text-warning' },
   'contract.expiring': { icon: FileSignature, cls: 'bg-warning-soft text-warning' },
   'lead.new': { icon: Inbox, cls: 'bg-primary-soft text-primary-soft-fg' },
-  'inventory.report': { icon: Wrench, cls: 'bg-warning-soft text-warning' },
 };
 
 /** Notification center: everything that happened, grouped by day; a tap opens the related screen. */

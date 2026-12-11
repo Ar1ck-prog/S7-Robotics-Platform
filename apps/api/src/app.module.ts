@@ -17,10 +17,8 @@ import { MeController } from './me/me.controller';
 import { MethodologyModule } from './methodology/methodology.module';
 import { ClassworkModule } from './classwork/classwork.module';
 import { ParentModule } from './parent/parent.module';
-import { ChatModule } from './chat/chat.module';
 import { TasksModule } from './tasks/tasks.module';
 import { FinanceModule } from './finance/finance.module';
-import { InventoryModule } from './inventory/inventory.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { QueueModule } from './queue/queue.module';
@@ -50,11 +48,9 @@ import { AiAccessModule } from './ai-access/ai-access.module';
     MethodologyModule,
     ClassworkModule,
     ParentModule,
-    ChatModule,
     TasksModule,
     FinanceModule,
     AnalyticsModule,
-    InventoryModule,
     AiModule,
     AiAccessModule,
     WhatsAppModule,

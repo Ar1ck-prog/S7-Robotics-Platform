@@ -125,16 +125,7 @@ describe('AI studio and assistant (e2e, fake model)', () => {
   it('assistant: tools go through the data-access gate; default admin profile reads first names only, no parents', async () => {
     await ctx
       .http()
-      .post('/api/inventory')
-      .set(c.admin.auth)
-      .send({ name: 'LEGO WeDo 2.0', code: 'WD-01', branchId: c.branch.id, condition: 'repair' })
-      .expect(201);
-    // the profile's tool list: get_parents is listed but still not offered (its category is «no access»)
-    await ctx
-      .http()
-      .put('/api/ai-admin/data-access/internal_admin/settings')
-      .set(c.admin.auth)
-      .send({ allowedTools: ['get_students', 'get_groups', 'get_inventory', 'get_methodology', 'get_parents'], maxToolCalls: 8 })
+      .send({ allowedTools: ['get_students', 'get_groups', 'get_methodology', 'get_parents'], maxToolCalls: 8 })
       .expect((res) => {
         if (res.status !== 200) throw new Error(`${res.status} ${JSON.stringify(res.body)}`);
       });
@@ -147,7 +138,7 @@ describe('AI studio and assistant (e2e, fake model)', () => {
     expect(r.body).toMatchObject({
       text: 'Готово',
       profile: 'internal_admin',
-      toolsUsed: expect.arrayContaining(['get_students', 'get_groups', 'get_inventory']),
+      toolsUsed: expect.arrayContaining(['get_students', 'get_groups']),
     });
     // parents are «no access» by default for the admin AI: the tool is not even offered
     expect(ai.toolNames).not.toContain('get_parents');
@@ -156,7 +147,6 @@ describe('AI studio and assistant (e2e, fake model)', () => {
     expect(out).toContain('Алихан');
     expect(out).toContain(c.groupA.name);
     expect(out).toContain('LEGO WeDo 2.0');
-    expect(out).not.toContain('WD-01'); // inventory codes are READ_FULL only
     expect(out).not.toContain('Жумабаев');
     expect(out).not.toMatch(/\+7\d{10}/);
     const audit = await ctx.ds.query(`SELECT data FROM audit_logs WHERE action = 'ai.assistant'`);

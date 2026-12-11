@@ -7,7 +7,6 @@ export type NotificationType =
   | 'methodology.suspicious'
   | 'feedback.sent'
   | 'attendance.absent'
-  | 'chat.message'
   | 'task.assigned'
   | 'task.done'
   | 'task.due'
@@ -19,7 +18,6 @@ export type NotificationType =
   | 'lesson.moved'
   | 'contract.expiring'
   | 'lead.new'
-  | 'inventory.report'
   | 'system';
 
 /** In-app notification. External channels (Telegram/SMS) are delivered by the notifications queue. */

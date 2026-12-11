@@ -1,6 +1,4 @@
-import { CalendarClock, MapPin, MessageCircle } from 'lucide-react';
-import { Link } from 'react-router';
-import { Button } from '@/components/ui/button';
+import { CalendarClock, MapPin } from 'lucide-react';
 import { Avatar, Card } from '@/components/ui/surface';
 import { age, plural, relativeDay, time, WEEKDAYS, yearsLabel } from '@/lib/format';
 import type { Child } from '@/lib/parent';
@@ -121,11 +119,6 @@ export function ChildHeader({ child }: { child: Child }) {
                     <div className="font-semibold">{g.mentorName}</div>
                     <div className="text-fg-subtle">{tr('ментор')}</div>
                   </div>
-                  <Button asChild size="icon-sm" variant="secondary" aria-label={tr('Написать ментору {0}', g.mentorName)}>
-                    <Link to={`/parent/chats?mentor=${g.mentorId}&child=${child.id}`}>
-                      <MessageCircle />
-                    </Link>
-                  </Button>
                 </div>
               )}
             </div>

@@ -21,7 +21,6 @@ import { allItems, MOBILE_TABS, NAV, type NavItem } from './nav';
 import { tr } from '@/lib/i18n';
 
 interface Counters {
-  chats: number;
   tasks: number;
   notifications: number;
 }

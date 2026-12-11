@@ -60,12 +60,12 @@ describe('AI studio helpers', () => {
     });
     const r = await engine.agent({
       system: '',
-      messages: [{ role: 'user', content: 'Кто должен за этот месяц и что на складе?' }],
-      tools: ['get_groups', 'get_debts', 'get_inventory'].map(tool),
+      messages: [{ role: 'user', content: 'Кто должен за этот месяц?' }],
+      tools: ['get_groups', 'get_debts'].map(tool),
     });
-    expect(ran).toEqual(['get_debts', 'get_inventory']);
+    expect(ran).toEqual(['get_debts']);
     expect(r.text).toContain('данные get_debts');
-    expect(r.toolsUsed).toEqual(['get_debts', 'get_inventory']);
+    expect(r.toolsUsed).toEqual(['get_debts']);
     // a tool the gate did not offer is never picked
     ran.length = 0;
     await engine.agent({ system: '', messages: [{ role: 'user', content: 'Кто должен?' }], tools: ['get_groups'].map(tool) });

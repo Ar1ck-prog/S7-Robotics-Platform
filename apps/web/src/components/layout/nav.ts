@@ -13,8 +13,6 @@ import {
   LayoutGrid,
   ListChecks,
   MessageCircleMore,
-  MessagesSquare,
-  Package,
   PlayCircle,
   ReceiptText,
   ScrollText,
@@ -38,7 +36,7 @@ export interface NavItem {
   /** shorter label for the phone tab bar */
   short?: string;
   /** key used for unread badges */
-  badge?: 'chats' | 'tasks' | 'notifications';
+  badge?: 'tasks' | 'notifications';
   end?: boolean;
 }
 
@@ -66,8 +64,6 @@ export const NAV: Record<Role, NavSection[]> = {
         { to: '/admin/mentors', label: tr('Менторы'), icon: GraduationCap },
         { to: '/admin/tasks', label: tr('Задачи менторам'), icon: ListChecks, badge: 'tasks' },
         { to: '/admin/methodology', label: tr('Методика'), icon: BookOpenCheck },
-        { to: '/admin/inventory', label: tr('Инвентарь'), icon: Package },
-        { to: '/admin/chats', label: tr('Чаты'), icon: MessagesSquare, badge: 'chats' },
       ],
     },
     {
@@ -97,7 +93,6 @@ export const NAV: Record<Role, NavSection[]> = {
         { to: '/mentor/schedule', label: tr('Расписание'), icon: CalendarDays },
         { to: '/mentor/groups', label: tr('Мои группы'), short: tr('Группы'), icon: Users },
         { to: '/mentor/tasks', label: tr('Задачи'), icon: ClipboardList, badge: 'tasks' },
-        { to: '/mentor/chats', label: tr('Чаты'), icon: MessagesSquare, badge: 'chats' },
         { to: '/mentor/ask-ai', label: tr('Спросить ИИ'), short: tr('ИИ'), icon: Sparkles },
         { to: '/mentor/pay', label: tr('Мои начисления'), icon: Wallet },
       ],
@@ -111,7 +106,6 @@ export const NAV: Record<Role, NavSection[]> = {
         { to: '/parent/schedule', label: tr('Расписание'), icon: CalendarDays },
         { to: '/parent/payments', label: tr('Оплата'), icon: FileText },
         { to: '/parent/ask-ai', label: tr('Спросить ИИ'), short: tr('ИИ'), icon: Bot },
-        { to: '/parent/chats', label: tr('Чаты'), icon: MessagesSquare, badge: 'chats' },
       ],
     },
   ],
@@ -120,8 +114,8 @@ export const NAV: Record<Role, NavSection[]> = {
 /** Bottom tab bar on phones: at most 5 items. */
 export const MOBILE_TABS: Record<Role, string[]> = {
   ADMIN: ['/admin', '/admin/assistant', '/admin/students', '/admin/finance'],
-  MENTOR: ['/mentor', '/mentor/lesson', '/mentor/groups', '/mentor/tasks', '/mentor/chats'],
-  PARENT: ['/parent', '/parent/progress', '/parent/schedule', '/parent/payments', '/parent/chats'],
+  MENTOR: ['/mentor', '/mentor/lesson', '/mentor/groups', '/mentor/tasks', '/mentor/ask-ai'],
+  PARENT: ['/parent', '/parent/progress', '/parent/schedule', '/parent/payments', '/parent/ask-ai'],
 };
 
 export const allItems = (role: Role) => NAV[role].flatMap((s) => s.items);

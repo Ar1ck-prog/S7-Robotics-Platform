@@ -24,7 +24,6 @@ import { AnalyticsModule } from '../analytics/analytics.module';
 import { Actor } from '../common/actor';
 import { CurrentUser, Roles } from '../common/decorators';
 import { loadEnv } from '../config/env';
-import { InventoryModule } from '../inventory/inventory.module';
 import { MethodologyModule } from '../methodology/methodology.module';
 import { Role } from '../users/user.entity';
 import { AiProviderConfigController } from './ai-provider-config.controller';
@@ -193,7 +192,6 @@ export class AiController {
 }
 
 @Module({
-  imports: [AnalyticsModule, InventoryModule, MethodologyModule, TypeOrmModule.forFeature([AiProviderConfig, AiUsage])],
   controllers: [AiController, AiProviderConfigController],
   providers: [
     AiService,

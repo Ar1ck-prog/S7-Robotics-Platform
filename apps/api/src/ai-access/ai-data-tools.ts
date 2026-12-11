@@ -657,48 +657,6 @@ const getFinance: DataTool = {
   },
 };
 
-const getInventory: DataTool = {
-  name: 'get_inventory',
-  category: DataCategory.INVENTORY,
-  minLevel: AccessLevel.AGGREGATED,
-  description: 'Склад и оборудование: наименование, количество, состояние, что заканчивается.',
-  input: z.object({ query: text().optional(), lowStockOnly: z.boolean().optional(), ...page }).strict(),
-  async run(ctx, i) {
-    const q = new Q().add('it.deleted_at IS NULL').add(`it.condition <> 'written_off'`);
-    if (ctx.scope.groupIds) q.add(`it.group_id = ANY(${q.p(ctx.scope.groupIds)}::uuid[])`);
-    if (i.query) q.add(`it.name ILIKE ${q.p(like(String(i.query)))}`);
-    if (i.lowStockOnly) q.add('it.quantity <= it.min_quantity');
-    if (ctx.level === AccessLevel.AGGREGATED) {
-      const r = await rows<Record<string, any>>(
-        ctx,
-        q.sql(`SELECT it.category, it.condition, sum(it.quantity)::int AS n FROM inventory_items it`, 'GROUP BY it.category, it.condition'),
-        q.params,
-      );
-      return { data: r, records: 0 };
-    }
-    const full = ctx.level === AccessLevel.READ_FULL;
-    const r = await rows<Record<string, any>>(
-      ctx,
-      q.sql(
-        `SELECT it.name, it.category, it.quantity, it.min_quantity, it.condition ${full ? ', it.code, it.price, it.notes' : ''} FROM inventory_items it`,
-        `ORDER BY it.name LIMIT ${q.p(ctx.limit)} OFFSET ${q.p(ctx.offset)}`,
-      ),
-      q.params,
-    );
-    return listResult(
-      r.map((x) => ({
-        name: x.name,
-        category: x.category,
-        quantity: x.quantity,
-        lowStock: x.quantity <= x.min_quantity,
-        condition: x.condition,
-        ...(full ? { code: x.code, priceTenge: tenge(x.price), notes: x.notes } : {}),
-      })),
-      ctx,
-    );
-  },
-};
-
 const getLeads: DataTool = {
   name: 'get_leads',
   category: DataCategory.LEADS,
@@ -840,7 +798,6 @@ export const DATA_TOOLS: DataTool[] = [
   getDebts,
   getContracts,
   getFinance,
-  getInventory,
   getLeads,
   getTasks,
   getContacts,

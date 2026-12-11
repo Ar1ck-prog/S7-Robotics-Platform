@@ -201,7 +201,6 @@ export class DemoAiEngine extends AiEngine {
       [/оплат|счёт|счет/, 'get_payment_statistics'],
       [/групп|заполн|мест/, 'get_groups'],
       [/расписан|завтра|сегодня|занят|недел/, 'get_schedule'],
-      [/склад|инвентар|набор|ремонт|слома|планшет/, 'get_inventory'],
       [/заявк|лид|пробн/, 'get_leads'],
       [/урок\s*\d+|методик/, 'get_methodology'],
       [/деньг|прибыл|выручк|расход|финанс/, 'get_finance_summary'],

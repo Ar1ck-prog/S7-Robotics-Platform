@@ -196,6 +196,6 @@ describe('Center structure & access (e2e)', () => {
 
   it('counters endpoint works before chat/tasks/notifications modules exist', async () => {
     const r = await ctx.http().get('/api/me/counters').set(c.admin.auth).expect(200);
-    expect(r.body).toEqual({ notifications: 0, tasks: 0, chats: 0 });
+    expect(r.body).toEqual({ notifications: 0, tasks: 0 });
   });
 });

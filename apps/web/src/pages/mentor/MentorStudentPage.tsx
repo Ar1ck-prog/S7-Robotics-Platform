@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CalendarDays, MessageCircle, MessageSquareText, Phone, School } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { ArrowLeft, CalendarDays, MessageSquareText, Phone, School } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/data';
 import { Avatar, Badge, Card, CardBody, CardHeader, Skeleton } from '@/components/ui/surface';
@@ -107,11 +107,6 @@ export default function MentorStudentPage() {
                       {RELATION[p.relation]} · {phone(p.parent.phone)}
                     </div>
                   </div>
-                  <Button variant="soft" size="icon-sm" asChild aria-label={tr('Написать: {0}', p.parent.fullName)}>
-                    <Link to={`/mentor/chats?parent=${p.parentId}&child=${s.id}`}>
-                      <MessageCircle />
-                    </Link>
-                  </Button>
                   <Button variant="soft" size="icon-sm" asChild aria-label={tr('Позвонить: {0}', p.parent.fullName)}>
                     <a href={`tel:${p.parent.phone}`}>
                       <Phone />

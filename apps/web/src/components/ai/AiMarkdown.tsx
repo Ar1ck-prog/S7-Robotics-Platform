@@ -12,7 +12,6 @@ const PATH_LABELS: [RegExp, string][] = [
   [/^\/admin\/lessons\//, tr('урок')],
   [/^\/admin\/methodology\/lessons\//, tr('урок методики')],
   [/^\/admin\/methodology/, tr('методика')],
-  [/^\/admin\/inventory/, tr('инвентарь')],
   [/^\/admin\/leads/, tr('заявки')],
   [/^\/admin\/finance/, tr('финансы')],
   [/^\/admin\/reports/, tr('отчёты')],
