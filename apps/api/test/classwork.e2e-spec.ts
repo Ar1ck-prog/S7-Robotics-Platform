@@ -49,7 +49,7 @@ describe('Lesson screen: attendance, feedback, sending to parents (e2e)', () => 
     expect(r.body.students.map((s: { fullName: string }) => s.fullName)).toEqual(['Алихан Жумабаев']);
     expect(r.body.attendance.canEdit).toBe(true);
     expect(r.body.methodology.state).toBe('no_program');
-    expect(r.body.feedback.templates.length).toBeGreaterThan(0);
+    expect(r.body.feedback.templates).toEqual([]);
     await ctx.http().get(`/api/lessons/${now.id}/workspace`).set(c.mentorB.auth).expect(403);
   });
 

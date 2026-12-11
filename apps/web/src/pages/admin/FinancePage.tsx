@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Banknote, FileStack, Receipt, Sparkles, Wallet } from 'lucide-react';
+import { AlertTriangle, Banknote, FileStack, Receipt, Search, Sparkles, Wallet } from 'lucide-react';
 import * as React from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { InvoiceDialog } from '@/components/finance/InvoiceDialog';
+import { PaymentLookupDialog } from '@/components/finance/PaymentLookupDialog';
 import { InvoiceStatusBadge, MonthPicker, PaidBar } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, PageHeader, Segmented, StatTile, Table, Td, Th, Tr } from '@/components/ui/data';
@@ -24,6 +25,7 @@ export default function FinancePage() {
   const [filter, setFilter] = React.useState<Filter>('all');
   const [q, setQ] = React.useState('');
   const [genOpen, setGenOpen] = React.useState(false);
+  const [lookupOpen, setLookupOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const qc = useQueryClient();
   const set = (patch: Record<string, string | null>) => {
@@ -75,6 +77,9 @@ export default function FinancePage() {
         description={tr('Начисления по договорам, оплаты и долги. Оплата принимается вне системы — здесь только учёт.')}
         actions={
           <>
+            <Button variant="secondary" onClick={() => setLookupOpen(true)}>
+              <Search /> {tr('По номеру')}
+            </Button>
             <MonthPicker value={period} onChange={(p) => set({ period: p })} max={shiftPeriod(currentPeriod(), 1)} />
             <Button onClick={() => setGenOpen(true)}>
               <Sparkles /> {tr('Сформировать')}
@@ -205,6 +210,14 @@ export default function FinancePage() {
         )}
       </Card>
 
+      <PaymentLookupDialog
+        open={lookupOpen}
+        onOpenChange={setLookupOpen}
+        onSelect={(invoiceId) => {
+          setLookupOpen(false);
+          set({ invoice: invoiceId });
+        }}
+      />
       <InvoiceDialog id={openId} onOpenChange={(o) => !o && set({ invoice: null })} />
       <ConfirmDialog
         open={genOpen}

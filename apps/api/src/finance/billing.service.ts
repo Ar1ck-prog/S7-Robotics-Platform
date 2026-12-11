@@ -4,6 +4,7 @@ import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { Actor, SYSTEM_ACTOR } from '../common/actor';
 import { todayLocal } from '../common/time';
+import { normalizePhone } from '../common/phone';
 import { loadEnv } from '../config/env';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
@@ -280,6 +281,37 @@ export class BillingService {
     return { items, summary };
   }
 
+  /** Open invoices of a CRM parent. This never calls Kaspi or exposes data outside the admin session. */
+  async paymentCandidates(phone: string) {
+    const normalized = normalizePhone(phone);
+    if (!normalized) throw new BadRequestException('Укажите корректный номер телефона Казахстана');
+    const items = await this.ds
+      .createQueryBuilder()
+      .select('i.id', 'invoiceId')
+      .addSelect('i.student_id', 'studentId')
+      .addSelect('s.full_name', 'studentName')
+      .addSelect('i.parent_id', 'parentId')
+      .addSelect('p.full_name', 'parentName')
+      .addSelect('p.phone', 'parentPhone')
+      .addSelect('i.period::text', 'period')
+      .addSelect('i.amount::float8', 'amount')
+      .addSelect('i.paid_amount::float8', 'paidAmount')
+      .addSelect('(i.amount - i.paid_amount)::float8', 'balance')
+      .addSelect('i.due_date::text', 'dueDate')
+      .addSelect('i.status', 'status')
+      .from(Invoice, 'i')
+      .innerJoin('users', 'p', 'p.id = i.parent_id')
+      .innerJoin('students', 's', 's.id = i.student_id')
+      .where('p.phone = :phone', { phone: normalized })
+      .andWhere('i.deleted_at IS NULL')
+      .andWhere('i.status <> :cancelled', { cancelled: InvoiceStatus.CANCELLED })
+      .andWhere('i.paid_amount < i.amount')
+      .orderBy('i.due_date', 'ASC')
+      .addOrderBy('s.full_name', 'ASC')
+      .getRawMany();
+    return items.map((i) => ({ ...i, amount: Number(i.amount), paidAmount: Number(i.paidAmount), balance: Number(i.balance) }));
+  }
+
   async get(actor: Actor, id: string) {
     const [inv] = await this.ds.query(this.invoiceSelect('i.id = $1'), [id]);
     if (!inv) throw new NotFoundException('Начисление не найдено');
@@ -348,12 +380,26 @@ export class BillingService {
     return { ...inv, paidAmount: paid, status };
   }
 
+  private async kaspiComment(m: EntityManager, studentId: string, note?: string) {
+    const student = await m
+      .createQueryBuilder()
+      .select('s.full_name', 'fullName')
+      .from('students', 's')
+      .where('s.id = :studentId', { studentId })
+
+      .getRawOne<{ fullName: string }>();
+    const label = student?.fullName ? `Ученик: ${student.fullName}` : 'Оплата Kaspi';
+    return [label, note?.trim()].filter(Boolean).join(' · ').slice(0, 500);
+  }
+
   async addPayment(actor: Actor, invoiceId: string, dto: { amount: number; method: string; paidAt?: string; comment?: string }) {
     if (!Number.isInteger(dto.amount) || dto.amount <= 0) throw new BadRequestException('Сумма должна быть больше нуля');
     const inv = await this.ds.transaction(async (m) => {
       const inv = await m.getRepository(Invoice).findOne({ where: { id: invoiceId }, lock: { mode: 'pessimistic_write' } });
       if (!inv) throw new NotFoundException('Начисление не найдено');
       if (inv.status === InvoiceStatus.CANCELLED) throw new BadRequestException('Начисление отменено');
+      const comment = dto.method === 'Kaspi-перевод' ? await this.kaspiComment(m, inv.studentId, dto.comment) : (dto.comment ?? null);
+
       const p = await m.getRepository(Payment).save(
         m.getRepository(Payment).create({
           invoiceId,
@@ -361,7 +407,7 @@ export class BillingService {
           amount: dto.amount,
           method: dto.method,
           paidAt: dto.paidAt ?? todayLocal(),
-          comment: dto.comment ?? null,
+          comment,
           createdById: actor.id,
         }),
       );

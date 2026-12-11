@@ -79,6 +79,17 @@ describe('Money: contracts, invoices, payments, payroll (e2e)', () => {
     expect(n[0].title).toContain('25 000 ₸');
   });
 
+  it('finds open invoices by the payer phone stored in the CRM', async () => {
+    const path = '/api/payments/lookup?phone=' + encodeURIComponent(parentA.user.phone);
+    const found = await ctx.http().get(path).set(c.admin.auth).expect(200);
+    expect(found.body).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ invoiceId: currentInvoice.id, studentId: c.studentA.id, studentName: c.studentA.fullName, parentId: parentA.user.id }),
+      ]),
+    );
+    await ctx.http().get(path).set(parentA.auth).expect(403);
+    await ctx.http().get('/api/payments/lookup?phone=not-a-phone').set(c.admin.auth).expect(400);
+  });
   it('next month credits an excused absence and a lesson cancelled by the center; generation is idempotent', async () => {
     const day = (d: number) => new Date(`${current.slice(0, 8)}0${d}T10:00:00Z`);
     const [cancelled] = await ctx.ds.query(
@@ -124,6 +135,7 @@ describe('Money: contracts, invoices, payments, payroll (e2e)', () => {
     const full = await ctx.http().post(`/api/invoices/${nextInvoiceId}/payments`).set(c.admin.auth).send({ amount: rest, method: 'Kaspi-перевод' }).expect(201);
     expect(full.body.status).toBe('paid');
     expect(full.body.payments).toHaveLength(2);
+    expect(full.body.payments[1].comment).toContain(c.studentA.fullName);
     expect(full.body.reminders.every((r: { status: string }) => r.status !== 'pending')).toBe(true);
     const n = await ctx.ds.query(`SELECT title FROM notifications WHERE user_id = $1 AND type = 'payment.received' ORDER BY created_at`, [parentA.user.id]);
     expect(n).toHaveLength(2);

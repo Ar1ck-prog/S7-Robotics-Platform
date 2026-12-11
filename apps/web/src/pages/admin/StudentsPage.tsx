@@ -157,7 +157,14 @@ export default function StudentsPage() {
                           <div className="flex flex-wrap gap-1.5">
                             {s.enrollments.length ? (
                               s.enrollments.map((e) => (
-                                <span key={e.id} className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-semibold">
+                                <span
+                                  key={e.id}
+                                  className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold"
+                                  style={{
+                                    borderColor: e.group.course?.color,
+                                    backgroundColor: e.group.course?.color ? e.group.course.color + '2E' : undefined,
+                                  }}
+                                >
                                   <span className="size-2 rounded-full" style={{ background: e.group.course?.color }} />
                                   {e.group.name}
                                 </span>

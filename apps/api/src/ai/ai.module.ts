@@ -192,6 +192,7 @@ export class AiController {
 }
 
 @Module({
+  imports: [AnalyticsModule, MethodologyModule, TypeOrmModule.forFeature([AiProviderConfig, AiUsage])],
   controllers: [AiController, AiProviderConfigController],
   providers: [
     AiService,

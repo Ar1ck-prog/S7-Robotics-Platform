@@ -134,6 +134,10 @@ class InvoiceQuery {
   @IsOptional() @IsUUID() studentId?: string;
 }
 
+class PaymentLookupQuery {
+  @IsString() @MinLength(10) @MaxLength(32) phone: string;
+}
+
 class PaymentDto {
   @IsInt() @Min(1) amount: number;
   @IsString() @MinLength(1) @MaxLength(60) method: string;
@@ -301,6 +305,10 @@ export class BillingController {
 
   @Post('invoices/generate') generate(@Body() dto: PeriodDto, @CurrentUser() a: Actor) {
     return this.billing.generate(a, dto.period);
+  }
+
+  @Get('payments/lookup') lookupByPayerPhone(@Query() q: PaymentLookupQuery) {
+    return this.billing.paymentCandidates(q.phone);
   }
   @Get('invoices') list(@Query() q: InvoiceQuery) {
     return this.billing.list(q);

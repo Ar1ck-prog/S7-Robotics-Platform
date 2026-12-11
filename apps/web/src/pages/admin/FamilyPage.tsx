@@ -93,7 +93,11 @@ export default function FamilyPage() {
                   {c.enrollments.length > 0 && (
                     <div className="mt-4 grid gap-2">
                       {c.enrollments.map((e) => (
-                        <div key={e.id} className="flex items-center gap-2.5 rounded-xl bg-surface-2/60 px-3 py-2 text-[13px]">
+                        <div
+                          key={e.id}
+                          className="flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[13px]"
+                          style={{ borderColor: e.group.course.color, backgroundColor: e.group.course.color + '2E' }}
+                        >
                           <span className="size-2.5 rounded-full" style={{ background: e.group.course.color }} />
                           <span className="font-semibold">{e.group.name}</span>
                           <span className="text-fg-subtle">· {scheduleLabel(e.group.schedule)}</span>
