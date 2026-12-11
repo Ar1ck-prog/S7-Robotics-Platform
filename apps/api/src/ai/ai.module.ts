@@ -32,7 +32,7 @@ import { AiProviderConfigService } from './ai-provider-config.service';
 import { AiSecretsService } from './ai-secrets.service';
 import { AiUsage } from './ai-usage.entity';
 import { AiStudioService } from './ai-studio.service';
-import { AiEngine, AnthropicAiEngine, DemoAiEngine, DisabledAiEngine } from './ai.engine';
+import { AiEngine, AnthropicAiEngine, DisabledAiEngine } from './ai.engine';
 import { AiService, type BriefingLang, type LeadGoal } from './ai.service';
 
 const uuid = new ParseUUIDPipe();
@@ -204,7 +204,7 @@ export class AiController {
       useFactory: () => {
         const env = loadEnv();
         if (env.ANTHROPIC_API_KEY) return new AnthropicAiEngine(env.ANTHROPIC_API_KEY, env.AI_MODEL);
-        return env.AI_DEMO && env.NODE_ENV !== 'production' ? new DemoAiEngine() : new DisabledAiEngine();
+        return new DisabledAiEngine();
       },
     },
   ],
