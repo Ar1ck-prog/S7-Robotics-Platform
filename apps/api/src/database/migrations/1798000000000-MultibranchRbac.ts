@@ -1,8 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /** Adds branch-scoped administrators without changing existing ADMIN accounts or data. */
-export class MultibranchRbac1798000000000 implements MigrationInterface {
-  name = 'MultibranchRbac1798000000';
+export class MultibranchRbac1798000000000000 implements MigrationInterface {
+  name = 'MultibranchRbac1798000000000';
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`ALTER TYPE "public"."user_role" ADD VALUE IF NOT EXISTS 'SUPER_ADMIN'`);
