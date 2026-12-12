@@ -24,6 +24,11 @@ export type NotificationType =
 @Entity('notifications')
 @Index(['userId', 'readAt'])
 export class Notification extends AppBaseEntity {
+  /** Optional branch scope for branch-admin notification isolation. */
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  branchId: string | null;
+
   @Column({ type: 'uuid' })
   userId: string;
 

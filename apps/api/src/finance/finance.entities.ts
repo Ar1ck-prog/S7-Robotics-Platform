@@ -95,6 +95,11 @@ export enum ContractStatus {
 
 @Entity('contracts')
 export class Contract extends AppBaseEntity {
+  /** Explicit branch snapshot; groupId may be null for manually managed contracts. */
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  branchId: string | null;
+
   @Index({ unique: true })
   @Column({ type: 'varchar', length: 40 })
   number: string;
@@ -190,6 +195,11 @@ export interface InvoiceBreakdown {
 @Entity('invoices')
 @Index(['contractId', 'period'], { unique: true, where: 'deleted_at IS NULL' })
 export class Invoice extends AppBaseEntity {
+  /** Denormalized ownership for safe, indexed financial filtering. */
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  branchId: string | null;
+
   @Column({ type: 'uuid' })
   contractId: string;
 
@@ -229,6 +239,10 @@ export class Invoice extends AppBaseEntity {
 @Entity('payments')
 export class Payment extends AppBaseEntity {
   @Index()
+  @Column({ type: 'uuid', nullable: true })
+  branchId: string | null;
+
+  @Index()
   @Column({ type: 'uuid' })
   invoiceId: string;
 
@@ -266,6 +280,10 @@ export enum RecalcReason {
 @Entity('recalculations')
 @Index(['contractId', 'lessonId', 'reason'], { unique: true, where: 'lesson_id IS NOT NULL AND deleted_at IS NULL' })
 export class Recalculation extends AppBaseEntity {
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  branchId: string | null;
+
   @Index()
   @Column({ type: 'uuid' })
   contractId: string;
@@ -313,6 +331,10 @@ export enum ReminderStatus {
 export class PaymentReminder extends AppBaseEntity {
   @Index()
   @Column({ type: 'uuid', nullable: true })
+  branchId: string | null;
+
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
   invoiceId: string | null;
 
   @Index()
@@ -351,6 +373,10 @@ export enum PaySchemeType {
 
 @Entity('mentor_pay_schemes')
 export class MentorPayScheme extends AppBaseEntity {
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  branchId: string | null;
+
   @Index({ unique: true, where: 'deleted_at IS NULL' })
   @Column({ type: 'uuid' })
   mentorId: string;
@@ -375,6 +401,10 @@ export enum PayrollStatus {
 @Entity('mentor_payrolls')
 @Index(['mentorId', 'period'], { unique: true, where: 'deleted_at IS NULL' })
 export class MentorPayroll extends AppBaseEntity {
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  branchId: string | null;
+
   @Column({ type: 'uuid' })
   mentorId: string;
 
@@ -422,6 +452,10 @@ export class MentorPayroll extends AppBaseEntity {
 
 @Entity('expenses')
 export class Expense extends AppBaseEntity {
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  branchId: string | null;
+
   @Index()
   @Column({ type: 'varchar', length: 60 })
   category: string;
