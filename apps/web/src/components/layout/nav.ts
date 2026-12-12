@@ -1,4 +1,5 @@
 import {
+  Building2,
   BarChart3,
   BookOpenCheck,
   Bot,
@@ -79,12 +80,15 @@ export const NAV: Record<Role, NavSection[]> = {
     {
       title: tr('Система'),
       items: [
+        { to: '/admin/branches', label: tr('Филиалы'), icon: Building2 },
         { to: '/admin/users', label: tr('Пользователи'), icon: UserCog },
         { to: '/admin/settings', label: tr('Настройки'), icon: Settings },
         { to: '/admin/audit', label: tr('Журнал аудита'), icon: ScrollText },
       ],
     },
   ],
+  SUPER_ADMIN: [],
+  BRANCH_ADMIN: [],
   MENTOR: [
     {
       items: [
@@ -114,8 +118,15 @@ export const NAV: Record<Role, NavSection[]> = {
 /** Bottom tab bar on phones: at most 5 items. */
 export const MOBILE_TABS: Record<Role, string[]> = {
   ADMIN: ['/admin', '/admin/assistant', '/admin/students', '/admin/finance'],
+  SUPER_ADMIN: ['/admin', '/admin/students', '/admin/groups', '/admin/finance'],
+  BRANCH_ADMIN: ['/admin', '/admin/students', '/admin/groups', '/admin/finance'],
   MENTOR: ['/mentor', '/mentor/lesson', '/mentor/groups', '/mentor/tasks', '/mentor/ask-ai'],
   PARENT: ['/parent', '/parent/progress', '/parent/schedule', '/parent/payments', '/parent/ask-ai'],
 };
+
+NAV.SUPER_ADMIN = NAV.ADMIN;
+NAV.BRANCH_ADMIN = NAV.ADMIN.filter((section) => section.title !== tr('Система'));
+MOBILE_TABS.SUPER_ADMIN = MOBILE_TABS.ADMIN;
+MOBILE_TABS.BRANCH_ADMIN = MOBILE_TABS.ADMIN;
 
 export const allItems = (role: Role) => NAV[role].flatMap((s) => s.items);

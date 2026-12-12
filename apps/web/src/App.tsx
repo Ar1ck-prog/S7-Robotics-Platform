@@ -40,7 +40,7 @@ const router = createBrowserRouter([
           { path: '/profile', element: P(() => import('@/pages/common/ProfilePage')) },
           { path: '/notifications', element: P(() => import('@/pages/common/NotificationsPage')) },
           {
-            element: <RequireAuth roles={['ADMIN']} />,
+            element: <RequireAuth roles={['ADMIN', 'SUPER_ADMIN', 'BRANCH_ADMIN']} />,
             children: [
               { path: '/admin', element: P(() => import('@/pages/admin/DashboardPage')) },
               { path: '/admin/students', element: P(() => import('@/pages/admin/StudentsPage')) },
@@ -81,6 +81,7 @@ const router = createBrowserRouter([
               { path: '/admin/expenses', element: P(() => import('@/pages/admin/ExpensesPage')) },
               { path: '/admin/reports', element: P(() => import('@/pages/admin/ReportsPage')) },
               { path: '/admin/users', element: P(() => import('@/pages/admin/UsersPage')) },
+              { path: '/admin/branches', element: P(() => import('@/pages/admin/BranchesPage')) },
               { path: '/admin/settings', element: P(() => import('@/pages/admin/SettingsPage')) },
               { path: '/admin/audit', element: P(() => import('@/pages/admin/AuditPage')) },
               // component showcase for developers; not in the menu and not in production builds
