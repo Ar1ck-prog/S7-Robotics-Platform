@@ -36,7 +36,11 @@ export class GroupsService {
       .skip(skip)
       .take(take);
     if (actor.role === Role.MENTOR) qb.andWhere('g.mentor_id = :me', { me: actor.id });
-    else if (actor.role !== Role.ADMIN) qb.andWhere('1 = 0');
+    else if (this.access.isBranchAdmin(actor)) {
+      const branchIds = await this.access.branchIds(actor);
+      if (branchIds.length) qb.andWhere('g.branch_id IN (:...branchIds)', { branchIds });
+      else qb.andWhere('1 = 0');
+    } else if (!this.access.isGlobalAdmin(actor)) qb.andWhere('1 = 0');
     if (q.status) qb.andWhere('g.status = :status', { status: q.status });
     else qb.andWhere('g.status <> :archived', { archived: GroupStatus.ARCHIVED });
     if (q.courseId) qb.andWhere('g.course_id = :cid', { cid: q.courseId });
