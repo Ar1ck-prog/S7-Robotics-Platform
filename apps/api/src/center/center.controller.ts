@@ -23,6 +23,7 @@ import {
   UpdateStudentDto,
 } from './center.dto';
 import { CatalogService } from './catalog.service';
+import { AccessService } from '../access/access.service';
 import { GroupsService } from './groups.service';
 import { LessonsService } from './lessons.service';
 import { StudentsService } from './students.service';
@@ -34,10 +35,13 @@ const uuid = new ParseUUIDPipe();
 @ApiBearerAuth()
 @Controller()
 export class CatalogController {
-  constructor(private readonly catalog: CatalogService) {}
+  constructor(private readonly catalog: CatalogService, private readonly access: AccessService) {}
 
-  @Get('branches') branches() {
-    return this.catalog.listBranches();
+  @Get('branches') async branches(@CurrentUser() a: Actor) {
+    const branches = await this.catalog.listBranches();
+    if (!this.access.isBranchAdmin(a)) return branches;
+    const ids = await this.access.branchIds(a);
+    return branches.filter((b) => ids.includes(b.id));
   }
   @Roles(Role.ADMIN) @Post('branches') createBranch(@Body() dto: BranchDto, @CurrentUser() a: Actor) {
     return this.catalog.createBranch(dto, a);
@@ -65,25 +69,25 @@ export class GroupsController {
     private readonly lessons: LessonsService,
   ) {}
 
-  @Roles(Role.ADMIN, Role.MENTOR) @Get() list(@Query() q: GroupQuery, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN, Role.MENTOR) @Get() list(@Query() q: GroupQuery, @CurrentUser() a: Actor) {
     return this.groups.list(a, q);
   }
-  @Roles(Role.ADMIN, Role.MENTOR) @Get(':id') get(@Param('id', uuid) id: Id, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN, Role.MENTOR) @Get(':id') get(@Param('id', uuid) id: Id, @CurrentUser() a: Actor) {
     return this.groups.get(a, id);
   }
-  @Roles(Role.ADMIN) @Post() create(@Body() dto: CreateGroupDto, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Post() create(@Body() dto: CreateGroupDto, @CurrentUser() a: Actor) {
     return this.groups.create(dto, a);
   }
-  @Roles(Role.ADMIN) @Patch(':id') update(@Param('id', uuid) id: Id, @Body() dto: UpdateGroupDto, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Patch(':id') update(@Param('id', uuid) id: Id, @Body() dto: UpdateGroupDto, @CurrentUser() a: Actor) {
     return this.groups.update(id, dto, a);
   }
-  @Roles(Role.ADMIN) @Delete(':id') archive(@Param('id', uuid) id: Id, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Delete(':id') archive(@Param('id', uuid) id: Id, @CurrentUser() a: Actor) {
     return this.groups.archive(id, a);
   }
-  @Roles(Role.ADMIN) @Post(':id/students') enroll(@Param('id', uuid) id: Id, @Body() dto: EnrollDto, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Post(':id/students') enroll(@Param('id', uuid) id: Id, @Body() dto: EnrollDto, @CurrentUser() a: Actor) {
     return this.groups.enroll(id, dto, a);
   }
-  @Roles(Role.ADMIN) @Post(':id/students/:studentId/unenroll') unenroll(
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Post(':id/students/:studentId/unenroll') unenroll(
     @Param('id', uuid) id: Id,
     @Param('studentId', uuid) studentId: Id,
     @Body() dto: UnenrollDto,
@@ -91,10 +95,10 @@ export class GroupsController {
   ) {
     return this.groups.unenroll(id, studentId, dto, a);
   }
-  @Roles(Role.ADMIN) @Post(':id/transfer') transfer(@Param('id', uuid) id: Id, @Body() dto: TransferDto, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Post(':id/transfer') transfer(@Param('id', uuid) id: Id, @Body() dto: TransferDto, @CurrentUser() a: Actor) {
     return this.groups.transfer(id, dto, a);
   }
-  @Roles(Role.ADMIN) @Post(':id/lessons/generate') generate(@Param('id', uuid) id: Id, @Body() dto: GenerateLessonsDto, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Post(':id/lessons/generate') generate(@Param('id', uuid) id: Id, @Body() dto: GenerateLessonsDto, @CurrentUser() a: Actor) {
     return this.lessons.generate(id, dto, a);
   }
 }
@@ -105,8 +109,8 @@ export class GroupsController {
 export class StudentsController {
   constructor(private readonly students: StudentsService) {}
 
-  @Roles(Role.ADMIN) @Get('students') list(@Query() q: StudentQuery) {
-    return this.students.list(q);
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Get('students') list(@Query() q: StudentQuery, @CurrentUser() a: Actor) {
+    return this.students.list(a, q);
   }
   @Roles(Role.PARENT) @Get('me/children') myChildren(@CurrentUser() a: Actor) {
     return this.students.myChildren(a);
@@ -114,27 +118,27 @@ export class StudentsController {
   @Get('students/:id') get(@Param('id', uuid) id: Id, @CurrentUser() a: Actor) {
     return this.students.get(a, id);
   }
-  @Roles(Role.ADMIN) @Post('students') create(@Body() dto: CreateStudentDto, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Post('students') create(@Body() dto: CreateStudentDto, @CurrentUser() a: Actor) {
     return this.students.create(dto, a);
   }
-  @Roles(Role.ADMIN) @Patch('students/:id') update(@Param('id', uuid) id: Id, @Body() dto: UpdateStudentDto, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Patch('students/:id') update(@Param('id', uuid) id: Id, @Body() dto: UpdateStudentDto, @CurrentUser() a: Actor) {
     return this.students.update(id, dto, a);
   }
-  @Roles(Role.ADMIN) @Delete('students/:id') remove(@Param('id', uuid) id: Id, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Delete('students/:id') remove(@Param('id', uuid) id: Id, @CurrentUser() a: Actor) {
     return this.students.remove(id, a);
   }
-  @Roles(Role.ADMIN) @Post('students/:id/parents') link(@Param('id', uuid) id: Id, @Body() dto: NewParentDto, @CurrentUser() a: Actor) {
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Post('students/:id/parents') link(@Param('id', uuid) id: Id, @Body() dto: NewParentDto, @CurrentUser() a: Actor) {
     return this.students.linkParent(id, dto, a);
   }
-  @Roles(Role.ADMIN) @Delete('students/:id/parents/:parentId') unlink(
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Delete('students/:id/parents/:parentId') unlink(
     @Param('id', uuid) id: Id,
     @Param('parentId', uuid) parentId: Id,
     @CurrentUser() a: Actor,
   ) {
     return this.students.unlinkParent(id, parentId, a);
   }
-  @Roles(Role.ADMIN) @Get('families/:parentId') family(@Param('parentId', uuid) parentId: Id) {
-    return this.students.family(parentId);
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Get('families/:parentId') family(@Param('parentId', uuid) parentId: Id, @CurrentUser() a: Actor) {
+    return this.students.family(parentId, a);
   }
 }
 

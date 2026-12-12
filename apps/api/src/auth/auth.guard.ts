@@ -58,7 +58,7 @@ export class AuthGuard implements CanActivate {
     req.user = { id: user.id, role: user.role, fullName: user.fullName, phone: user.phone, branchIds: branchRows.map((r: { branch_id: string }) => r.branch_id), ip: clientIp(req) };
 
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, [ctx.getHandler(), ctx.getClass()]);
-    const roleAllowed = !roles?.length || roles.some((r) => r === user.role || (r === Role.ADMIN && (user.role === Role.SUPER_ADMIN || user.role === Role.BRANCH_ADMIN)));
+    const roleAllowed = !roles?.length || roles.some((r) => r === user.role || (r === Role.ADMIN && user.role === Role.SUPER_ADMIN));
     if (!roleAllowed) throw new ForbiddenException('Недостаточно прав');
     return true;
   }
