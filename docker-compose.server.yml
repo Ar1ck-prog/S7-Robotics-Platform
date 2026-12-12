@@ -1,0 +1,5 @@
+# Use with the host's existing nginx reverse proxy on a shared server.
+services:
+  nginx:
+    ports: !override
+      - "127.0.0.1:${HTTP_PORT:-3080}:80"
