@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { FullscreenLoader, HomeRedirect, RequireAuth } from '@/components/layout/guards';
 import { InvitePage } from '@/pages/auth/InvitePage';
@@ -40,7 +40,7 @@ const router = createBrowserRouter([
           { path: '/profile', element: P(() => import('@/pages/common/ProfilePage')) },
           { path: '/notifications', element: P(() => import('@/pages/common/NotificationsPage')) },
           {
-            element: <RequireAuth roles={['ADMIN']} />,
+            element: <RequireAuth roles={['ADMIN', 'SUPER_ADMIN', 'BRANCH_ADMIN']} />,
             children: [
               { path: '/admin', element: P(() => import('@/pages/admin/DashboardPage')) },
               { path: '/admin/students', element: P(() => import('@/pages/admin/StudentsPage')) },
@@ -56,19 +56,35 @@ const router = createBrowserRouter([
               { path: '/admin/methodology', element: P(() => import('@/pages/admin/MethodologyPage')) },
               { path: '/admin/methodology/:programId', element: P(() => import('@/pages/admin/ProgramPage')) },
               { path: '/admin/methodology/lessons/:lessonId', element: P(() => import('@/pages/admin/MethodologyLessonPage')) },
-              { path: '/admin/inventory', element: P(() => import('@/pages/admin/InventoryPage')) },
               { path: '/admin/assistant', element: P(() => import('@/pages/admin/AssistantPage')) },
-              { path: '/admin/chats', element: P(() => import('@/pages/common/ChatsPage')) },
+              { path: '/admin/assistant/integrations', element: <Navigate to="/admin/ai-admin/integrations" replace /> },
+              {
+                path: '/admin/ai-admin',
+                element: P(() => import('@/pages/admin/ai-admin/AiAdminLayout')),
+                children: [
+                  { index: true, element: P(() => import('@/pages/admin/ai-admin/OverviewPage')) },
+                  { path: 'conversations', element: P(() => import('@/pages/admin/ai-admin/ConversationsPage')) },
+                  { path: 'conversations/:id', element: P(() => import('@/pages/admin/ai-admin/ConversationsPage')) },
+                  { path: 'leads', element: P(() => import('@/pages/admin/ai-admin/LeadsTab')) },
+                  { path: 'knowledge', element: P(() => import('@/pages/admin/ai-admin/KnowledgePage')) },
+                  { path: 'behavior', element: P(() => import('@/pages/admin/ai-admin/BehaviorPage')) },
+                  { path: 'integrations', element: P(() => import('@/pages/admin/AiAdminIntegrationsPage')) },
+                  { path: 'data-access', element: P(() => import('@/pages/admin/ai-admin/DataAccessPage')) },
+                  { path: 'access-log', element: P(() => import('@/pages/admin/ai-admin/AccessLogPage')) },
+                  { path: 'test', element: P(() => import('@/pages/admin/ai-admin/TestChatPage')) },
+                  { path: 'analytics', element: P(() => import('@/pages/admin/ai-admin/AnalyticsPage')) },
+                ],
+              },
               { path: '/admin/finance', element: P(() => import('@/pages/admin/FinancePage')) },
               { path: '/admin/contracts', element: P(() => import('@/pages/admin/ContractsPage')) },
               { path: '/admin/payroll', element: P(() => import('@/pages/admin/PayrollPage')) },
               { path: '/admin/expenses', element: P(() => import('@/pages/admin/ExpensesPage')) },
               { path: '/admin/reports', element: P(() => import('@/pages/admin/ReportsPage')) },
               { path: '/admin/users', element: P(() => import('@/pages/admin/UsersPage')) },
+              { path: '/admin/branches', element: P(() => import('@/pages/admin/BranchesPage')) },
               { path: '/admin/settings', element: P(() => import('@/pages/admin/SettingsPage')) },
               { path: '/admin/audit', element: P(() => import('@/pages/admin/AuditPage')) },
               // component showcase for developers; not in the menu and not in production builds
-              ...(import.meta.env.DEV ? [{ path: '/admin/ui-kit', element: P(() => import('@/pages/admin/UiKitPage')) }] : []),
             ],
           },
           {
@@ -81,7 +97,7 @@ const router = createBrowserRouter([
               { path: '/mentor/groups', element: P(() => import('@/pages/mentor/MyGroupsPage')) },
               { path: '/mentor/students/:studentId', element: P(() => import('@/pages/mentor/MentorStudentPage')) },
               { path: '/mentor/tasks', element: P(() => import('@/pages/common/TasksPage')) },
-              { path: '/mentor/chats', element: P(() => import('@/pages/common/ChatsPage')) },
+              { path: '/mentor/ask-ai', element: P(() => import('@/pages/common/AskAiPage')) },
               { path: '/mentor/pay', element: P(() => import('@/pages/mentor/MyPayPage')) },
             ],
           },
@@ -92,7 +108,7 @@ const router = createBrowserRouter([
               { path: '/parent/progress', element: P(() => import('@/pages/parent/ProgressPage')) },
               { path: '/parent/schedule', element: P(() => import('@/pages/parent/ParentSchedulePage')) },
               { path: '/parent/payments', element: P(() => import('@/pages/parent/PaymentsPage')) },
-              { path: '/parent/chats', element: P(() => import('@/pages/common/ChatsPage')) },
+              { path: '/parent/ask-ai', element: P(() => import('@/pages/common/AskAiPage')) },
             ],
           },
           { path: '*', element: P(() => import('@/pages/NotFound')) },

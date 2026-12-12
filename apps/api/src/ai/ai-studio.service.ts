@@ -131,7 +131,10 @@ export class AiStudioService {
          FROM methodology_lessons WHERE program_id = $1 AND deleted_at IS NULL AND jsonb_array_length(plan) > 0`,
       [programId],
     );
-    const totals = rows.map((r) => r.total).filter((t) => t > 0).sort((a, b) => a - b);
+    const totals = rows
+      .map((r) => r.total)
+      .filter((t) => t > 0)
+      .sort((a, b) => a - b);
     return totals.length ? totals[Math.floor(totals.length / 2)] : 90;
   }
 
@@ -144,7 +147,9 @@ export class AiStudioService {
   async lessonDraft(actor: Actor, lessonId: string, instructions?: string): Promise<Omit<LessonDraft, 'plan'> & { plan: PlanStage[]; minutes: number }> {
     const l = await this.lessonRow(lessonId);
     const minutes = await this.lessonMinutes(l.programId);
-    const [{ total }] = await this.ds.query(`SELECT count(*)::int AS total FROM methodology_lessons WHERE program_id = $1 AND deleted_at IS NULL`, [l.programId]);
+    const [{ total }] = await this.ds.query(`SELECT count(*)::int AS total FROM methodology_lessons WHERE program_id = $1 AND deleted_at IS NULL`, [
+      l.programId,
+    ]);
     const near: { number: number; topic: string }[] = await this.ds.query(
       `SELECT number, topic FROM methodology_lessons WHERE program_id = $1 AND deleted_at IS NULL AND number BETWEEN $2 - 3 AND $2 + 3 AND number <> $2 ORDER BY number`,
       [l.programId, l.number],
@@ -161,7 +166,8 @@ export class AiStudioService {
       `Длительность урока, мин: ${minutes}`,
       !empty && `Тема урока: ${l.topic}`,
       near.length && `Соседние уроки: ${near.map((n) => `${n.number}. ${n.topic}`).join('; ')}`,
-      prev && `Пример стиля — урок ${prev.number} «${prev.topic}»:\n${String(prev.goals).slice(0, 1200)}\nЭтапы: ${(prev.plan as PlanStage[]).map((s) => `${s.title} (${s.minutes})`).join(', ')}`,
+      prev &&
+        `Пример стиля — урок ${prev.number} «${prev.topic}»:\n${String(prev.goals).slice(0, 1200)}\nЭтапы: ${(prev.plan as PlanStage[]).map((s) => `${s.title} (${s.minutes})`).join(', ')}`,
       !empty &&
         `Текущая карточка урока (улучши её, сохранив суть):\nЦели: ${l.goals ?? '—'}\nПлан: ${l.plan.map((s) => `${s.title} (${s.minutes}) ${s.description ?? ''}`).join(' | ') || '—'}\nОборудование: ${l.equipment ?? '—'}\nДля родителей: ${l.parentSummary ?? '—'}\nДомой: ${l.homework ?? '—'}`,
       instructions?.trim() && `Пожелания: ${instructions.trim().slice(0, 2000)}`,
@@ -198,14 +204,15 @@ export class AiStudioService {
       this.courseLine(p),
       `Сколько уроков: ${dto.count}`,
       `Начать с урока: ${start}`,
-      filled.length && `Уже есть уроки: ${filled.map((l) => `${l.number}. ${l.topic}`).join('; ').slice(0, 4000)}`,
+      filled.length &&
+        `Уже есть уроки: ${filled
+          .map((l) => `${l.number}. ${l.topic}`)
+          .join('; ')
+          .slice(0, 4000)}`,
       dto.instructions?.trim() && `Пожелания: ${dto.instructions.trim().slice(0, 2000)}`,
       'Каждый 8-й урок — турнир или мини-проект по теме модуля. Сложность растёт плавно, умения не повторяются.',
     ].filter(Boolean);
-    const out = await this.ai.structured(
-      { system: METHODIST, prompt: facts.join('\n\n'), effort: 'medium', maxTokens: 16000, task: 'outline' },
-      OutlineSchema,
-    );
+    const out = await this.ai.structured({ system: METHODIST, prompt: facts.join('\n\n'), effort: 'medium', maxTokens: 16000, task: 'outline' }, OutlineSchema);
     await this.audit.log(actor, 'ai.program_outline', 'program', programId, { count: dto.count, start });
     // numbers are ours, not the model's: consecutive from `start`
     return {
@@ -247,7 +254,8 @@ export class AiStudioService {
       `Номер урока: ${l.number}`,
       `Тема урока: ${l.topic}`,
       l.goals && `Цели:\n${l.goals.slice(0, 3000)}`,
-      l.plan.length && `План урока:\n${l.plan.map((s) => `- ${s.title} (${s.minutes} мин)${s.description ? `: ${s.description.slice(0, 400)}` : ''}`).join('\n')}`,
+      l.plan.length &&
+        `План урока:\n${l.plan.map((s) => `- ${s.title} (${s.minutes} мин)${s.description ? `: ${s.description.slice(0, 400)}` : ''}`).join('\n')}`,
       l.parentSummary && `Итог для родителей: ${l.parentSummary}`,
       instructions?.trim() && `Пожелания: ${instructions.trim().slice(0, 1000)}`,
     ].filter(Boolean);
@@ -282,7 +290,10 @@ export class AiStudioService {
       dto.baseBody?.trim() && `Текущий шаблон (возьми за основу):\n${dto.baseBody.trim().slice(0, 12000)}`,
       `Что нужно: ${dto.instructions.trim().slice(0, 3000)}`,
     ].filter(Boolean);
-    const out = await this.ai.structured({ system: LAWYER, prompt: facts.join('\n\n'), effort: 'high', maxTokens: 16000, task: 'contract' }, ContractTemplateSchema);
+    const out = await this.ai.structured(
+      { system: LAWYER, prompt: facts.join('\n\n'), effort: 'high', maxTokens: 16000, task: 'contract' },
+      ContractTemplateSchema,
+    );
     await this.audit.log(actor, 'ai.contract_template', 'contract_template', null, { instructions: dto.instructions.slice(0, 300) });
     return { name: out.name.trim().slice(0, 120), body: out.body.trim(), notes: out.notes, unknownPlaceholders: unknownPlaceholders(out.body) };
   }
@@ -300,7 +311,8 @@ export class AiStudioService {
 
   /** Monthly digest about one child for their parent. Only the first name and lesson facts go to the model. */
   async parentDigest(actor: Actor, studentId: string, month: string, lang: BriefingLang = 'ru') {
-    if (actor.role !== Role.PARENT || !(await this.access.parentStudentIds(actor.id)).includes(studentId)) throw new ForbiddenException('Нет доступа к ребёнку');
+    if (actor.role !== Role.PARENT || !(await this.access.parentStudentIds(actor.id)).includes(studentId))
+      throw new ForbiddenException('Нет доступа к ребёнку');
     const key = `${studentId}:${month}:${lang}`;
     const cached = this.digestCache.get(key);
     if (cached && Date.now() - cached.at < 6 * 3600_000) return { empty: false, ...cached.data };
@@ -347,7 +359,13 @@ export class AiStudioService {
         .join('\n')}`,
     ].join('\n');
     const out = await this.ai.structured({ system: `${DIGEST}\n${LANGUAGE[lang]}`, prompt: facts, effort: 'low', task: 'digest' }, DigestSchema);
-    const data = { summary: out.summary.trim(), highlights: out.highlights.slice(0, 4), tips: out.tips.slice(0, 3), stats: { lessons: lessons.length, present, missed }, generatedAt: new Date().toISOString() };
+    const data = {
+      summary: out.summary.trim(),
+      highlights: out.highlights.slice(0, 4),
+      tips: out.tips.slice(0, 3),
+      stats: { lessons: lessons.length, present, missed },
+      generatedAt: new Date().toISOString(),
+    };
     this.digestCache.set(key, { at: Date.now(), data });
     return { empty: false as const, ...data };
   }

@@ -36,12 +36,16 @@ export interface AgentRequest {
   messages: AgentTurn[];
   tools: AgentTool[];
   effort?: 'low' | 'medium' | 'high';
+  /** cap of the final answer, tokens */
+  maxTokens?: number;
 }
 
 export interface AgentResult {
   text: string;
   /** names of the tools the model called, in order */
   toolsUsed: string[];
+  /** tokens of the whole tool loop, when the engine knows them */
+  usage?: { inputTokens: number; outputTokens: number };
 }
 
 export class AiUnavailableError extends Error {}
@@ -152,7 +156,7 @@ export class AnthropicAiEngine extends AiEngine {
     );
     const final = await this.client.beta.messages.toolRunner({
       model: this.model,
-      max_tokens: 16000,
+      max_tokens: r.maxTokens ?? 16000,
       max_iterations: 8,
       system: r.system,
       messages: r.messages.map((m) => ({ role: m.role, content: m.content })),
@@ -166,7 +170,7 @@ export class AnthropicAiEngine extends AiEngine {
       .join('')
       .trim();
     if (!text) throw new AiRefusalError();
-    return { text, toolsUsed };
+    return { text, toolsUsed, usage: { inputTokens: final.usage.input_tokens, outputTokens: final.usage.output_tokens } };
   }
 }
 
@@ -193,26 +197,34 @@ export class DemoAiEngine extends AiEngine {
   async agent(r: AgentRequest): Promise<AgentResult> {
     const q = (r.messages.filter((m) => m.role === 'user').at(-1)?.content ?? '').toLowerCase();
     const want: [RegExp, string][] = [
-      [/долг|оплат|долж/, 'debts'],
-      [/групп|заполн|мест/, 'groups'],
-      [/расписан|завтра|сегодня|занят|недел/, 'schedule'],
-      [/склад|инвентар|набор|ремонт|слома|планшет/, 'inventory'],
-      [/заявк|лид|пробн/, 'leads'],
-      [/урок\s*\d+|методик/, 'methodology_lesson'],
-      [/деньг|прибыл|выручк|расход|финанс/, 'finance_month'],
-      [/ученик|ребён|ребен|найди|найти/, 'find_students'],
+      [/долг|долж/, 'get_debts'],
+      [/оплат|счёт|счет/, 'get_payment_statistics'],
+      [/групп|заполн|мест/, 'get_groups'],
+      [/расписан|завтра|сегодня|занят|недел/, 'get_schedule'],
+      [/заявк|лид|пробн/, 'get_leads'],
+      [/урок\s*\d+|методик/, 'get_methodology'],
+      [/деньг|прибыл|выручк|расход|финанс/, 'get_finance_summary'],
+      [/посещ|пропуск/, 'get_attendance_statistics'],
+      [/ученик|ребён|ребен|найди|найти/, 'get_students'],
     ];
     const names = want.filter(([re]) => re.test(q)).map(([, n]) => n);
-    const picked = (names.length ? names : ['center_snapshot']).slice(0, 2);
+    // only tools the data-access gate offered can be picked
+    const offered = new Set(r.tools.map((t) => t.name));
+    const picked = (names.length ? names : ['get_groups']).filter((n) => offered.has(n)).slice(0, 2);
     const parts: string[] = [];
     for (const name of picked) {
       const tool = r.tools.find((t) => t.name === name);
       if (!tool) continue;
+      const name0 =
+        q
+          .replace(/найди|найти|ученик[а-я]*|ребён[а-я]*|ребен[а-я]*|[?.,!]/g, ' ')
+          .trim()
+          .split(/\s+/)[0] ?? '';
       const input: Record<string, unknown> =
-        name === 'find_students'
-          ? { query: q.replace(/найди|найти|ученик[а-я]*|ребён[а-я]*|ребен[а-я]*|[?.,!]/g, ' ').trim().split(/\s+/)[0] ?? '' }
-          : name === 'methodology_lesson'
-            ? { number: Number(/урок\s*(\d+)/.exec(q)?.[1] ?? 1) }
+        name === 'get_students' && name0.length >= 2
+          ? { query: name0 }
+          : name === 'get_methodology' && /урок\s*\d+/.test(q)
+            ? { number: Number(/урок\s*(\d+)/.exec(q)?.[1]) }
             : {};
       const parsed = tool.input.safeParse(input);
       parts.push(parsed.success ? await safeRun(tool, parsed.data) : `(${name}: не хватает данных для демо)`);

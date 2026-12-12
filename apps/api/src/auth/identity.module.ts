@@ -3,7 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { loadEnv } from '../config/env';
 import { AdminLimitService } from '../users/admin-limit.service';
-import { User } from '../users/user.entity';
+import { User, UserBranch } from '../users/user.entity';
 import { UsersController } from '../users/users.controller';
 import { UsersService } from '../users/users.service';
 import { AuthController } from './auth.controller';
@@ -20,7 +20,7 @@ import { TelegramController, TelegramService } from './telegram';
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, RefreshToken, UserInvite, OtpCode, Lead]),
+    TypeOrmModule.forFeature([User, UserBranch, RefreshToken, UserInvite, OtpCode, Lead]),
     JwtModule.registerAsync({
       global: true,
       useFactory: () => {

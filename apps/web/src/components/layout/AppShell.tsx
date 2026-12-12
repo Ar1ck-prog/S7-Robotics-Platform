@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, SheetContent } from '@/components/ui/overlay';
 import { Avatar } from '@/components/ui/surface';
 import { api } from '@/lib/api';
-import { useAuth, useUser } from '@/lib/auth';
+import { isAdminRole, useAuth, useUser } from '@/lib/auth';
 import { setBranchId, useBranchId } from '@/lib/branch';
 import { InstallMenuItem, IosInstallDialog } from './InstallApp';
 import { useBranches } from '@/lib/queries';
@@ -21,7 +21,6 @@ import { allItems, MOBILE_TABS, NAV, type NavItem } from './nav';
 import { tr } from '@/lib/i18n';
 
 interface Counters {
-  chats: number;
   tasks: number;
   notifications: number;
 }
@@ -183,11 +182,11 @@ function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
           className="group relative ml-1 hidden h-10 max-w-md flex-1 items-center gap-2 rounded-xl border border-line bg-surface pl-3 pr-2 text-left text-sm text-fg-subtle shadow-xs transition-colors hover:border-line-strong md:flex"
         >
           <Search className="size-4 shrink-0" aria-hidden />
-          <span className="flex-1 truncate">{user.role === 'ADMIN' ? tr('Поиск ученика, раздела, действия…') : tr('Поиск раздела или действия…')}</span>
+          <span className="flex-1 truncate">{isAdminRole(user.role) ? tr('Поиск ученика, раздела, действия…') : tr('Поиск раздела или действия…')}</span>
           <kbd className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 text-[11px] font-semibold">{PALETTE_SHORTCUT}</kbd>
         </button>
         <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
-          {user.role === 'ADMIN' && <BranchSwitcher />}
+          {isAdminRole(user.role) && <BranchSwitcher />}
           <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setPaletteOpen(true)} aria-label={tr('Поиск и команды')}>
             <Search className="size-5" />
           </Button>

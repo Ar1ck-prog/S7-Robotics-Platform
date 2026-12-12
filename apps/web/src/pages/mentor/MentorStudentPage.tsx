@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CalendarDays, MessageCircle, MessageSquareText, Phone, School } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { ArrowLeft, CalendarDays, MessageSquareText, Phone, School } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/data';
 import { Avatar, Badge, Card, CardBody, CardHeader, Skeleton } from '@/components/ui/surface';
@@ -79,9 +79,9 @@ export default function MentorStudentPage() {
             <CardBody className="grid gap-2.5">
               {s.enrollments.length ? (
                 s.enrollments.map((e) => (
-                  <div key={e.id} className="flex items-center gap-3 rounded-xl border border-line p-3">
+                  <div key={e.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-line p-3">
                     <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: e.group.course.color }} />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{e.group.name}</div>
                       <div className="text-[13px] text-fg-subtle">
                         {scheduleLabel(e.group.schedule)} {tr('· с')} {date(e.startDate, 'd MMM yyyy')}
@@ -99,7 +99,7 @@ export default function MentorStudentPage() {
             <CardHeader title={tr('Родители')} />
             <CardBody className="grid gap-2.5">
               {s.parents.map((p) => (
-                <div key={p.id} className="flex items-center gap-3 rounded-xl border border-line p-3">
+                <div key={p.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-line p-3">
                   <Avatar name={p.parent.fullName} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-semibold">{p.parent.fullName}</div>
@@ -107,11 +107,6 @@ export default function MentorStudentPage() {
                       {RELATION[p.relation]} · {phone(p.parent.phone)}
                     </div>
                   </div>
-                  <Button variant="soft" size="icon-sm" asChild aria-label={tr('Написать: {0}', p.parent.fullName)}>
-                    <Link to={`/mentor/chats?parent=${p.parentId}&child=${s.id}`}>
-                      <MessageCircle />
-                    </Link>
-                  </Button>
                   <Button variant="soft" size="icon-sm" asChild aria-label={tr('Позвонить: {0}', p.parent.fullName)}>
                     <a href={`tel:${p.parent.phone}`}>
                       <Phone />

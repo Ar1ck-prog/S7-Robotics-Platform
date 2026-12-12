@@ -257,7 +257,6 @@ export default function SettingsPage() {
             <Field label={tr('до')}>
               <Input type="time" value={v<string>('notifications.quietTo')} onChange={(e) => set('notifications.quietTo')(e.target.value)} />
             </Field>
-            <Num label={tr('Вложения в чате до, МБ')} value={v('chat.maxAttachmentMb')} onChange={set('chat.maxAttachmentMb')} min={1} />
             <Field label={tr('Категории расходов')} className="sm:col-span-2">
               <Chips value={v<string[]>('expenses.categories')} onChange={set('expenses.categories')} placeholder={tr('Новая категория')} />
             </Field>

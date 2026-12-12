@@ -3,7 +3,11 @@ import PDFDocument from 'pdfkit';
 
 const REGULAR = [
   process.env.PDF_FONT,
-  '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+  '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', // Debian/Ubuntu, Docker image
+  '/usr/share/fonts/TTF/DejaVuSans.ttf', // Arch
+  '/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf', // Fedora
+  '/usr/share/fonts/noto/NotoSans-Regular.ttf', // Arch noto-fonts
+  '/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf', // Debian fonts-noto-core
   'C:/Windows/Fonts/arial.ttf',
   '/System/Library/Fonts/Supplemental/Arial.ttf',
   '/Library/Fonts/Arial.ttf',
@@ -11,12 +15,16 @@ const REGULAR = [
 const BOLD = [
   process.env.PDF_FONT_BOLD,
   '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+  '/usr/share/fonts/TTF/DejaVuSans-Bold.ttf',
+  '/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf',
+  '/usr/share/fonts/noto/NotoSans-Bold.ttf',
+  '/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf',
   'C:/Windows/Fonts/arialbd.ttf',
   '/System/Library/Fonts/Supplemental/Arial Bold.ttf',
   '/Library/Fonts/Arial Bold.ttf',
 ];
 
-/** Cyrillic needs a real TTF: DejaVu in Docker (fonts-dejavu-core), Arial on Windows/macOS, or PDF_FONT in .env. */
+/** Cyrillic + Kazakh need a real TTF: DejaVu in Docker (fonts-dejavu-core), DejaVu/Noto on Linux, Arial on Windows/macOS, or PDF_FONT in .env. */
 function font(list: (string | undefined)[]) {
   const f = list.find((p) => p && existsSync(p));
   if (!f) throw new Error('Не найден шрифт с кириллицей для PDF (укажите PDF_FONT в .env)');

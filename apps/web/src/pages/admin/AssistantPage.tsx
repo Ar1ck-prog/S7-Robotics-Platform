@@ -15,9 +15,18 @@ interface Turn {
   role: 'user' | 'assistant';
   content: string;
   tools?: string[];
+  /** tool calls the access gate refused (settings or security ceiling) */
+  blocked?: { tool: string; reason: string | null }[];
 }
 
 const TOOL_LABEL: Record<string, string> = {
+  get_students: tr('Ученики'),
+  get_groups: tr('Группы'),
+  get_schedule: tr('Расписание'),
+  get_debts: tr('Долги'),
+  get_leads: tr('Заявки'),
+  get_finance_summary: tr('Финансы'),
+  get_methodology: tr('Методика'),
   center_snapshot: tr('Сводка центра'),
   find_students: tr('Ученики'),
   groups: tr('Группы'),
@@ -26,14 +35,12 @@ const TOOL_LABEL: Record<string, string> = {
   leads: tr('Заявки'),
   finance_month: tr('Деньги за месяц'),
   methodology_lesson: tr('Методика'),
-  inventory: tr('Инвентарь'),
 };
 
 const SUGGESTIONS = [
   tr('Кто должен за этот месяц?'),
   tr('Какие группы недобраны и где есть места?'),
   tr('Что у нас завтра по расписанию?'),
-  tr('Хватает ли наборов и что в ремонте?'),
   tr('Сколько заработали и потратили в этом месяце?'),
   tr('Какие заявки ждут ответа?'),
   tr('Что проходим на уроке 5?'),
@@ -81,11 +88,11 @@ export default function AssistantPage() {
       setError(null);
       setBusy(true);
       try {
-        const r = await api<{ text: string; toolsUsed: string[] }>('/ai/assistant', {
+        const r = await api<{ text: string; toolsUsed: string[]; blocked?: { tool: string; reason: string | null }[] }>('/ai/assistant', {
           method: 'POST',
           body: { messages: next.slice(-20).map(({ role, content }) => ({ role, content })), lang: getLang() },
         });
-        setTurns((t) => [...t, { role: 'assistant', content: r.text, tools: r.toolsUsed }]);
+        setTurns((t) => [...t, { role: 'assistant', content: r.text, tools: r.toolsUsed, blocked: r.blocked?.length ? r.blocked : undefined }]);
       } catch (e) {
         setError(e instanceof ApiError ? e.message : tr('ИИ сейчас недоступен'));
       } finally {
@@ -190,10 +197,17 @@ export default function AssistantPage() {
                   </span>
                   <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-line bg-surface px-4 py-3 shadow-xs">
                     <AiMarkdown text={t.content} />
+                    {!!t.blocked?.length && (
+                      <p role="status" className="mt-3 rounded-lg bg-warning-soft px-2.5 py-1.5 text-xs text-fg">
+                        <TriangleAlert className="mr-1 inline size-3.5 text-warning" aria-hidden />
+                        {tr('Доступ к части данных закрыт настройками «Доступ к данным»:')}{' '}
+                        {t.blocked.map((b) => (b.reason ? `${b.tool} (${b.reason})` : b.tool)).join(', ')}
+                      </p>
+                    )}
                     {!!t.tools?.length && (
                       <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5 text-xs text-fg-subtle">
                         {tr('Смотрел:')}
-                        {t.tools.map((n) => (
+                        {[...new Set(t.tools)].map((n) => (
                           <span key={n} className="rounded-full bg-surface-2 px-2 py-0.5 font-medium text-fg-muted">
                             {TOOL_LABEL[n] ?? n}
                           </span>

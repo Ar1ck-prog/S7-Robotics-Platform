@@ -23,7 +23,7 @@ class FakeAi extends AiEngine {
   async agent(r: AgentRequest): Promise<AgentResult> {
     const out: string[] = [];
     for (const t of r.tools) {
-      const input = t.name === 'find_students' ? { query: 'Али' } : t.name === 'methodology_lesson' ? { number: 1 } : {};
+      const input = {};
       out.push(`## ${t.name}\n${await t.run(t.input.parse(input))}`);
     }
     this.toolOutput = out.join('\n');
@@ -85,7 +85,12 @@ describe('AI studio and assistant (e2e, fake model)', () => {
   it('program outline: preview, then apply fills placeholders and keeps lessons written by hand', async () => {
     const r = await ctx.http().post(`/api/ai/methodology/programs/${programId}/outline`).set(c.admin.auth).send({ count: 4, startNumber: 1 }).expect(201);
     expect(r.body.lessons.map((l: { number: number }) => l.number)).toEqual([1, 2, 3, 4]);
-    const applied = await ctx.http().post(`/api/ai/methodology/programs/${programId}/outline/apply`).set(c.admin.auth).send({ lessons: r.body.lessons }).expect(201);
+    const applied = await ctx
+      .http()
+      .post(`/api/ai/methodology/programs/${programId}/outline/apply`)
+      .set(c.admin.auth)
+      .send({ lessons: r.body.lessons })
+      .expect(201);
     expect(applied.body).toEqual({ created: 1, updated: 2, kept: 1 });
     const full = await ctx.http().get(`/api/programs/${programId}`).set(c.admin.auth).expect(200);
     const byNumber = Object.fromEntries(full.body.lessons.map((l: { number: number; topic: string }) => [l.number, l.topic]));
@@ -103,7 +108,12 @@ describe('AI studio and assistant (e2e, fake model)', () => {
   });
 
   it('contract template: only known placeholders pass, unknown ones are flagged; review returns issues', async () => {
-    const t = await ctx.http().post('/api/ai/contracts/template').set(c.admin.auth).send({ instructions: 'Договор на учебный год с оплатой помесячно' }).expect(201);
+    const t = await ctx
+      .http()
+      .post('/api/ai/contracts/template')
+      .set(c.admin.auth)
+      .send({ instructions: 'Договор на учебный год с оплатой помесячно' })
+      .expect(201);
     expect(t.body.body).toContain('{{contract.number}}');
     expect(t.body.unknownPlaceholders).toEqual(['student.iin']);
     expect(ai.last.prompt).toContain('{{price.final}}');
@@ -112,31 +122,60 @@ describe('AI studio and assistant (e2e, fake model)', () => {
     expect(r.body.unknownPlaceholders).toEqual(['student.iin']);
   });
 
-  it('assistant: every tool reads live data with first names only, the question is audited', async () => {
-    await ctx.http().post('/api/inventory').set(c.admin.auth).send({ name: 'LEGO WeDo 2.0', code: 'WD-01', branchId: c.branch.id, condition: 'repair' }).expect(201);
+  it('assistant: tools go through the data-access gate; default admin profile reads first names only, no parents', async () => {
+    await ctx
+      .http()
+      .send({ allowedTools: ['get_students', 'get_groups', 'get_methodology', 'get_parents'], maxToolCalls: 8 })
+      .expect((res) => {
+        if (res.status !== 200) throw new Error(`${res.status} ${JSON.stringify(res.body)}`);
+      });
     const r = await ctx
       .http()
       .post('/api/ai/assistant')
       .set(c.admin.auth)
       .send({ messages: [{ role: 'user', content: 'Как дела в центре?' }], lang: 'ru' })
       .expect(201);
-    expect(r.body).toEqual({ text: 'Готово', toolsUsed: expect.arrayContaining(['center_snapshot', 'find_students', 'inventory']) });
-    expect(ai.toolNames).toHaveLength(9);
+    expect(r.body).toMatchObject({
+      text: 'Готово',
+      profile: 'internal_admin',
+      toolsUsed: expect.arrayContaining(['get_students', 'get_groups']),
+    });
+    // parents are «no access» by default for the admin AI: the tool is not even offered
+    expect(ai.toolNames).not.toContain('get_parents');
+    expect(r.body.blocked).toEqual([]);
     const out = ai.toolOutput;
     expect(out).toContain('Алихан');
-    expect(out).toContain(`/admin/students/${c.studentA.id}`);
     expect(out).toContain(c.groupA.name);
-    expect(out).toContain('LEGO WeDo 2.0 WD-01');
-    expect(out).toContain('урок 1 «Улитка-фонарик»');
+    expect(out).toContain('LEGO WeDo 2.0');
     expect(out).not.toContain('Жумабаев');
     expect(out).not.toMatch(/\+7\d{10}/);
     const audit = await ctx.ds.query(`SELECT data FROM audit_logs WHERE action = 'ai.assistant'`);
     expect(audit[0].data.question).toBe('Как дела в центре?');
-    await ctx.http().post('/api/ai/assistant').set(c.mentorA.auth).send({ messages: [{ role: 'user', content: 'x' }] }).expect(403);
+    const log = await ctx.ds.query(`SELECT tool, allowed FROM ai_data_access_log WHERE source = 'chat' AND tool <> '__request__'`);
+    expect(log.length).toBe(ai.toolNames.length);
+    expect(log.every((x: { allowed: boolean }) => x.allowed)).toBe(true);
+    await ctx
+      .http()
+      .post('/api/ai/assistant')
+      .set(c.mentorA.auth)
+      .send({ messages: [{ role: 'user', content: 'x' }] })
+      .expect(403);
+
+    // the per-request tool-call limit applies to every profile
+    await ctx.http().put('/api/ai-admin/data-access/internal_admin/settings').set(c.admin.auth).send({ maxToolCalls: 2 }).expect(200);
+    const limited = await ctx
+      .http()
+      .post('/api/ai/assistant')
+      .set(c.admin.auth)
+      .send({ messages: [{ role: 'user', content: 'ещё' }] })
+      .expect(201);
+    expect(limited.body.calls.filter((x: { allowed: boolean }) => x.allowed)).toHaveLength(2);
+    expect(limited.body.blocked.every((x: { reason: string }) => x.reason === 'лимит вызовов инструментов')).toBe(true);
+    await ctx.http().put('/api/ai-admin/data-access/internal_admin/settings').set(c.admin.auth).send({ allowedTools: null, maxToolCalls: 8 }).expect(200);
   });
 
   it('parent digest: only for the own child, built from sent reports, first name only', async () => {
-    const d = new Date(Date.now() - 2 * 3600_000);
+    const d = new Date(); // Keep the lesson on the enrolment's current centre-local day; this test can run after midnight.
     d.setUTCMinutes(0, 0, 0);
     const lesson = (
       await ctx

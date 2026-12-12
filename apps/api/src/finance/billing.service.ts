@@ -4,6 +4,7 @@ import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { Actor, SYSTEM_ACTOR } from '../common/actor';
 import { todayLocal } from '../common/time';
+import { normalizePhone } from '../common/phone';
 import { loadEnv } from '../config/env';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
@@ -243,12 +244,13 @@ export class BillingService {
     return `SELECT i.id, i.contract_id AS "contractId", i.period::text AS period, i.amount::bigint::float8 AS amount, i.paid_amount::float8 AS "paidAmount",
                    i.due_date::text AS "dueDate", i.status, i.breakdown, i.created_at AS "createdAt",
                    i.student_id AS "studentId", s.full_name AS "studentName", i.parent_id AS "parentId", p.full_name AS "parentName", p.phone AS "parentPhone",
-                   c.number AS "contractNumber"
+                   c.number AS "contractNumber", b.id AS "branchId", b.name AS "branchName"
               FROM invoices i JOIN students s ON s.id = i.student_id JOIN users p ON p.id = i.parent_id JOIN contracts c ON c.id = i.contract_id
+              LEFT JOIN branches b ON b.id = s.branch_id
              WHERE i.deleted_at IS NULL AND ${where}`;
   }
 
-  async list(q: { period?: string; status?: InvoiceStatus; q?: string; parentId?: string; studentId?: string }) {
+  async list(q: { period?: string; status?: InvoiceStatus; q?: string; parentId?: string; studentId?: string; branchId?: string }) {
     const params: unknown[] = [];
     const cond: string[] = ['TRUE'];
     const add = (sql: string, v: unknown) => {
@@ -260,6 +262,7 @@ export class BillingService {
     else if (q.status) add('i.status = ?', q.status);
     if (q.parentId) add('i.parent_id = ?', q.parentId);
     if (q.studentId) add('i.student_id = ?', q.studentId);
+    if (q.branchId) add('s.branch_id = ?', q.branchId);
     if (q.q?.trim()) {
       params.push(`%${q.q.trim()}%`);
       const n = params.length;
@@ -278,6 +281,37 @@ export class BillingService {
       { billed: 0, paid: 0, debt: 0, overdue: 0 },
     );
     return { items, summary };
+  }
+
+  /** Open invoices of a CRM parent. This never calls Kaspi or exposes data outside the admin session. */
+  async paymentCandidates(phone: string) {
+    const normalized = normalizePhone(phone);
+    if (!normalized) throw new BadRequestException('Укажите корректный номер телефона Казахстана');
+    const items = await this.ds
+      .createQueryBuilder()
+      .select('i.id', 'invoiceId')
+      .addSelect('i.student_id', 'studentId')
+      .addSelect('s.full_name', 'studentName')
+      .addSelect('i.parent_id', 'parentId')
+      .addSelect('p.full_name', 'parentName')
+      .addSelect('p.phone', 'parentPhone')
+      .addSelect('i.period::text', 'period')
+      .addSelect('i.amount::float8', 'amount')
+      .addSelect('i.paid_amount::float8', 'paidAmount')
+      .addSelect('(i.amount - i.paid_amount)::float8', 'balance')
+      .addSelect('i.due_date::text', 'dueDate')
+      .addSelect('i.status', 'status')
+      .from(Invoice, 'i')
+      .innerJoin('users', 'p', 'p.id = i.parent_id')
+      .innerJoin('students', 's', 's.id = i.student_id')
+      .where('p.phone = :phone', { phone: normalized })
+      .andWhere('i.deleted_at IS NULL')
+      .andWhere('i.status <> :cancelled', { cancelled: InvoiceStatus.CANCELLED })
+      .andWhere('i.paid_amount < i.amount')
+      .orderBy('i.due_date', 'ASC')
+      .addOrderBy('s.full_name', 'ASC')
+      .getRawMany();
+    return items.map((i) => ({ ...i, amount: Number(i.amount), paidAmount: Number(i.paidAmount), balance: Number(i.balance) }));
   }
 
   async get(actor: Actor, id: string) {
@@ -348,12 +382,26 @@ export class BillingService {
     return { ...inv, paidAmount: paid, status };
   }
 
+  private async kaspiComment(m: EntityManager, studentId: string, note?: string) {
+    const student = await m
+      .createQueryBuilder()
+      .select('s.full_name', 'fullName')
+      .from('students', 's')
+      .where('s.id = :studentId', { studentId })
+
+      .getRawOne<{ fullName: string }>();
+    const label = student?.fullName ? `Ученик: ${student.fullName}` : 'Оплата Kaspi';
+    return [label, note?.trim()].filter(Boolean).join(' · ').slice(0, 500);
+  }
+
   async addPayment(actor: Actor, invoiceId: string, dto: { amount: number; method: string; paidAt?: string; comment?: string }) {
     if (!Number.isInteger(dto.amount) || dto.amount <= 0) throw new BadRequestException('Сумма должна быть больше нуля');
     const inv = await this.ds.transaction(async (m) => {
       const inv = await m.getRepository(Invoice).findOne({ where: { id: invoiceId }, lock: { mode: 'pessimistic_write' } });
       if (!inv) throw new NotFoundException('Начисление не найдено');
       if (inv.status === InvoiceStatus.CANCELLED) throw new BadRequestException('Начисление отменено');
+      const comment = dto.method === 'Kaspi-перевод' ? await this.kaspiComment(m, inv.studentId, dto.comment) : (dto.comment ?? null);
+
       const p = await m.getRepository(Payment).save(
         m.getRepository(Payment).create({
           invoiceId,
@@ -361,7 +409,7 @@ export class BillingService {
           amount: dto.amount,
           method: dto.method,
           paidAt: dto.paidAt ?? todayLocal(),
-          comment: dto.comment ?? null,
+          comment,
           createdById: actor.id,
         }),
       );
@@ -381,6 +429,30 @@ export class BillingService {
     return this.get(actor, invoiceId);
   }
 
+  /** Records the same per-student amount for selected invoices atomically. */
+  async addBulkPayments(actor: Actor, dto: { invoiceIds: string[]; amount: number; method: string; paidAt?: string; comment?: string }) {
+    if (!Array.isArray(dto.invoiceIds) || dto.invoiceIds.length === 0) throw new BadRequestException('Выберите хотя бы одного ученика');
+    if (!Number.isInteger(dto.amount) || dto.amount <= 0) throw new BadRequestException('Сумма должна быть больше нуля');
+    const ids = [...new Set(dto.invoiceIds)];
+    const result = await this.ds.transaction(async (m) => {
+      const saved: { invoiceId: string; amount: number; parentId: string; status: InvoiceStatus }[] = [];
+      for (const invoiceId of ids) {
+        const inv = await m.getRepository(Invoice).findOne({ where: { id: invoiceId }, lock: { mode: 'pessimistic_write' } });
+        if (!inv) throw new NotFoundException('Одно из начислений не найдено');
+        if (inv.status === InvoiceStatus.CANCELLED) throw new BadRequestException('Нельзя оплатить отменённое начисление');
+        const balance = Math.max(0, Number(inv.amount) - Number(inv.paidAmount));
+        if (dto.amount > balance) throw new BadRequestException('Сумма превышает остаток по одному из начислений');
+        const comment = dto.method === 'Kaspi-перевод' ? await this.kaspiComment(m, inv.studentId, dto.comment) : (dto.comment ?? null);
+        const p = await m.getRepository(Payment).save(m.getRepository(Payment).create({ invoiceId, parentId: inv.parentId, amount: dto.amount, method: dto.method, paidAt: dto.paidAt ?? todayLocal(), comment, createdById: actor.id }));
+        const refreshed = await this.refresh(m, invoiceId);
+        await this.audit.log(actor, 'payment.create', 'invoice', invoiceId, { paymentId: p.id, amount: dto.amount, method: dto.method, bulk: true }, m);
+        saved.push({ invoiceId, amount: dto.amount, parentId: inv.parentId, status: refreshed.status });
+      }
+      return saved;
+    });
+    for (const item of result) await this.notifications.notify([item.parentId], { type: 'payment.received', title: 'Оплата получена: ' + fmtMoney(item.amount), body: item.status === InvoiceStatus.PAID ? 'Начисление оплачено полностью. Спасибо!' : 'Оплата внесена. Остаток указан в кабинете.', link: '/parent/payments', data: { invoiceId: item.invoiceId } });
+    return { processed: result.length, total: result.reduce((sum, x) => sum + x.amount, 0) };
+  }
   async removePayment(actor: Actor, paymentId: string) {
     const p = await this.ds.getRepository(Payment).findOne({ where: { id: paymentId } });
     if (!p) throw new NotFoundException('Оплата не найдена');

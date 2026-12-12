@@ -2,7 +2,6 @@ import { CalendarX2, ChevronLeft, ChevronRight, Clock, MapPin, Repeat2 } from 'l
 import * as React from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { AttendanceSection } from '@/components/lesson/AttendanceSection';
-import { ReportProblemButton } from '@/components/inventory/ReportProblemButton';
 import { FeedbackSection } from '@/components/lesson/FeedbackSection';
 import { MethodologySection } from '@/components/lesson/MethodologySection';
 import { Button } from '@/components/ui/button';
@@ -152,11 +151,6 @@ function Lesson({ lessonId, base }: { lessonId: string; base: string }) {
           </div>
         </div>
 
-        {base.startsWith('/mentor') && (
-          <div className="mt-3">
-            <ReportProblemButton groupId={group.id} variant="ghost" className="-ml-3" />
-          </div>
-        )}
 
         {siblings.length > 1 && (
           <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" aria-label={tr('Другие занятия этого дня')}>

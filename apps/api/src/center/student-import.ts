@@ -117,8 +117,13 @@ export function parseStudentsCsv(text: string): StudentRow[] {
 }
 
 export interface ImportOptions {
-  /** start of enrollments and contracts; default the 1st of the current month */
+  /**
+   * Real start of enrollments and contracts (YYYY-MM-DD). Required for a real run: the importer never makes up a date.
+   * A dry run may omit it.
+   */
   startDate?: string;
+  /** Raise a group's capacity to the number of enrolled children. Off by default: capacity is the administrator's decision. */
+  raiseCapacity?: boolean;
   /** compute everything, write nothing */
   dryRun?: boolean;
   actorName?: string;
@@ -132,8 +137,27 @@ export interface ImportReport {
   createdGroups: string[];
   createdTariffs: string[];
   capacityRaised: string[];
+  /** groups that hold more children than their capacity after the import (not changed unless raiseCapacity) */
+  overCapacity: string[];
   warnings: string[];
+  /** one line per child that would be / was created, for the dry-run review; phones are masked */
+  planned: PlannedRow[];
 }
+
+export interface PlannedRow {
+  line: number;
+  fullName: string;
+  group: string;
+  /** «•••• 3824» or null */
+  phone: string | null;
+  /** another child in this import or an existing parent account uses the same phone */
+  sharedParent: boolean;
+  price: number | null;
+  paymentDay: number | null;
+  contract: boolean;
+}
+
+const maskPhone = (p: string | null) => (p ? `•••• ${p.slice(-4)}` : null);
 
 class DryRun extends Error {}
 
@@ -143,11 +167,14 @@ class DryRun extends Error {}
  * or the admin presses «Начислить» in Оплаты. Safe to run again: a child already in that group is skipped.
  */
 export async function importStudents(ds: DataSource, rows: StudentRow[], o: ImportOptions = {}): Promise<ImportReport> {
-  const start = o.startDate ?? `${todayLocal().slice(0, 8)}01`;
-  const report: ImportReport = { students: 0, parents: 0, contracts: 0, skipped: [], createdGroups: [], createdTariffs: [], capacityRaised: [], warnings: [] };
+  if (o.startDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(o.startDate)) throw new Error('Дата начала: YYYY-MM-DD');
+  if (!o.startDate && !o.dryRun) throw new Error('Укажите реальную дату начала обучения (--start YYYY-MM-DD): импорт не придумывает даты');
+  // a dry run without a date still has to fill the NOT NULL columns inside the rolled-back transaction
+  const start = o.startDate ?? todayLocal();
+  const report: ImportReport = { students: 0, parents: 0, contracts: 0, skipped: [], createdGroups: [], createdTariffs: [], capacityRaised: [], overCapacity: [], warnings: [], planned: [] };
   try {
     await ds.transaction(async (m) => {
-      await run(m, rows, start, report);
+      await run(m, rows, start, report, !!o.raiseCapacity);
       await m.insert(AuditLog, {
         actorId: null,
         actorName: o.actorName ?? 'db:import-students',
@@ -164,7 +191,7 @@ export async function importStudents(ds: DataSource, rows: StudentRow[], o: Impo
   return report;
 }
 
-async function run(m: EntityManager, rows: StudentRow[], start: string, report: ImportReport) {
+async function run(m: EntityManager, rows: StudentRow[], start: string, report: ImportReport, raiseCapacity: boolean) {
   const courses = await m.find(Course, { order: { createdAt: 'ASC' } });
   const groups = await m.find(Group, { order: { createdAt: 'ASC' } });
   const firstBranch = (await m.find(Branch, { where: { isActive: true }, order: { createdAt: 'ASC' }, take: 1 }))[0];
@@ -177,7 +204,12 @@ async function run(m: EntityManager, rows: StudentRow[], start: string, report: 
 
   const courseFor = (p: string) => {
     const k = p.trim().toLowerCase();
-    return courses.find((c) => c.level?.toLowerCase() === k) ?? courses.find((c) => c.name.toLowerCase() === k) ?? courses.find((c) => c.name.toLowerCase().includes(k));
+    // a one-letter key («A», «B») must match the level or the whole name: «b» is inside many course names
+    return (
+      courses.find((c) => c.level?.toLowerCase() === k) ??
+      courses.find((c) => c.name.toLowerCase() === k) ??
+      (k.length >= 3 ? courses.find((c) => c.name.toLowerCase().includes(k)) : undefined)
+    );
   };
   const groupFor = async (course: Course, name: string) => {
     const k = name.trim().toLowerCase();
@@ -239,6 +271,22 @@ async function run(m: EntityManager, rows: StudentRow[], start: string, report: 
     }
 
     const phone = normalizePhone(row.phone);
+    // the same child of the same family in another group (moved, or the sheet changed the group): never a second card
+    if (phone) {
+      const elsewhere = await m.query(
+        `SELECT g.name FROM students s
+           JOIN parent_students ps ON ps.student_id = s.id AND ps.deleted_at IS NULL
+           JOIN users u ON u.id = ps.parent_id AND u.phone = $2
+           LEFT JOIN group_enrollments e ON e.student_id = s.id AND e.end_date IS NULL AND e.deleted_at IS NULL
+           LEFT JOIN groups g ON g.id = e.group_id
+          WHERE s.deleted_at IS NULL AND lower(s.full_name) = lower($1) LIMIT 1`,
+        [row.fullName, phone],
+      );
+      if (elsewhere.length) {
+        report.skipped.push(`${row.fullName} — уже есть у этого родителя${elsewhere[0].name ? ` (группа ${elsewhere[0].name})` : ''}; перевод между группами делайте в карточке`);
+        continue;
+      }
+    }
     if (row.phone && !phone) report.warnings.push(`${where}: телефон «${row.phone}» не похож на казахстанский номер — родитель не создан`);
     const student = await m.save(
       m.create(Student, { fullName: row.fullName, status: StudentStatus.ACTIVE, notes: phone ? null : 'В таблице не было телефона родителя — добавьте родителя в карточке' }),
@@ -248,6 +296,7 @@ async function run(m: EntityManager, rows: StudentRow[], start: string, report: 
 
     if (!phone) {
       if (!row.phone) report.warnings.push(`${where}: нет телефона — ребёнок без родителя и договора`);
+      report.planned.push({ line: row.line, fullName: row.fullName, group: group.name, phone: null, sharedParent: false, price: row.price, paymentDay: row.paymentDay, contract: false });
       continue;
     }
     let family = parentsByPhone.get(phone);
@@ -255,15 +304,20 @@ async function run(m: EntityManager, rows: StudentRow[], start: string, report: 
       const existing = await m.findOne(User, { where: { phone } });
       if (existing && existing.role !== Role.PARENT) {
         report.warnings.push(`${where}: номер принадлежит сотруднику (${existing.fullName}) — родитель не привязан`);
+        report.planned.push({ line: row.line, fullName: row.fullName, group: group.name, phone: maskPhone(phone), sharedParent: false, price: row.price, paymentDay: row.paymentDay, contract: false });
         continue;
       }
       const user =
         existing ?? (await m.save(m.create(User, { role: Role.PARENT, fullName: `Родитель · ${row.fullName}`, phone, status: UserStatus.INVITED })));
       family = { user, created: !existing, children: [] };
+      if (existing) report.warnings.push(`${where}: родитель с этим номером уже есть в CRM — ребёнок добавлен к нему`);
       parentsByPhone.set(phone, family);
       if (!existing) report.parents++;
     }
     family.children.push(row.fullName);
+    const planned: PlannedRow = { line: row.line, fullName: row.fullName, group: group.name, phone: maskPhone(phone), sharedParent: family.children.length > 1 || !family.created, price: row.price, paymentDay: row.paymentDay, contract: false };
+    report.planned.push(planned);
+    if (family.children.length === 2) for (const p of report.planned) if (p.phone === planned.phone) p.sharedParent = true;
     const isPrimary = !(await m.exists(ParentStudent, { where: { studentId: student.id } }));
     await m.save(m.create(ParentStudent, { parentId: family.user.id, studentId: student.id, relation: Relation.OTHER, isPrimary }));
 
@@ -272,7 +326,10 @@ async function run(m: EntityManager, rows: StudentRow[], start: string, report: 
       continue;
     }
     const tariff = await tariffFor(course, row.price);
-    const notes = [row.note, row.paidFor && `оплачено: ${row.paidFor}`, row.used && `использовано: ${row.used}`].filter(Boolean).join('; ');
+    // «Когда оплачен» is copied as text only: it is not a payment and creates none
+    const notes = [row.note, row.paidFor && `«Когда оплачен» в таблице: ${row.paidFor} (не подтверждение оплаты)`, row.used && `«Использовано» в таблице: ${row.used}`]
+      .filter(Boolean)
+      .join('; ');
     seq++;
     await m.save(
       m.create(Contract, {
@@ -288,15 +345,20 @@ async function run(m: EntityManager, rows: StudentRow[], start: string, report: 
       }),
     );
     report.contracts++;
+    planned.contract = true;
   }
 
-  // brothers and sisters share one parent account: «Родитель · Бек, Нұғман»
+  // brothers and sisters share one parent account: «Родитель · <ребёнок 1>, <ребёнок 2>»
   for (const f of parentsByPhone.values()) {
     if (f.created && f.children.length > 1) await m.update(User, f.user.id, { fullName: `Родитель · ${f.children.join(', ')}`.slice(0, 160) });
   }
   for (const g of touched) {
     const count = await m.count(GroupEnrollment, { where: { groupId: g.id, endDate: IsNull() } });
     if (count > g.capacity) {
+      if (!raiseCapacity) {
+        report.overCapacity.push(`${g.name}: ${count} детей при вместимости ${g.capacity} — вместимость не изменена, решите в «Группы»`);
+        continue;
+      }
       await m.update(Group, g.id, { capacity: count });
       report.capacityRaised.push(`${g.name}: ${g.capacity} → ${count}`);
     }

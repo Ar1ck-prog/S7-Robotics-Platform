@@ -40,9 +40,14 @@ export class StudentsService {
       .addSelect(['gm.id', 'gm.fullName']);
   }
 
-  async list(q: StudentQuery) {
+  async list(actor: Actor, q: StudentQuery) {
     const { skip, take, page, pageSize } = pageArgs(q);
     const qb = this.withRelations().orderBy('s.fullName', 'ASC').skip(skip).take(take);
+    if (this.access.isBranchAdmin(actor)) {
+      const branchIds = await this.access.branchIds(actor);
+      if (branchIds.length) qb.andWhere('EXISTS (SELECT 1 FROM group_enrollments bx JOIN groups bg ON bg.id=bx.group_id WHERE bx.student_id=s.id AND bx.deleted_at IS NULL AND (bx.end_date IS NULL OR bx.end_date >= now()::date) AND bg.branch_id IN (:...scopeBranchIds))', { scopeBranchIds: branchIds });
+      else qb.andWhere('1 = 0');
+    }
     if (q.status) qb.andWhere('s.status = :status', { status: q.status });
     if (q.groupId)
       qb.andWhere(
@@ -85,7 +90,7 @@ export class StudentsService {
         WHERE e.student_id = $1 AND e.deleted_at IS NULL ORDER BY e.start_date DESC`,
       [id],
     );
-    if (actor.role !== Role.ADMIN) {
+    if (!this.access.isGlobalAdmin(actor)) {
       // mentors and parents do not see internal notes
       return { ...s, notes: actor.role === Role.MENTOR ? s.notes : null, history };
     }
@@ -111,9 +116,13 @@ export class StudentsService {
   }
 
   async create(dto: CreateStudentDto, actor: Actor) {
+    let branchId: string | null = null;
+    if (actor.role === Role.BRANCH_ADMIN && !dto.groupId) throw new BadRequestException('Филиал определяется группой');
+    if (dto.groupId) { const group = await this.ds.getRepository('groups').findOne({ where: { id: dto.groupId } }); if (!group) throw new NotFoundException('Группа не найдена'); branchId = (group as any).branchId; if (!branchId) throw new BadRequestException('У группы не указан филиал'); this.access.assertBranch(actor, branchId); }
     const student = await this.students.save(
       this.students.create({
         fullName: dto.fullName.trim(),
+        branchId,
         birthDate: dto.birthDate ?? null,
         school: dto.school ?? null,
         notes: dto.notes ?? null,
@@ -134,6 +143,7 @@ export class StudentsService {
   async update(id: string, dto: UpdateStudentDto, actor: Actor) {
     const before = await this.students.findOne({ where: { id } });
     if (!before) throw new NotFoundException('Ученик не найден');
+    await this.access.assertStudent(actor, id);
     await this.students.update(id, dto);
     await this.audit.log(actor, 'student.update', 'student', id, { before, after: dto });
     return this.get(actor, id);
@@ -141,6 +151,7 @@ export class StudentsService {
 
   /** Removes the child: groups are left today and open contracts are terminated, so nothing is billed any more. */
   async remove(id: string, actor: Actor) {
+    await this.access.assertStudent(actor, id);
     const today = todayLocal();
     const closed = await this.ds.transaction(async (m) => {
       await m.softDelete(Student, id);
@@ -160,6 +171,7 @@ export class StudentsService {
   }
 
   async linkParent(studentId: string, dto: NewParentDto, actor: Actor) {
+    await this.access.assertStudent(actor, studentId);
     const { parent, invite } = await this.resolveParent(dto, actor);
     const exists = await this.links.findOne({ where: { studentId, parentId: parent.id } });
     if (exists) throw new ConflictException('Этот родитель уже привязан');
@@ -170,6 +182,7 @@ export class StudentsService {
   }
 
   async unlinkParent(studentId: string, parentId: string, actor: Actor) {
+    await this.access.assertStudent(actor, studentId);
     const link = await this.links.findOne({ where: { studentId, parentId } });
     if (!link) throw new NotFoundException('Связь не найдена');
     await this.links.softDelete(link.id);
@@ -186,10 +199,13 @@ export class StudentsService {
   }
 
   /** Family card: parent + children + groups (admin). */
-  async family(parentId: string) {
+  async family(parentId: string, actor: Actor) {
     const parent = await this.ds.getRepository(User).findOne({ where: { id: parentId } });
     if (!parent || parent.role !== Role.PARENT) throw new NotFoundException('Родитель не найден');
     const ids = await this.access.parentStudentIds(parentId);
+    if (actor.role === Role.BRANCH_ADMIN) {
+      for (const id of ids) await this.access.assertStudent(actor, id);
+    }
     const children = ids.length ? await this.withRelations().where('s.id IN (:...ids)', { ids }).getMany() : [];
     const coParents = ids.length
       ? await this.ds.query(

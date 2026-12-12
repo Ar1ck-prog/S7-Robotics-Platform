@@ -139,7 +139,6 @@ const SETTING_LABEL: Record<string, string> = {
   'notifications.quietFrom': tr('Тихие часы с'),
   'notifications.quietTo': tr('Тихие часы до'),
   'contracts.expiryReminderDays': tr('Предупреждение о конце договора'),
-  'chat.maxAttachmentMb': tr('Размер вложений в чате'),
   'feedback.templates': tr('Шаблоны фидбэка'),
   'tasks.dueSoonHours': tr('Задача «скоро срок»'),
   'expenses.categories': tr('Категории расходов'),

@@ -52,7 +52,7 @@ export const SETTINGS_DEFAULTS = {
   'payments.reminderDaysBefore': [3, 1] as number[],
   'payments.remindOnOverdue': true,
   'payments.methods': ['Наличные', 'Kaspi-перевод', 'Карта', 'Другое'] as string[],
-  'payments.instructions': 'Оплатить можно наличными на ресепшене или переводом Kaspi по номеру центра. В комментарии укажите ФИО ребёнка.',
+  'payments.instructions': 'Реквизиты и номер для перевода уточните у администрации.',
 
   'recalc.excusedAbsence': 'credit' as RecalcRule,
   /** Cancellation by the center is always credited; kept as a setting for transparency. */
@@ -63,27 +63,19 @@ export const SETTINGS_DEFAULTS = {
   'notifications.quietFrom': '22:00',
   'notifications.quietTo': '08:00',
   'contracts.expiryReminderDays': 14,
-  'chat.maxAttachmentMb': 10,
 
   'center.name': 'S7 Robotics',
   'center.requisites': {
-    legalName: 'ТОО «S7 Robotics»',
-    bin: '000000000000',
-    bank: 'АО «Kaspi Bank»',
-    iban: 'KZ00 0000 0000 0000 0000',
-    kaspiPhone: '+7 700 000 00 00',
-    address: 'г. Актау',
-    phone: '+7 700 000 00 00',
+    legalName: '',
+    bin: '',
+    bank: '',
+    iban: '',
+    kaspiPhone: '',
+    address: '',
+    phone: '',
   } as CenterRequisites,
 
-  'feedback.templates': [
-    'Сегодня отлично поработал(а) в команде.',
-    'Собрал(а) модель самостоятельно, без подсказок.',
-    'Стоит повторить дома тему урока.',
-    'Был(а) очень внимателен(на) и задавал(а) хорошие вопросы.',
-    'Немного отвлекался(ась), но к концу урока включился(ась).',
-    'Помогал(а) другим ребятам — молодец!',
-  ] as string[],
+  'feedback.templates': [] as string[],
   /** AI assistant: drafts of reports to parents, replies to enquiries, the dashboard briefing. Works only when the server has an API key. */
   'ai.enabled': true,
   /** Who gets which share of the net profit (shown to admins on the dashboard). Filled by `npm run db:center`. */

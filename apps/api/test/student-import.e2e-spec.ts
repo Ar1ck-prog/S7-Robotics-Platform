@@ -69,7 +69,9 @@ describe('Student sheet import (e2e)', () => {
 
     const vova = await ds.getRepository(Student).findOneByOrFail({ fullName: 'Тест Вова' });
     const contract = await ds.getRepository(Contract).findOneByOrFail({ studentId: vova.id });
-    expect(contract).toMatchObject({ status: ContractStatus.ACTIVE, paymentDay: 28, startDate: '2026-12-01', notes: 'Из таблицы: перерасчет; оплачено: Дек' });
+    expect(contract).toMatchObject({ status: ContractStatus.ACTIVE, paymentDay: 28, startDate: '2026-12-01', notes: 'Из таблицы: перерасчет; «Когда оплачен» в таблице: Дек (не подтверждение оплаты)' });
+    // «Когда оплачен» never becomes a payment
+    expect(Number((await ds.query(`SELECT count(*) AS n FROM payments`))[0].n)).toBe(0);
     expect((await ds.getRepository(Tariff).findOneByOrFail({ id: contract.tariffId })).price).toBe(2_100_000);
     // invoices are not issued by the import
     expect(Number((await ds.query(`SELECT count(*) AS n FROM invoices`))[0].n)).toBe(0);
@@ -82,11 +84,33 @@ describe('Student sheet import (e2e)', () => {
     const again = await importStudents(ds, rows, { startDate: '2026-12-01' });
     expect(again).toMatchObject({ students: 0, parents: 0, contracts: 0 });
     expect(again.skipped).toHaveLength(6);
+    // siblings are marked in the review, phones are masked
+    expect(r.planned.find((p) => p.fullName === 'Тест Аня')).toMatchObject({ sharedParent: true, phone: '•••• 1122', contract: true });
   });
 
-  it('raises a group capacity when the sheet has more children than places', async () => {
+  it('refuses a real run without a real start date and never invents one', async () => {
+    await expect(importStudents(ctx.ds, parseStudentsCsv(CSV))).rejects.toThrow(/дату начала/);
+  });
+
+  it('does not create a second card when the same child of the same parent appears in another group', async () => {
+    const moved = `ФИО ученика,Программа,Группа,Телефон,Дата оплаты,Стоимость\nТест Аня,A,A2,8 (701) 000 11 22,10,17000\n`;
+    const r = await importStudents(ctx.ds, parseStudentsCsv(moved), { startDate: '2026-12-01' });
+    expect(r.students).toBe(0);
+    expect(r.skipped.join()).toMatch(/Тест Аня — уже есть у этого родителя/);
+  });
+
+  it('a one-letter program never matches a course by a letter inside its name', async () => {
+    const r = await importStudents(ctx.ds, parseStudentsCsv(`ФИО ученика,Программа,Группа\nТест Зоя,O,O1\n`), { startDate: '2026-12-01', dryRun: true });
+    expect(r.warnings.join()).toMatch(/нет курса «O»/);
+  });
+
+  it('reports an over-full group without touching its capacity, raises it only when asked', async () => {
     const extra = `ФИО ученика,Программа,Группа,Телефон\nТест Жора,B,B1,7 705 000 99 00\n`;
-    const r = await importStudents(ctx.ds, parseStudentsCsv(extra));
-    expect(r.capacityRaised).toEqual(['B1 · SPIKE: 1 → 2']);
+    const r = await importStudents(ctx.ds, parseStudentsCsv(extra), { startDate: '2026-12-01' });
+    expect(r.capacityRaised).toEqual([]);
+    expect(r.overCapacity.join()).toMatch(/B1 · SPIKE: 2 детей при вместимости 1/);
+    const more = `ФИО ученика,Программа,Группа,Телефон\nТест Зина,B,B1,7 706 000 99 00\n`;
+    const r2 = await importStudents(ctx.ds, parseStudentsCsv(more), { startDate: '2026-12-01', raiseCapacity: true });
+    expect(r2.capacityRaised).toEqual(['B1 · SPIKE: 1 → 3']);
   });
 });

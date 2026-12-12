@@ -92,6 +92,46 @@ docker-compose.yml    postgres, redis, minio, api, worker, web, nginx
 - Итоги месяца родителю: только свои дети, только отправленные отчёты, кеш 6 часов в памяти.
 - Демо-режим (`AI_DEMO=true`) отвечает шаблонами (`ai.demo.ts`), ассистент в демо выбирает инструменты по ключевым словам и показывает их вывод.
 
+## ИИ-администратор и WhatsApp (внешние клиенты)
+
+Отдельный домен, не связанный со внутренним чатом сотрудников и с внутренним `AiAssistantService` (тот видит финансы
+и учеников и для внешних клиентов не используется). Код: `apps/api/src/whatsapp/*`, `apps/api/src/ai-admin/*`,
+UI: `/admin/ai-admin/*`. Настройка — `WHATSAPP_SETUP.md`.
+
+```
+Meta ──POST /api/whatsapp/webhook──► проверка HMAC (raw body, timing-safe)
+                                     └► INSERT whatsapp_webhook_events ON CONFLICT DO NOTHING (ключ = wamid+статус)
+                                        └► BullMQ «whatsapp» job {eventId} ──► 200 (без ожидания ИИ)
+WhatsAppProcessor (в процессе API, concurrency 8) → WhatsAppJobsService:
+  event    → advisory-lock диалога → wa_conversations / wa_messages (уникальный wamid) / статусы (только вперёд)
+  ai-reply → проверки (ИИ вкл., не MANUAL, сообщение последнее, лимит/час, дневной бюджет)
+             → KnowledgeService.publicFacts (allowlist) + этот диалог → DeepSeek → guard ответа
+             → под lock: повторно режим/выключатели → черновик (APPROVAL) или queued (AUTO); заявка в CRM
+  send     → под lock: статус queued? автор ИИ → режим/ревизия/выключатели; интеграция; 24-ч окно → sending
+             → Meta /messages → accepted (wamid); ошибки: повтор по классу кода или failed
+Cron каждую минуту: необработанные события и «queued» без задачи → снова в очередь (outbox);
+«sending» >10 мин → failed «unknown_delivery» (без автоповтора). Cron 03:30 — удаление по сроку хранения.
+```
+
+- **Таблицы** (миграция `1797100000000`): `wa_conversations` (режим + `mode_revision`, окно по `last_inbound_at`,
+  `needs_human`), `wa_messages` (направление, автор customer/ai/admin, статус, `wamid` уникален, только метаданные
+  вложений, `ai_meta` для проверяющего), `wa_ai_settings` (одна строка, безопасные значения по умолчанию),
+  `wa_knowledge_items` (публичная база знаний). Секреты — только в `whatsapp_integrations` и `ai_provider_configs`
+  (AES-256-GCM, `select: false`, ключ `AI_SECRETS_ENCRYPTION_KEY` из окружения).
+- **Порядок:** внутри диалога — PostgreSQL `pg_advisory_xact_lock(hash(wa_id|conversation_id))`, между диалогами —
+  параллельно. Любой шаг идемпотентен, поэтому повторы Meta и повторная постановка задач безопасны.
+- **Защита данных в ИИ** — в коде, а не в промпте: у модели нет инструментов; видит только опубликованные записи
+  базы знаний и разрешённые столбцы каталога (курсы, филиалы, расписание групп и число свободных мест — без имён);
+  телефоны/e-mail в тексте клиента маскируются; имя профиля WhatsApp не передаётся; ответ проходит JSON-схему и
+  guard (контакты и ссылки только из базы знаний, ничего похожего на ключи/инструкции), иначе — передача человеку.
+  Цены публикуются только записями базы знаний (тарифы CRM содержат индивидуальные договорённости).
+- **Режимы:** по умолчанию APPROVAL, ИИ и автоотправка выключены. AUTO отправляет только при двух включённых
+  выключателях. MANUAL/выключение ИИ отменяют неотправленные сообщения ИИ; отправитель всё равно перепроверяет.
+- **Расходы:** `ai_usage` (операции `whatsapp_reply`, `whatsapp_test`) — дневной бюджет и лимит ответов в час.
+- **Тестовый чат** использует тот же ассистент, но ничего не сохраняет, не создаёт заявок и не отправляет.
+- **Тесты:** `src/whatsapp/whatsapp.spec.ts`, `test/whatsapp.e2e-spec.ts` (поддельные Meta и DeepSeek на localhost),
+  `test/whatsapp-queue-restart.e2e-spec.ts` (Redis/BullMQ). Реальные аккаунты Meta/DeepSeek автотестами не проверяются.
+
 ## Языки и филиалы
 
 - **i18n.** `apps/web/src/lib/i18n.ts`: `tr(русский текст, ...аргументы)`, `pluralForm`, `getLang`. `main.tsx` сначала грузит словарь (`locales/kk.json` или `en.json`), потом импортирует приложение (`bootstrap.tsx`), поэтому подписи на уровне модулей тоже переведены. Язык: localStorage `s7.lang` → профиль `users.locale` (PATCH `/users/me`) → язык браузера. Сообщения API приходят по-русски и переводятся в `lib/api.ts`. Скрипты: `scripts/i18n-wrap.cjs` (кодмод), `scripts/i18n-check.cjs` (полнота словарей, плейсхолдеры `{0}`).

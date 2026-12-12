@@ -17,7 +17,8 @@ export interface TestCtx {
 export async function createTestApp(configure?: (b: TestingModuleBuilder) => TestingModuleBuilder): Promise<TestCtx> {
   const builder = Test.createTestingModule({ imports: [AppModule] });
   const mod = await (configure ? configure(builder) : builder).compile();
-  const app = mod.createNestApplication({ logger: ['error'] });
+  // same options as main.ts: rawBody is required for the Meta webhook HMAC
+  const app = mod.createNestApplication({ logger: ['error'], rawBody: true });
   configureApp(app);
   await app.init();
   const ds = app.get(DataSource);

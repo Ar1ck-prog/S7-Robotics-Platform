@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -23,12 +24,15 @@ import { AnalyticsModule } from '../analytics/analytics.module';
 import { Actor } from '../common/actor';
 import { CurrentUser, Roles } from '../common/decorators';
 import { loadEnv } from '../config/env';
-import { InventoryModule } from '../inventory/inventory.module';
 import { MethodologyModule } from '../methodology/methodology.module';
 import { Role } from '../users/user.entity';
-import { AiAssistantService } from './ai-assistant.service';
+import { AiProviderConfigController } from './ai-provider-config.controller';
+import { AiProviderConfig } from './ai-provider-config.entity';
+import { AiProviderConfigService } from './ai-provider-config.service';
+import { AiSecretsService } from './ai-secrets.service';
+import { AiUsage } from './ai-usage.entity';
 import { AiStudioService } from './ai-studio.service';
-import { AiEngine, AnthropicAiEngine, DemoAiEngine, DisabledAiEngine } from './ai.engine';
+import { AiEngine, AnthropicAiEngine, DisabledAiEngine } from './ai.engine';
 import { AiService, type BriefingLang, type LeadGoal } from './ai.service';
 
 const uuid = new ParseUUIDPipe();
@@ -82,16 +86,6 @@ class ContractReviewDto {
   @IsString() @MinLength(50, { message: 'Текст договора слишком короткий' }) @MaxLength(20000) body: string;
 }
 
-class ChatTurnDto {
-  @IsIn(['user', 'assistant']) role: 'user' | 'assistant';
-  @IsString() @MinLength(1) @MaxLength(8000) content: string;
-}
-
-class ChatDto {
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(40) @ValidateNested({ each: true }) @Type(() => ChatTurnDto) messages: ChatTurnDto[];
-  @IsOptional() @IsIn(LANGS) lang?: BriefingLang;
-}
-
 class DigestQuery {
   @Matches(/^\d{4}-\d{2}$/, { message: 'Месяц в формате ГГГГ-ММ' }) month: string;
   @IsOptional() @IsIn(LANGS) lang?: BriefingLang;
@@ -104,7 +98,6 @@ export class AiController {
   constructor(
     private readonly ai: AiService,
     private readonly studio: AiStudioService,
-    private readonly assistant: AiAssistantService,
   ) {}
 
   @Roles(Role.ADMIN, Role.MENTOR)
@@ -135,13 +128,7 @@ export class AiController {
   }
 
   // ---------- assistant ----------
-
-  @Roles(Role.ADMIN)
-  @Paid()
-  @Post('assistant')
-  chat(@Body() dto: ChatDto, @CurrentUser() a: Actor) {
-    return this.assistant.chat(a, dto.messages, dto.lang ?? 'ru');
-  }
+  // POST /ai/assistant moved to AiChatController (ai-access): every data read goes through the AI data-access gate.
 
   // ---------- methodology ----------
 
@@ -205,20 +192,22 @@ export class AiController {
 }
 
 @Module({
-  imports: [AnalyticsModule, InventoryModule, MethodologyModule],
-  controllers: [AiController],
+  imports: [AnalyticsModule, MethodologyModule, TypeOrmModule.forFeature([AiProviderConfig, AiUsage])],
+  controllers: [AiController, AiProviderConfigController],
   providers: [
     AiService,
     AiStudioService,
-    AiAssistantService,
+    AiProviderConfigService,
+    AiSecretsService,
     {
       provide: AiEngine,
       useFactory: () => {
         const env = loadEnv();
         if (env.ANTHROPIC_API_KEY) return new AnthropicAiEngine(env.ANTHROPIC_API_KEY, env.AI_MODEL);
-        return env.AI_DEMO && env.NODE_ENV !== 'production' ? new DemoAiEngine() : new DisabledAiEngine();
+        return new DisabledAiEngine();
       },
     },
   ],
+  exports: [AiSecretsService, AiProviderConfigService, AiService],
 })
 export class AiModule {}
