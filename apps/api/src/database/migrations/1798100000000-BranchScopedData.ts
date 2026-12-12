@@ -1,8 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /** Adds nullable branch ownership to records that cannot always derive it from a group. */
-export class BranchScopedData1798100000000 implements MigrationInterface {
-  name = 'BranchScopedData1798100000';
+export class BranchScopedData1798100000000000 implements MigrationInterface {
+  name = 'BranchScopedData1798100000000';
 
   public async up(q: QueryRunner): Promise<void> {
     const tables = ['students', 'leads', 'contracts', 'invoices', 'payments', 'recalculations', 'payment_reminders', 'mentor_pay_schemes', 'mentor_payrolls', 'expenses', 'tasks', 'notifications'];
