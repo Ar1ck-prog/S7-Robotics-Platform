@@ -18,7 +18,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import { Response } from 'express';
 import { diskStorage } from 'multer';
 import { tmpdir } from 'node:os';
@@ -132,6 +132,7 @@ class InvoiceQuery {
   @IsOptional() @IsString() q?: string;
   @IsOptional() @IsUUID() parentId?: string;
   @IsOptional() @IsUUID() studentId?: string;
+  @IsOptional() @IsUUID() branchId?: string;
 }
 
 class PaymentLookupQuery {
@@ -143,6 +144,10 @@ class PaymentDto {
   @IsString() @MinLength(1) @MaxLength(60) method: string;
   @IsOptional() @IsDateString() paidAt?: string;
   @IsOptional() @IsString() @MaxLength(500) comment?: string;
+}
+
+class BulkPaymentDto extends PaymentDto {
+  @IsArray() @ArrayNotEmpty() @ArrayMaxSize(200) @IsUUID('4', { each: true }) invoiceIds: string[];
 }
 
 class RecalcDto {
@@ -312,6 +317,9 @@ export class BillingController {
   }
   @Get('invoices') list(@Query() q: InvoiceQuery) {
     return this.billing.list(q);
+  }
+  @Post('payments/bulk') bulkPay(@Body() dto: BulkPaymentDto, @CurrentUser() a: Actor) {
+    return this.billing.addBulkPayments(a, dto);
   }
   @Roles(Role.ADMIN, Role.PARENT) @Get('invoices/:id') get(@Param('id', uuid) id: string, @CurrentUser() a: Actor) {
     return this.billing.get(a, id);
