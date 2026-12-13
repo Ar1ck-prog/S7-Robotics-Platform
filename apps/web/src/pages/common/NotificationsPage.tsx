@@ -13,6 +13,7 @@ import {
   Inbox,
   type LucideIcon,
   MessageCircle,
+  ScanSearch,
   Send,
   ShieldAlert,
   UserX,
@@ -56,6 +57,7 @@ const ICONS: Record<string, { icon: LucideIcon; cls: string }> = {
   'contract.expiring': { icon: FileSignature, cls: 'bg-warning-soft text-warning' },
   'lead.new': { icon: Inbox, cls: 'bg-primary-soft text-primary-soft-fg' },
   'inventory.report': { icon: Wrench, cls: 'bg-warning-soft text-warning' },
+  'money_watch.finding': { icon: ScanSearch, cls: 'bg-danger-soft text-danger' },
 };
 
 /** Notification center: everything that happened, grouped by day; a tap opens the related screen. */

@@ -63,6 +63,7 @@ const router = createBrowserRouter([
               { path: '/admin/contracts', element: P(() => import('@/pages/admin/ContractsPage')) },
               { path: '/admin/payroll', element: P(() => import('@/pages/admin/PayrollPage')) },
               { path: '/admin/expenses', element: P(() => import('@/pages/admin/ExpensesPage')) },
+              { path: '/admin/money', element: P(() => import('@/pages/admin/MoneyWatchPage')) },
               { path: '/admin/reports', element: P(() => import('@/pages/admin/ReportsPage')) },
               { path: '/admin/users', element: P(() => import('@/pages/admin/UsersPage')) },
               { path: '/admin/settings', element: P(() => import('@/pages/admin/SettingsPage')) },

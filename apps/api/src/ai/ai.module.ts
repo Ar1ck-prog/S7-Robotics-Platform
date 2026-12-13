@@ -25,8 +25,10 @@ import { CurrentUser, Roles } from '../common/decorators';
 import { loadEnv } from '../config/env';
 import { InventoryModule } from '../inventory/inventory.module';
 import { MethodologyModule } from '../methodology/methodology.module';
+import { MoneyWatchModule } from '../money-watch/money-watch.module';
 import { Role } from '../users/user.entity';
 import { AiAssistantService } from './ai-assistant.service';
+import { AiMoneyService } from './ai-money.service';
 import { AiStudioService } from './ai-studio.service';
 import { AiEngine, AnthropicAiEngine, DemoAiEngine, DisabledAiEngine } from './ai.engine';
 import { AiService, type BriefingLang, type LeadGoal } from './ai.service';
@@ -92,6 +94,12 @@ class ChatDto {
   @IsOptional() @IsIn(LANGS) lang?: BriefingLang;
 }
 
+class MoneySummaryQuery {
+  @Matches(/^\d{4}-\d{2}-01$/, { message: 'Месяц в формате ГГГГ-ММ-01' }) period: string;
+  @IsOptional() @IsIn(LANGS) lang?: BriefingLang;
+  @IsOptional() @Transform(({ value }) => value === true || value === 'true' || value === '1') @IsBoolean() refresh?: boolean;
+}
+
 class DigestQuery {
   @Matches(/^\d{4}-\d{2}$/, { message: 'Месяц в формате ГГГГ-ММ' }) month: string;
   @IsOptional() @IsIn(LANGS) lang?: BriefingLang;
@@ -105,6 +113,7 @@ export class AiController {
     private readonly ai: AiService,
     private readonly studio: AiStudioService,
     private readonly assistant: AiAssistantService,
+    private readonly money: AiMoneyService,
   ) {}
 
   @Roles(Role.ADMIN, Role.MENTOR)
@@ -141,6 +150,15 @@ export class AiController {
   @Post('assistant')
   chat(@Body() dto: ChatDto, @CurrentUser() a: Actor) {
     return this.assistant.chat(a, dto.messages, dto.lang ?? 'ru');
+  }
+
+  // ---------- money watch ----------
+
+  @Roles(Role.ADMIN)
+  @Paid()
+  @Get('money-watch/summary')
+  moneySummary(@Query() q: MoneySummaryQuery) {
+    return this.money.summary(q.period, q.lang ?? 'ru', !!q.refresh);
   }
 
   // ---------- methodology ----------
@@ -205,12 +223,13 @@ export class AiController {
 }
 
 @Module({
-  imports: [AnalyticsModule, InventoryModule, MethodologyModule],
+  imports: [AnalyticsModule, InventoryModule, MethodologyModule, MoneyWatchModule],
   controllers: [AiController],
   providers: [
     AiService,
     AiStudioService,
     AiAssistantService,
+    AiMoneyService,
     {
       provide: AiEngine,
       useFactory: () => {

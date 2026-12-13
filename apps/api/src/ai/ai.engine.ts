@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { demoJson } from './ai.demo';
 
 /** What a structured request is for — the demo engine picks its canned answer by it; Claude ignores it. */
-export type AiTask = 'briefing' | 'lesson' | 'outline' | 'slides' | 'contract' | 'review' | 'digest';
+export type AiTask = 'briefing' | 'lesson' | 'outline' | 'slides' | 'contract' | 'review' | 'digest' | 'money';
 
 export interface AiPrompt {
   /** Stable instructions: role, tone, rules. */
@@ -199,6 +199,7 @@ export class DemoAiEngine extends AiEngine {
       [/склад|инвентар|набор|ремонт|слома|планшет/, 'inventory'],
       [/заявк|лид|пробн/, 'leads'],
       [/урок\s*\d+|методик/, 'methodology_lesson'],
+      [/куда.{0,12}(уход|ушл|трат)|утечк|подозрит|расхожд|переплат|дубл|двойн/, 'money_watch'],
       [/деньг|прибыл|выручк|расход|финанс/, 'finance_month'],
       [/ученик|ребён|ребен|найди|найти/, 'find_students'],
     ];

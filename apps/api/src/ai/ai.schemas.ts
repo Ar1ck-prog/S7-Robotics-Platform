@@ -77,3 +77,17 @@ export const DigestSchema = z.object({
   tips: z.array(z.string()).describe('2–3 идеи, чем заняться дома, связанные с темами месяца'),
 });
 export type Digest = z.infer<typeof DigestSchema>;
+
+export const MoneySummarySchema = z.object({
+  headline: z.string().describe('Одна фраза: куда в этом месяце ушли деньги и всё ли в порядке'),
+  points: z
+    .array(
+      z.object({
+        tone: z.enum(['danger', 'warning', 'info', 'success']),
+        text: z.string().describe('Одно-два предложения с цифрами из запроса'),
+      }),
+    )
+    .describe('2–5 пунктов, самое важное первым'),
+  advice: z.array(z.string()).describe('1–3 конкретных шага: что проверить или где сэкономить'),
+});
+export type MoneySummary = z.infer<typeof MoneySummarySchema>;
