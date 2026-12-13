@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 export class ProgramDto {
   @ApiProperty() @IsString() @MinLength(2) @MaxLength(160) name: string;
@@ -15,6 +15,28 @@ export class PlanStageDto {
   @ApiProperty() @IsString() @MinLength(1) @MaxLength(160) title: string;
   @ApiProperty() @IsInt() @Min(0) @Max(360) minutes: number;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) description?: string;
+}
+
+export class BilingualDto {
+  @ApiProperty() @IsString() @MaxLength(400) kk: string;
+  @ApiProperty() @IsString() @MaxLength(400) ru: string;
+}
+
+export class QuizQuestionDto {
+  @ApiProperty({ type: BilingualDto }) @ValidateNested() @Type(() => BilingualDto) question: BilingualDto;
+  @ApiProperty({ type: [BilingualDto] })
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(4)
+  @ValidateNested({ each: true })
+  @Type(() => BilingualDto)
+  options: BilingualDto[];
+  @ApiProperty() @IsInt() @Min(0) @Max(3) correct: number;
+  @ApiPropertyOptional({ type: BilingualDto }) @IsOptional() @ValidateNested() @Type(() => BilingualDto) fact?: BilingualDto;
+}
+
+export class ImportQuizzesDto {
+  @ApiPropertyOptional({ description: 'Перезаписать уже заполненные квизы' }) @IsOptional() @IsBoolean() overwrite?: boolean;
 }
 
 export class MethodologyLessonDto {
@@ -33,6 +55,13 @@ export class MethodologyLessonDto {
   @ApiPropertyOptional() @IsOptional() @IsString() parentSummary?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() homework?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isHidden?: boolean;
+  @ApiPropertyOptional({ type: [QuizQuestionDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => QuizQuestionDto)
+  quiz?: QuizQuestionDto[];
 }
 
 export class SkillDto {

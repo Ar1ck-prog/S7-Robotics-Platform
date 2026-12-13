@@ -264,3 +264,12 @@
     radial-gradient(90% 120% at 100% 100%, rgb(124 92 255 / 0.12), transparent 60%),
     var(--s7-surface);
 }
+
+/* Class quiz (methodology): wrong-answer shake and confetti. Off with reduced motion. */
+@keyframes shake {
+  25% { transform: translateX(-10px); }
+  75% { transform: translateX(10px); }
+}
+@keyframes confetti {
+  to { transform: translateY(110vh) rotate(720deg); }
+}

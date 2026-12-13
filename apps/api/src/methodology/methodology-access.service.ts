@@ -72,6 +72,7 @@ export class MethodologyAccessService {
         equipment: ml.equipment,
         parentSummary: ml.parentSummary,
         homework: ml.homework,
+        quiz: ml.quiz ?? [],
         skills,
         program: { id: ml.program.id, name: ml.program.name },
         materials: materials.map(publicMaterial),

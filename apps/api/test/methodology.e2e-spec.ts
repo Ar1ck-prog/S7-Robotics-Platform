@@ -164,4 +164,27 @@ describe('Methodology: release time, protected viewer, originals (e2e)', () => {
     expect(p.body.lessons.map((l: { number: number }) => l.number)).toEqual([1, 2, 3, 4, 5].filter((n) => n !== 4));
     expect(p.body.lessons.find((l: { number: number }) => l.number === 2).topic).toBe('Механизмы');
   });
+  it('quiz: admin loads WeDo quizzes, edits one, mentor gets it with the methodology; mentors cannot edit', async () => {
+    const http = ctx.http;
+    const first = await http().post(`/api/programs/${program.id}/quizzes/wedo`).set(c.admin.auth).send({}).expect(201);
+    expect(first.body.filled).toBeGreaterThan(0);
+    const again = await http().post(`/api/programs/${program.id}/quizzes/wedo`).set(c.admin.auth).send({}).expect(201);
+    expect(again.body).toMatchObject({ filled: 0, skipped: first.body.filled });
+
+    const p = await http().get(`/api/programs/${program.id}`).set(c.admin.auth).expect(200);
+    const lesson1 = p.body.lessons.find((l: { number: number }) => l.number === 1);
+    expect(lesson1.quiz).toHaveLength(4);
+    expect(lesson1.quiz[0].question.kk).toBeTruthy();
+
+    const own = [{ question: { kk: 'Сұрақ', ru: 'Вопрос' }, options: [{ kk: 'Иә', ru: 'Да' }, { kk: 'Жоқ', ru: 'Нет' }], correct: 1 }];
+    await http().patch(`/api/methodology/lessons/${lesson1.id}`).set(c.admin.auth).send({ quiz: [{ ...own[0], correct: 3 }] }).expect(400);
+    await http().patch(`/api/methodology/lessons/${lesson1.id}`).set(c.admin.auth).send({ quiz: [{ question: { kk: 'x' }, options: [] }] }).expect(400);
+    await http().patch(`/api/methodology/lessons/${lesson1.id}`).set(c.admin.auth).send({ quiz: own }).expect(200);
+    await http().patch(`/api/methodology/lessons/${lesson1.id}`).set(c.mentorA.auth).send({ quiz: [] }).expect(403);
+    await http().post(`/api/programs/${program.id}/quizzes/wedo`).set(c.mentorA.auth).send({}).expect(403);
+
+    const open = await http().get(`/api/lessons/${soon.id}/methodology`).set(c.mentorA.auth).expect(200);
+    expect(open.body.state).toBe('open');
+    expect(open.body.lesson.quiz).toEqual(own);
+  });
 });

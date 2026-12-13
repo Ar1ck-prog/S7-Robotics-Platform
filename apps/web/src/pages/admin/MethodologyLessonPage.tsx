@@ -4,8 +4,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  ArrowDown,
+  ArrowUp,
   Eye,
+  Gamepad2,
   GripVertical,
+  MonitorPlay,
   MoreHorizontal,
   Plus,
   RefreshCw,
@@ -20,13 +24,14 @@ import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { AiLessonStudio } from '@/components/ai/AiLessonStudio';
 import { ProtectedViewer } from '@/components/methodology/ProtectedViewer';
+import { QuizPlayer } from '@/components/methodology/QuizPlayer';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, PageHeader } from '@/components/ui/data';
 import { Field, Input, Switch, Textarea } from '@/components/ui/form';
 import { ConfirmDialog, Dialog, DialogContent, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/overlay';
 import { Badge, Card, CardBody, CardHeader, Progress, Skeleton } from '@/components/ui/surface';
 import { api, download, uploadWithProgress } from '@/lib/api';
-import { fileSize, MATERIAL_STATUS, type Material, type MethodologyLessonFull, type PlanStage, type Skill } from '@/lib/domain';
+import { fileSize, MATERIAL_STATUS, type Material, type MethodologyLessonFull, type PlanStage, type QuizQuestion, type Skill } from '@/lib/domain';
 import { cn } from '@/lib/utils';
 import { kindIcon } from './ProgramPage';
 import { tr } from '@/lib/i18n';
@@ -40,6 +45,7 @@ interface Draft {
   parentSummary: string;
   homework: string;
   isHidden: boolean;
+  quiz: QuizQuestion[];
 }
 
 const toDraft = (l: MethodologyLessonFull): Draft => ({
@@ -51,6 +57,7 @@ const toDraft = (l: MethodologyLessonFull): Draft => ({
   parentSummary: l.parentSummary ?? '',
   homework: l.homework ?? '',
   isHidden: !!l.isHidden,
+  quiz: l.quiz ?? [],
 });
 
 export default function MethodologyLessonPage() {
@@ -82,6 +89,7 @@ export default function MethodologyLessonPage() {
           equipment: draft!.equipment || null,
           parentSummary: draft!.parentSummary || null,
           homework: draft!.homework || null,
+          quiz: cleanQuiz(draft!.quiz),
         },
       }),
     onSuccess: (l) => {
@@ -245,6 +253,8 @@ export default function MethodologyLessonPage() {
             </CardBody>
           </Card>
 
+          <QuizEditor quiz={draft.quiz} title={`${l.number}. ${draft.topic}`} onChange={(quiz) => setDraft({ ...draft, quiz })} />
+
           <Card>
             <CardHeader title={tr('Для родителей')} description={tr('Попадёт в отчёт после урока вместе с фидбэком ментора')} />
             <CardBody className="grid gap-4">
@@ -302,6 +312,155 @@ export default function MethodologyLessonPage() {
         </div>
       )}
     </>
+  );
+}
+
+/** Drops unfinished questions and empty facts before saving. */
+const cleanQuiz = (quiz: QuizQuestion[]): QuizQuestion[] =>
+  quiz
+    .filter((q) => q.question.kk.trim() && q.question.ru.trim() && q.options.length >= 2 && q.options.every((o) => o.kk.trim() && o.ru.trim()))
+    .map(({ fact, ...q }) => (fact && (fact.kk.trim() || fact.ru.trim()) ? { ...q, fact } : q));
+
+const emptyQuestion = (): QuizQuestion => ({
+  question: { kk: '', ru: '' },
+  options: [
+    { kk: '', ru: '' },
+    { kk: '', ru: '' },
+    { kk: '', ru: '' },
+  ],
+  correct: 0,
+  fact: { kk: '', ru: '' },
+});
+
+/** Editor of the class quiz: question, 2–4 answers and a short fact, each in Kazakh and Russian. */
+function QuizEditor({ quiz, title, onChange }: { quiz: QuizQuestion[]; title: string; onChange: (q: QuizQuestion[]) => void }) {
+  const [preview, setPreview] = React.useState(false);
+  const set = (i: number, q: QuizQuestion) => onChange(quiz.map((x, j) => (j === i ? q : x)));
+  const move = (i: number, d: -1 | 1) => {
+    const next = quiz.slice();
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    onChange(next);
+  };
+  const ready = quiz.filter((q) => q.question.kk.trim() && q.question.ru.trim() && q.options.every((o) => o.kk.trim() && o.ru.trim()));
+  return (
+    <Card>
+      <CardHeader
+        title={
+          <span className="flex items-center gap-2">
+            <Gamepad2 className="size-4 text-primary" /> {tr('Квиз урока')}
+          </span>
+        }
+        description={quiz.length ? tr('{0} вопросов · ментор запускает квиз на проекторе', quiz.length) : tr('Вопросы на казахском и русском для игры всем классом')}
+        action={
+          <div className="flex gap-1.5">
+            {ready.length > 0 && (
+              <Button size="sm" variant="ghost" onClick={() => setPreview(true)}>
+                <MonitorPlay /> {tr('Предпросмотр')}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" disabled={quiz.length >= 20} onClick={() => onChange([...quiz, emptyQuestion()])}>
+              <Plus /> {tr('Вопрос')}
+            </Button>
+          </div>
+        }
+      />
+      <CardBody className="grid gap-3">
+        {quiz.map((q, i) => (
+          <div key={i} className="grid gap-3 rounded-xl border border-line bg-surface-2/40 p-3">
+            <div className="flex items-center gap-2">
+              <span className="tabular grid size-7 place-items-center rounded-full bg-primary-soft text-xs font-bold text-primary-soft-fg">{i + 1}</span>
+              <span className="flex-1 text-sm font-semibold text-fg-subtle">{tr('Вопрос')}</span>
+              <Button variant="ghost" size="icon-sm" disabled={i === 0} aria-label={tr('Выше')} onClick={() => move(i, -1)}>
+                <ArrowUp />
+              </Button>
+              <Button variant="ghost" size="icon-sm" disabled={i === quiz.length - 1} aria-label={tr('Ниже')} onClick={() => move(i, 1)}>
+                <ArrowDown />
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label={tr('Удалить вопрос')} onClick={() => onChange(quiz.filter((_, j) => j !== i))}>
+                <Trash2 />
+              </Button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Input placeholder="Сұрақ (қазақша)" aria-label={tr('Вопрос на казахском')} value={q.question.kk} onChange={(e) => set(i, { ...q, question: { ...q.question, kk: e.target.value } })} />
+              <Input placeholder={tr('Вопрос на русском')} aria-label={tr('Вопрос на русском')} value={q.question.ru} onChange={(e) => set(i, { ...q, question: { ...q.question, ru: e.target.value } })} />
+            </div>
+            <div className="grid gap-2" role="radiogroup" aria-label={tr('Варианты ответа')}>
+              {q.options.map((o, k) => (
+                <div key={k} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={q.correct === k}
+                    aria-label={tr('Правильный ответ')}
+                    onClick={() => set(i, { ...q, correct: k })}
+                    className={cn(
+                      'grid size-8 place-items-center rounded-full border-2 text-xs font-bold transition-colors',
+                      q.correct === k ? 'border-success bg-success text-white' : 'border-line-strong text-fg-subtle hover:border-success',
+                    )}
+                  >
+                    {k + 1}
+                  </button>
+                  <Input placeholder="Жауап (қазақша)" aria-label={tr('Ответ на казахском')} value={o.kk} onChange={(e) => set(i, { ...q, options: q.options.map((x, j) => (j === k ? { ...x, kk: e.target.value } : x)) })} />
+                  <Input
+                    className="col-start-2 sm:col-start-auto"
+                    placeholder={tr('Ответ на русском')}
+                    aria-label={tr('Ответ на русском')}
+                    value={o.ru}
+                    onChange={(e) => set(i, { ...q, options: q.options.map((x, j) => (j === k ? { ...x, ru: e.target.value } : x)) })}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="col-start-3 row-start-1 sm:col-start-auto sm:row-start-auto"
+                    disabled={q.options.length <= 2}
+                    aria-label={tr('Удалить ответ')}
+                    onClick={() =>
+                      set(i, {
+                        ...q,
+                        options: q.options.filter((_, j) => j !== k),
+                        correct: q.correct === k ? 0 : q.correct > k ? q.correct - 1 : q.correct,
+                      })
+                    }
+                  >
+                    <X />
+                  </Button>
+                </div>
+              ))}
+              {q.options.length < 4 && (
+                <Button size="sm" variant="ghost" className="justify-self-start" onClick={() => set(i, { ...q, options: [...q.options, { kk: '', ru: '' }] })}>
+                  <Plus /> {tr('Вариант ответа')}
+                </Button>
+              )}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Textarea
+                rows={2}
+                placeholder="Қысқа факт (қазақша)"
+                aria-label={tr('Факт на казахском')}
+                value={q.fact?.kk ?? ''}
+                onChange={(e) => set(i, { ...q, fact: { kk: e.target.value, ru: q.fact?.ru ?? '' } })}
+              />
+              <Textarea
+                rows={2}
+                placeholder={tr('Короткий факт после ответа (по-русски)')}
+                aria-label={tr('Факт на русском')}
+                value={q.fact?.ru ?? ''}
+                onChange={(e) => set(i, { ...q, fact: { kk: q.fact?.kk ?? '', ru: e.target.value } })}
+              />
+            </div>
+          </div>
+        ))}
+        {!quiz.length && (
+          <p className="py-4 text-center text-sm text-fg-subtle">
+            {tr('Квиза пока нет. Добавьте вопросы или загрузите готовые квизы WeDo на странице программы.')}
+          </p>
+        )}
+        {quiz.length > 0 && ready.length < quiz.length && (
+          <p className="text-[13px] text-warning">{tr('Заполните вопрос и все ответы на обоих языках, иначе вопрос не сохранится.')}</p>
+        )}
+      </CardBody>
+      {preview && <QuizPlayer quiz={ready} title={title} onClose={() => setPreview(false)} />}
+    </Card>
   );
 }
 

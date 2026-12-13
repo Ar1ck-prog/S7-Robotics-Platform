@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, FileText, Film, Image as ImageIcon, Layers, Loader2, Plus, Search, Trash2, UploadCloud, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, FileText, Film, Gamepad2, Image as ImageIcon, Layers, Loader2, Plus, Search, Trash2, UploadCloud, XCircle } from 'lucide-react';
 import * as React from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -32,6 +32,7 @@ export default function ProgramPage() {
   const [search, setSearch] = React.useState('');
   const [bulk, setBulk] = React.useState<File[]>([]);
   const [assign, setAssign] = React.useState(false);
+  const [quizImport, setQuizImport] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [dragOver, setDragOver] = React.useState(false);
   const fileInput = React.useRef<HTMLInputElement>(null);
@@ -88,6 +89,9 @@ export default function ProgramPage() {
         actions={
           <>
             <AiProgramOutline programId={p.id} lessons={p.lessons} />
+            <Button variant="secondary" onClick={() => setQuizImport(true)}>
+              <Gamepad2 /> {tr('Квизы WeDo')}
+            </Button>
             <Button variant="secondary" onClick={() => setAssign(true)}>
               <Layers /> {tr('Группы')}
             </Button>
@@ -100,7 +104,12 @@ export default function ProgramPage() {
       />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label={tr('Уроков')} value={p.lessons.length} icon={<Layers />} />
+        <StatTile
+          label={tr('Уроков')}
+          value={p.lessons.length}
+          hint={tr('с квизом: {0}', p.lessons.filter((l) => l.quiz?.length).length)}
+          icon={<Layers />}
+        />
         <StatTile label={tr('С материалами')} value={`${withMaterials}/${p.lessons.length}`} tone="success" icon={<CheckCircle2 />} />
         <StatTile
           label={tr('Файлов')}
@@ -207,6 +216,7 @@ export default function ProgramPage() {
 
       <BulkUploadDialog program={p} files={bulk} onClose={() => setBulk([])} />
       <AssignDialog program={p} open={assign} onOpenChange={setAssign} />
+      <QuizImportDialog programId={p.id} withQuiz={p.lessons.filter((l) => l.quiz?.length).length} open={quizImport} onOpenChange={setQuizImport} />
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
@@ -218,6 +228,45 @@ export default function ProgramPage() {
         onConfirm={() => remove.mutate()}
       />
     </div>
+  );
+}
+
+/** Fills lesson quizzes from the built-in LEGO WeDo 2.0 set (kk/ru) by lesson number. */
+function QuizImportDialog({ programId, withQuiz, open, onOpenChange }: { programId: string; withQuiz: number; open: boolean; onOpenChange: (v: boolean) => void }) {
+  const qc = useQueryClient();
+  const [overwrite, setOverwrite] = React.useState(false);
+  const run = useMutation({
+    mutationFn: () => api<{ filled: number; skipped: number; total: number }>(`/programs/${programId}/quizzes/wedo`, { method: 'POST', body: { overwrite } }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['program', programId] });
+      toast.success(tr('Квизы загружены: {0} уроков, пропущено {1}', r.filled, r.skipped));
+      onOpenChange(false);
+    },
+  });
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={tr('Загрузить квизы WeDo?')}
+      description={
+        <span className="grid gap-3">
+          <span>
+            {tr(
+              'Готовые квизы курса LEGO WeDo 2.0 на казахском и русском лягут в уроки по номеру: 84 урока по 4 вопроса, на турнирах сборный квиз из уроков модуля. Потом любой вопрос можно поправить в уроке.',
+            )}
+          </span>
+          {withQuiz > 0 && (
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-fg">
+              <Checkbox checked={overwrite} onCheckedChange={(v) => setOverwrite(v === true)} />
+              {tr('Заменить уже заполненные квизы ({0})', withQuiz)}
+            </label>
+          )}
+        </span>
+      }
+      confirmText={tr('Загрузить')}
+      loading={run.isPending}
+      onConfirm={() => run.mutate()}
+    />
   );
 }
 

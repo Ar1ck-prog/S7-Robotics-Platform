@@ -204,6 +204,19 @@ export interface Material {
   createdAt?: string;
 }
 
+export interface Bilingual {
+  kk: string;
+  ru: string;
+}
+
+/** Class quiz question; `correct` is the index in `options`. */
+export interface QuizQuestion {
+  question: Bilingual;
+  options: Bilingual[];
+  correct: number;
+  fact?: Bilingual;
+}
+
 export interface MethodologyLesson {
   id: string;
   programId: string;
@@ -216,6 +229,7 @@ export interface MethodologyLesson {
   parentSummary: string | null;
   homework: string | null;
   isHidden?: boolean;
+  quiz?: QuizQuestion[];
   materials: Material[];
 }
 

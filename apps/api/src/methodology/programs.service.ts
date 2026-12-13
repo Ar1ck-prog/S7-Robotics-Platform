@@ -4,8 +4,9 @@ import { AuditService } from '../audit/audit.service';
 import { Group } from '../center/center.entities';
 import { LessonsService } from '../center/lessons.service';
 import { Actor } from '../common/actor';
-import { AssignProgramDto, MethodologyLessonDto, ProgramDto, SkillDto, UpdateProgramDto } from './methodology.dto';
-import { Material, MaterialStatus, MethodologyLesson, Program, Skill } from './methodology.entities';
+import { AssignProgramDto, ImportQuizzesDto, MethodologyLessonDto, ProgramDto, SkillDto, UpdateProgramDto } from './methodology.dto';
+import { Material, MaterialStatus, MethodologyLesson, Program, QuizQuestion, Skill } from './methodology.entities';
+import { WEDO_QUIZZES } from './wedo-quizzes';
 
 @Injectable()
 export class ProgramsService {
@@ -169,9 +170,34 @@ export class ProgramsService {
     if (dto.number && dto.number !== l.number && (await this.mlessons.findOne({ where: { programId: l.programId, number: dto.number } })))
       throw new ConflictException(`Урок №${dto.number} уже есть`);
     if (dto.plan && dto.plan.reduce((s, p) => s + p.minutes, 0) > 600) throw new BadRequestException('План урока длиннее 10 часов');
+    if (dto.quiz?.some((q) => q.correct >= q.options.length)) throw new BadRequestException('В квизе отмечен несуществующий ответ');
     await this.mlessons.update(id, dto);
     await this.audit.log(actor, 'methodology.lesson.update', 'methodology_lesson', id, { fields: Object.keys(dto) });
     return this.getLesson(id);
+  }
+
+  /**
+   * Fills lesson quizzes of a program from the built-in WeDo set by lesson number.
+   * Tournament lessons without their own quiz get a mixed quiz from the previous seven lessons.
+   * Lessons that already have a quiz are kept unless `overwrite` is set.
+   */
+  async importWedoQuizzes(programId: string, dto: ImportQuizzesDto, actor: Actor) {
+    await this.get(programId);
+    const lessons = await this.mlessons.find({ where: { programId }, order: { number: 'ASC' } });
+    let filled = 0;
+    let skipped = 0;
+    for (const l of lessons) {
+      const quiz = wedoQuizFor(l.number);
+      if (!quiz.length) continue;
+      if (l.quiz?.length && !dto.overwrite) {
+        skipped++;
+        continue;
+      }
+      await this.mlessons.update(l.id, { quiz });
+      filled++;
+    }
+    await this.audit.log(actor, 'methodology.quiz.import', 'program', programId, { filled, skipped, overwrite: !!dto.overwrite });
+    return { filled, skipped, total: lessons.length };
   }
 
   async removeLesson(id: string, actor: Actor) {
@@ -226,4 +252,15 @@ export function publicMaterial(m: Material) {
     sortOrder: m.sortOrder,
     createdAt: m.createdAt,
   };
+}
+
+/** Built-in quiz for lesson N; tournaments (every 8th lesson) mix one question from each of the previous seven lessons. */
+export function wedoQuizFor(number: number): QuizQuestion[] {
+  const own = WEDO_QUIZZES[number];
+  if (own) return own;
+  if (number % 8 !== 0) return [];
+  const mixed: QuizQuestion[] = [];
+  for (let n = number - 7; n < number; n++) if (WEDO_QUIZZES[n]?.[0]) mixed.push(WEDO_QUIZZES[n][0]);
+  for (let n = number - 7; n < number && mixed.length < 10; n++) if (WEDO_QUIZZES[n]?.[1]) mixed.push(WEDO_QUIZZES[n][1]);
+  return mixed;
 }

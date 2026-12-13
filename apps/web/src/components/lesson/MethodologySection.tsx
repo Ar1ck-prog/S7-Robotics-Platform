@@ -1,8 +1,10 @@
-import { BookOpen, CircleSlash, Clock, EyeOff, FileQuestion, Home, Lock, Sparkles, Target, Wrench } from 'lucide-react';
+import { BookOpen, CircleSlash, Clock, EyeOff, FileQuestion, Gamepad2, Home, Lock, MonitorPlay, Sparkles, Target, Wrench } from 'lucide-react';
 import * as React from 'react';
 import { ProtectedViewer } from '@/components/methodology/ProtectedViewer';
+import { QuizPlayer } from '@/components/methodology/QuizPlayer';
+import { Button } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/surface';
-import type { MethodologyState } from '@/lib/domain';
+import type { MethodologyState, QuizQuestion } from '@/lib/domain';
 import { relativeDay, time } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
@@ -52,8 +54,29 @@ export function MethodologySection({ state, lessonId }: { state: MethodologyStat
           </Block>
         )}
       </Card>
+      {!!l.quiz?.length && <QuizCard quiz={l.quiz} title={`${l.number}. ${l.topic}`} />}
       <Materials materials={l.materials} lessonId={lessonId} />
     </div>
+  );
+}
+
+/** Class quiz: the mentor opens it full screen on the projector (usually 5–7 minutes before the pit stop). */
+export function QuizCard({ quiz, title }: { quiz: QuizQuestion[]; title: string }) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <Card className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
+      <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary-soft-fg [&_svg]:size-6">
+        <Gamepad2 />
+      </span>
+      <div className="min-w-0 flex-[1_1_220px]">
+        <h3 className="font-bold">{tr('Квиз урока')}</h3>
+        <p className="text-sm text-fg-muted">{tr('{0} вопросов на казахском и русском. Две команды отвечают по очереди.', quiz.length)}</p>
+      </div>
+      <Button onClick={() => setOpen(true)}>
+        <MonitorPlay /> {tr('Запустить на проекторе')}
+      </Button>
+      {open && <QuizPlayer quiz={quiz} title={title} onClose={() => setOpen(false)} />}
+    </Card>
   );
 }
 

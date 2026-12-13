@@ -36,6 +36,20 @@ export class Skill extends AppBaseEntity {
   direction: string | null;
 }
 
+/** Text in both teaching languages. */
+export interface Bilingual {
+  kk: string;
+  ru: string;
+}
+
+/** One quiz question for the class: 2–4 answers, `correct` is the index of the right one. */
+export interface QuizQuestion {
+  question: Bilingual;
+  options: Bilingual[];
+  correct: number;
+  fact?: Bilingual;
+}
+
 export interface PlanStage {
   title: string;
   minutes: number;
@@ -77,6 +91,10 @@ export class MethodologyLesson extends AppBaseEntity {
 
   @Column({ type: 'text', nullable: true })
   homework: string | null;
+
+  /** Quiz the mentor plays with the class on the projector (kk/ru). */
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  quiz: QuizQuestion[];
 
   /** Hidden lessons are not shown to mentors (e.g. being reworked). */
   @Column({ type: 'boolean', default: false })
