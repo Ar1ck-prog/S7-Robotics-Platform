@@ -69,7 +69,7 @@ export class AccessService {
     if (this.isBranchAdmin(actor)) {
       const ids = await this.branchIds(actor);
       if (!ids.length) return false;
-      const rows = await this.ds.query(`SELECT 1 FROM group_enrollments e JOIN groups g ON g.id=e.group_id WHERE e.student_id=$1 AND e.deleted_at IS NULL AND (e.end_date IS NULL OR e.end_date >= now()::date) AND g.deleted_at IS NULL AND g.branch_id = ANY($2::uuid[]) LIMIT 1`, [studentId, ids]);
+      const rows = await this.ds.query(`SELECT 1 FROM students s WHERE s.id=$1 AND s.deleted_at IS NULL AND s.branch_id = ANY($2::uuid[]) UNION ALL SELECT 1 FROM group_enrollments e JOIN groups g ON g.id=e.group_id WHERE e.student_id=$1 AND e.deleted_at IS NULL AND (e.end_date IS NULL OR e.end_date >= now()::date) AND g.deleted_at IS NULL AND g.branch_id = ANY($2::uuid[]) LIMIT 1`, [studentId, ids]);
       return rows.length > 0;
     }
     if (actor.role === Role.PARENT) return (await this.parentStudentIds(actor.id)).includes(studentId);

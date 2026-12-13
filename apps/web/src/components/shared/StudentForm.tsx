@@ -7,7 +7,7 @@ import { Field, Input, NativeSelect, Textarea } from '@/components/ui/form';
 import { Dialog, DialogContent } from '@/components/ui/overlay';
 import { api } from '@/lib/api';
 import { RELATION, type Relation, type Student } from '@/lib/domain';
-import { useGroups } from '@/lib/queries';
+import { useBranches, useGroups } from '@/lib/queries';
 import { InviteLinksDialog, type InviteItem } from './InviteLinks';
 import { tr } from '@/lib/i18n';
 
@@ -20,11 +20,13 @@ interface ParentDraft {
 export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { open: boolean; onOpenChange: (v: boolean) => void; defaultGroupId?: string }) {
   const qc = useQueryClient();
   const groups = useGroups();
+  const branches = useBranches();
   const [fullName, setFullName] = React.useState('');
   const [birthDate, setBirthDate] = React.useState('');
   const [school, setSchool] = React.useState('');
   const [notes, setNotes] = React.useState('');
   const [groupId, setGroupId] = React.useState(defaultGroupId ?? '');
+  const [branchId, setBranchId] = React.useState('');
   const [status, setStatus] = React.useState<'active' | 'trial'>('active');
   const [parents, setParents] = React.useState<ParentDraft[]>([{ fullName: '', phone: '', relation: 'mother' }]);
   const [invites, setInvites] = React.useState<InviteItem[]>([]);
@@ -36,6 +38,7 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
     setSchool('');
     setNotes('');
     setGroupId(defaultGroupId ?? '');
+    setBranchId('');
     setStatus('active');
     setParents([{ fullName: '', phone: '', relation: 'mother' }]);
     setError(null);
@@ -52,6 +55,7 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
           notes: notes || undefined,
           status,
           groupId: groupId || undefined,
+          branchId: branchId || undefined,
           parents: parents.filter((p) => p.fullName.trim() && p.phone.trim()),
         },
       }),
@@ -82,7 +86,7 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
               <Button variant="secondary" onClick={() => onOpenChange(false)}>
                 {tr('Отмена')}
               </Button>
-              <Button loading={create.isPending} disabled={fullName.trim().length < 2} onClick={() => create.mutate()}>
+              <Button loading={create.isPending} disabled={fullName.trim().length < 2 || (!groupId && !branchId)} onClick={() => create.mutate()}>
                 <UserPlus /> {tr('Добавить')}
               </Button>
             </>
@@ -107,6 +111,12 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
                       {g.name} ({g.studentsCount ?? 0}/{g.capacity})
                     </option>
                   ))}
+                </NativeSelect>
+              </Field>
+              <Field label={tr('Филиал')} htmlFor="s-branch" required={!groupId}>
+                <NativeSelect id="s-branch" value={branchId} onChange={(e) => setBranchId(e.target.value)} disabled={!!groupId}>
+                  <option value="">{tr('Выберите филиал')}</option>
+                  {branches.data?.filter((b) => b.isActive).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </NativeSelect>
               </Field>
               <Field label={tr('Статус')} htmlFor="s-status">

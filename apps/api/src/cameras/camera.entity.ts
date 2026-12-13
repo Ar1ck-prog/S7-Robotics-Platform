@@ -1,0 +1,7 @@
+import { Column, Entity, Index } from 'typeorm';
+import { AppBaseEntity } from '../common/entities/base.entity';
+export enum CameraStatus { UNCONFIGURED = 'unconfigured', ONLINE = 'online', OFFLINE = 'offline' }
+@Entity('cameras')
+export class Camera extends AppBaseEntity { @Index() @Column({ type: 'uuid' }) branchId: string; @Column({ type: 'varchar', length: 120 }) name: string; @Column({ type: 'varchar', length: 20, default: 'rtsp' }) protocol: string; @Column({ type: 'text', select: false, nullable: true }) rtspCiphertext: string | null; @Column({ type: 'varchar', length: 64, select: false, nullable: true }) rtspIv: string | null; @Column({ type: 'varchar', length: 64, select: false, nullable: true }) rtspTag: string | null; @Column({ type: 'smallint', default: 1 }) secretVersion: number; @Column({ type: 'enum', enum: CameraStatus, enumName: 'camera_status', default: CameraStatus.UNCONFIGURED }) status: CameraStatus; @Column({ type: 'varchar', length: 500, nullable: true }) streamUrl: string | null; @Column({ type: 'timestamptz', nullable: true }) lastSeenAt: Date | null; }
+@Entity('camera_pairing_tokens')
+export class CameraPairingToken extends AppBaseEntity { @Index({ unique: true }) @Column({ type: 'varchar', length: 128 }) tokenHash: string; @Index() @Column({ type: 'uuid' }) branchId: string; @Column({ type: 'timestamptz' }) expiresAt: Date; @Column({ type: 'timestamptz', nullable: true }) usedAt: Date | null; }

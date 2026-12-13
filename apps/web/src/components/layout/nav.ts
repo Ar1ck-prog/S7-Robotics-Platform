@@ -1,5 +1,6 @@
 import {
   Building2,
+  Camera,
   BarChart3,
   BookOpenCheck,
   Bot,
@@ -83,6 +84,7 @@ export const NAV: Record<Role, NavSection[]> = {
       title: tr('Система'),
       items: [
         { to: '/admin/branches', label: tr('Филиалы'), icon: Building2 },
+        { to: '/admin/cameras', label: tr('Камеры'), icon: Camera },
         { to: '/admin/users', label: tr('Пользователи'), icon: UserCog },
         { to: '/admin/settings', label: tr('Настройки'), icon: Settings },
         { to: '/admin/audit', label: tr('Журнал аудита'), icon: ScrollText },

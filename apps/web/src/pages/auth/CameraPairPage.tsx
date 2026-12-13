@@ -1,0 +1,7 @@
+import * as React from 'react';
+import { useSearchParams } from 'react-router';
+import { Button } from '@/components/ui/button';
+import { Field, Input } from '@/components/ui/form';
+import { Card, CardBody } from '@/components/ui/surface';
+import { api } from '@/lib/api';
+export default function CameraPairPage(){ const [params]=useSearchParams(); const [name,setName]=React.useState(''); const [rtspUrl,setUrl]=React.useState(''); const [done,setDone]=React.useState(false); const [error,setError]=React.useState(''); const submit=async()=>{try{await api('/cameras/pair',{method:'POST',body:{token:params.get('token')||'',name,rtspUrl,protocol:'rtsp'}});setDone(true)}catch(e){setError((e as Error).message)}}; return <main className="grid min-h-screen place-items-center bg-surface p-4"><Card className="w-full max-w-md"><CardBody className="grid gap-5"><h1 className="text-xl font-bold">Подключение камеры</h1>{done?<p className="text-success">Камера подключена. Можно закрыть эту страницу.</p>:<><p className="text-sm text-fg-muted">Введите название и RTSP-адрес камеры. Адрес будет сохранён в зашифрованном виде.</p><Field label="Название"><Input value={name} onChange={e=>setName(e.target.value)} placeholder="Камера входа"/></Field><Field label="RTSP URL"><Input type="password" value={rtspUrl} onChange={e=>setUrl(e.target.value)} placeholder="rtsp://camera.local/stream"/></Field>{error&&<p className="text-sm text-danger">{error}</p>}<Button disabled={!name||!rtspUrl||!params.get('token')} onClick={submit}>Подключить</Button></>}</CardBody></Card></main> }

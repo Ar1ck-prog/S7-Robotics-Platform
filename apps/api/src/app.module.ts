@@ -27,6 +27,7 @@ import { SettingsModule } from './settings/settings.module';
 import { StorageModule } from './storage/storage.module';
 import { WhatsAppModule } from './whatsapp/whatsapp.module';
 import { AiAccessModule } from './ai-access/ai-access.module';
+import { CamerasModule } from './cameras/cameras.module';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { AiAccessModule } from './ai-access/ai-access.module';
     MoneyWatchModule,
     AiModule,
     AiAccessModule,
+    CamerasModule,
     WhatsAppModule,
   ],
   controllers: [HealthController, MeController],

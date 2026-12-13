@@ -49,6 +49,7 @@ import {
   TariffType,
 } from './finance.entities';
 import { PayrollService } from './payroll.service';
+import { StudentPaymentsController } from './student-payments.controller';
 
 const PERIOD = /^\d{4}-\d{2}-01$/;
 const uuid = new ParseUUIDPipe();
@@ -410,7 +411,7 @@ export class PayrollController {
       Expense,
     ]),
   ],
-  controllers: [ContractsController, ContractFilesController, BillingController, PayrollController],
+  controllers: [ContractsController, ContractFilesController, BillingController, PayrollController, StudentPaymentsController],
   providers: [BillingService, ContractsService, PayrollService],
   exports: [BillingService, ContractsService, PayrollService],
 })

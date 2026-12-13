@@ -30,6 +30,7 @@ const router = createBrowserRouter([
   { path: '/register', element: <RegisterPage /> },
   { path: '/invite/:token', element: <InvitePage /> },
   { path: '/reset/:token', element: <InvitePage /> },
+  { path: '/camera-pair', element: P(() => import('@/pages/auth/CameraPairPage')) },
   { path: '/', element: <HomeRedirect /> },
   {
     element: <RequireAuth />,
@@ -75,7 +76,7 @@ const router = createBrowserRouter([
                   { path: 'analytics', element: P(() => import('@/pages/admin/ai-admin/AnalyticsPage')) },
                 ],
               },
-              { path: '/admin/finance', element: P(() => import('@/pages/admin/FinancePage')) },
+              { path: '/admin/finance', element: P(() => import('@/pages/admin/StudentPaymentsPage')) },
               { path: '/admin/contracts', element: P(() => import('@/pages/admin/ContractsPage')) },
               { path: '/admin/payroll', element: P(() => import('@/pages/admin/PayrollPage')) },
               { path: '/admin/expenses', element: P(() => import('@/pages/admin/ExpensesPage')) },
@@ -83,6 +84,7 @@ const router = createBrowserRouter([
               { path: '/admin/reports', element: P(() => import('@/pages/admin/ReportsPage')) },
               { path: '/admin/users', element: P(() => import('@/pages/admin/UsersPage')) },
               { path: '/admin/branches', element: P(() => import('@/pages/admin/BranchesPage')) },
+              { path: '/admin/cameras', element: P(() => import('@/pages/admin/CamerasPage')) },
               { path: '/admin/settings', element: P(() => import('@/pages/admin/SettingsPage')) },
               { path: '/admin/audit', element: P(() => import('@/pages/admin/AuditPage')) },
               // component showcase for developers; not in the menu and not in production builds

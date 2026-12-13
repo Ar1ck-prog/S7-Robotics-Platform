@@ -1,8 +1,8 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /** «Куда уходят деньги»: findings the admin checked and hid. */
-export class MoneyWatch1798300000000 implements MigrationInterface {
-  name = 'MoneyWatch1798300000000';
+export class MoneyWatch1798500000000 implements MigrationInterface {
+  name = 'MoneyWatch1798500000000';
 
   public async up(q: QueryRunner): Promise<void> {
     await q.query(`
