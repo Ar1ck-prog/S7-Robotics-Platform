@@ -6,38 +6,22 @@ import { Actor } from '../common/actor';
 import { monthBounds, todayLocal } from '../common/time';
 import { loadEnv } from '../config/env';
 import { NotificationsService } from '../notifications/notifications.service';
+import { loadBooks, outflowsOf, shiftMonth, type Outflow } from './books';
 import { describe, detect } from './detectors';
 import { MoneyWatchDismissal } from './money-watch.entity';
 import type { Books, Finding } from './money-watch.types';
 
-const HISTORY_MONTHS = 3;
 const TREND_MONTHS = 6;
 const n = (v: unknown) => Number(v ?? 0);
 
-/** YYYY-MM-01 of `period` shifted by `delta` months */
-export function shiftMonth(period: string, delta: number) {
-  const [y, m] = period.split('-').map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`;
-}
+export { shiftMonth };
+export type { Outflow };
 
 export interface MoneyFinding extends Finding {
   /** where to fix it */
   link: string;
   /** one Russian sentence (the assistant and the AI summary use it; the page builds its own text) */
   text: string;
-}
-
-export interface Outflow {
-  /** expense category, or «payroll» for mentor salaries */
-  category: string;
-  kind: 'expense' | 'payroll';
-  amount: number;
-  /** share of everything that went out this month, 0–1 */
-  share: number;
-  /** average of the previous months that have data; null = no history */
-  average: number | null;
-  entries: number;
 }
 
 export interface MoneyOverview {
@@ -68,64 +52,8 @@ export class MoneyWatchService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async books(period: string): Promise<Books> {
-    const { from, to } = monthBounds(period);
-    const history = Array.from({ length: HISTORY_MONTHS }, (_, i) => shiftMonth(period, -(i + 1)));
-    const histFrom = history.at(-1)!;
-    const [expenses, invoices, contracts, recalcs, payrolls] = await Promise.all([
-      this.ds.query(
-        `SELECT id, category, amount, to_char(date, 'YYYY-MM-DD') AS date, comment
-           FROM expenses WHERE deleted_at IS NULL AND date BETWEEN $1 AND $2`,
-        [histFrom, to],
-      ),
-      this.ds.query(
-        `SELECT id, contract_id AS "contractId", to_char(period, 'YYYY-MM-DD') AS period, amount, status::text AS status
-           FROM invoices i
-          WHERE deleted_at IS NULL
-            AND (period = $1 OR EXISTS (SELECT 1 FROM payments p WHERE p.invoice_id = i.id AND p.deleted_at IS NULL AND p.paid_at BETWEEN $2 AND $3))`,
-        [from, from, to],
-      ),
-      this.ds.query(
-        `SELECT c.id, to_char(c.start_date, 'YYYY-MM-DD') AS "startDate",
-                to_char(COALESCE(c.terminated_at, c.end_date), 'YYYY-MM-DD') AS "endDate",
-                CASE t.type WHEN 'per_lesson' THEN t.price * t.lessons_per_period ELSE t.price END AS "monthlyPrice"
-           FROM contracts c JOIN tariffs t ON t.id = c.tariff_id
-          WHERE c.deleted_at IS NULL AND c.status <> 'draft' AND c.start_date <= $2
-            AND (COALESCE(c.terminated_at, c.end_date) IS NULL OR COALESCE(c.terminated_at, c.end_date) >= $1)`,
-        [from, to],
-      ),
-      this.ds.query(
-        `SELECT id, contract_id AS "contractId", reason::text AS reason, amount, auto,
-                to_char(created_at AT TIME ZONE 'Asia/Almaty', 'YYYY-MM-DD') AS date
-           FROM recalculations
-          WHERE deleted_at IS NULL AND (created_at AT TIME ZONE 'Asia/Almaty')::date BETWEEN $1 AND $2`,
-        [from, to],
-      ),
-      this.ds.query(
-        `SELECT id, mentor_id AS "mentorId", to_char(period, 'YYYY-MM-DD') AS period, total
-           FROM mentor_payrolls WHERE deleted_at IS NULL AND period BETWEEN $1 AND $2`,
-        [histFrom, from],
-      ),
-    ]);
-    const ids: string[] = invoices.map((i: { id: string }) => i.id);
-    const payments = ids.length
-      ? await this.ds.query(
-          `SELECT id, invoice_id AS "invoiceId", amount, to_char(paid_at, 'YYYY-MM-DD') AS "paidAt"
-             FROM payments WHERE deleted_at IS NULL AND invoice_id = ANY($1::uuid[])`,
-          [ids],
-        )
-      : [];
-    const money = <T extends { amount?: unknown }>(rows: T[]) => rows.map((r) => ({ ...r, amount: n(r.amount) }));
-    return {
-      period,
-      history,
-      expenses: money(expenses),
-      invoices: money(invoices),
-      payments: money(payments),
-      contracts: contracts.map((c: { monthlyPrice: unknown }) => ({ ...c, monthlyPrice: n(c.monthlyPrice) })),
-      recalcs: money(recalcs),
-      payrolls: payrolls.map((p: { total: unknown }) => ({ ...p, total: n(p.total) })),
-    };
+  books(period: string): Promise<Books> {
+    return loadBooks((sql, params) => this.ds.query(sql, params), period);
   }
 
   /** Findings of the month with links, dismissed ones removed. */
@@ -187,43 +115,8 @@ export class MoneyWatchService {
     const now = trend.at(-1) ?? { paid: 0, expenses: 0, payroll: 0 };
 
     // where the money went: expense categories + salaries, with the usual level of the previous months
-    const inMonth = (d: string, m: string) => d >= m && d <= monthBounds(m).to;
-    const histMonths = books.history.filter((m) => books.expenses.some((e) => inMonth(e.date, m)));
-    const payrollMonths = books.history.filter((m) => books.payrolls.some((p) => p.period === m));
-    const cats = new Map<string, { amount: number; entries: number }>();
-    for (const e of books.expenses.filter((x) => x.date >= from && x.date <= to)) {
-      const c = cats.get(e.category) ?? { amount: 0, entries: 0 };
-      cats.set(e.category, { amount: c.amount + e.amount, entries: c.entries + 1 });
-    }
+    const outflows = outflowsOf(books);
     const outflowTotal = now.expenses + now.payroll;
-    // whole tenge: an average is an estimate
-    const avg = (sum: number, months: number) => (months ? Math.round(sum / months / 100) * 100 : null);
-    const outflows: Outflow[] = [...cats].map(([category, c]) => ({
-      category,
-      kind: 'expense' as const,
-      amount: c.amount,
-      entries: c.entries,
-      share: outflowTotal ? c.amount / outflowTotal : 0,
-      average: avg(
-        books.expenses.filter((e) => e.category === category && histMonths.some((m) => inMonth(e.date, m))).reduce((s, e) => s + e.amount, 0),
-        histMonths.length,
-      ),
-    }));
-    const payrollNow = books.payrolls.filter((p) => p.period === period);
-    if (payrollNow.length || payrollMonths.length) {
-      outflows.push({
-        category: 'payroll',
-        kind: 'payroll',
-        amount: now.payroll,
-        entries: payrollNow.length,
-        share: outflowTotal ? now.payroll / outflowTotal : 0,
-        average: avg(
-          books.payrolls.filter((p) => payrollMonths.includes(p.period)).reduce((s, p) => s + p.total, 0),
-          payrollMonths.length,
-        ),
-      });
-    }
-    outflows.sort((a, b) => b.amount - a.amount);
 
     return {
       period,

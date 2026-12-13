@@ -1,6 +1,6 @@
 /**
- * Fills a methodology program's lessons from a .docx with lesson cards (see methodology/docx-import.ts):
- *   npm run db:import-methodology -- "<path to .docx>" --program "LEGO WeDo" [--force]
+ * Fills a methodology program's lessons from a .docx or .txt with lesson cards:
+ *   npm run db:import-methodology -- "<path to .docx|.txt>" --program "LEGO WeDo" [--force] [--dry-run] [--expect-lessons N]
  *   npm run db:import-methodology:prod -- ...
  *
  * Lesson N of the document goes to lesson N of the program (created if missing). Lessons that were already
@@ -9,9 +9,11 @@
  */
 import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
+import { extname } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { DataSource } from 'typeorm';
 import { cardToLesson, docxParagraphs, parseLessonCards } from '../methodology/docx-import';
+import { parseTxtLessonCards } from '../methodology/txt-import';
 import { MethodologyLesson, Program } from '../methodology/methodology.entities';
 import { buildDataSourceOptions } from './data-source';
 
@@ -20,19 +22,54 @@ function arg(name: string) {
   return i > 0 ? process.argv[i + 1] : undefined;
 }
 
+function expectedCount() {
+  const value = arg('--expect-lessons');
+  if (value === undefined) return undefined;
+  if (!/^\d+$/.test(value) || Number(value) < 1) throw new Error('--expect-lessons must be a positive integer');
+  return Number(value);
+}
+
+function validateLessons(numbers: number[], expected: number | undefined) {
+  const duplicate = [...new Set(numbers.filter((n, i) => numbers.indexOf(n) !== i))];
+  if (duplicate.length) throw new Error('duplicate lesson numbers in source: ' + duplicate.join(', '));
+  const missing = expected ? Array.from({ length: expected }, (_, i) => i + 1).filter((n) => !numbers.includes(n)) : [];
+  const unexpected = expected ? numbers.filter((n) => n > expected) : [];
+  if (expected && (numbers.length !== expected || missing.length || unexpected.length)) {
+    throw new Error('expected ' + expected + ' lessons; found ' + numbers.length + '; missing: ' + (missing.join(', ') || 'none') + '; out of range: ' + (unexpected.join(', ') || 'none'));
+  }
+  return { missing };
+}
+
 async function main() {
   const file = process.argv.slice(2).find((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--program');
   const programName = arg('--program');
   const force = process.argv.includes('--force');
+  const dryRun = process.argv.includes('--dry-run');
+  const expected = expectedCount();
   if (!file || !programName) {
-    console.error('usage: npm run db:import-methodology -- "<file.docx>" --program "<program name>" [--force]');
+    console.error('usage: npm run db:import-methodology -- "<file.docx|.txt>" --program "<program name>" [--force] [--dry-run] [--expect-lessons N]');
     process.exit(1);
   }
-  const zip = unzipSync(readFileSync(file), { filter: (f) => f.name === 'word/document.xml' });
-  const xml = zip['word/document.xml'];
-  if (!xml) throw new Error('not a .docx: word/document.xml is missing');
-  const lessons = parseLessonCards(docxParagraphs(strFromU8(xml))).map(cardToLesson);
-  if (!lessons.length) throw new Error('no «Урок N. …» cards (Heading 3) found in the document');
+  const extension = extname(file).toLowerCase();
+  let cards;
+  if (extension === '.docx') {
+    const zip = unzipSync(readFileSync(file), { filter: (f) => f.name === 'word/document.xml' });
+    const xml = zip['word/document.xml'];
+    if (!xml) throw new Error('not a .docx: word/document.xml is missing');
+    cards = parseLessonCards(docxParagraphs(strFromU8(xml)));
+  } else if (extension === '.txt') {
+    cards = parseTxtLessonCards(readFileSync(file, 'utf8'));
+  } else {
+    throw new Error('unsupported source type «' + (extension || 'no extension') + '»: expected .docx or .txt');
+  }
+  const lessons = cards.map(cardToLesson);
+  if (!lessons.length) throw new Error('no explicitly numbered «Урок N» or «Занятие N» cards found in the document');
+  const report = validateLessons(lessons.map((lesson) => lesson.number), expected);
+  console.log('[methodology] source: ' + extension.slice(1) + '; ' + lessons.length + ' cards; lesson numbers: ' + lessons.map((lesson) => lesson.number).join(', ') + (expected ? '; expected: ' + expected + '; missing: ' + (report.missing.join(', ') || 'none') : ''));
+  if (dryRun) {
+    console.log('[methodology] dry run: source validated; no database connection or changes made');
+    return;
+  }
 
   const ds = await new DataSource(buildDataSourceOptions()).initialize();
   try {

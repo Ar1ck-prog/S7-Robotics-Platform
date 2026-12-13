@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { types } from 'pg';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { loadEnv } from '../config/env';
+import { SafeTypeOrmLogger } from './safe-typeorm.logger';
 import { SnakeNamingStrategy } from './snake-naming.strategy';
 
 // DATE columns stay "YYYY-MM-DD" strings in raw queries too (no local-midnight Date objects).
@@ -26,6 +27,7 @@ export function buildDataSourceOptions(databaseUrl?: string): DataSourceOptions 
     installExtensions: false,
     synchronize: false,
     logging: env.NODE_ENV === 'development' ? ['error', 'warn', 'migration'] : ['error'],
+    logger: new SafeTypeOrmLogger(),
     extra: { max: 10 },
   };
 }

@@ -6,6 +6,14 @@ import { defineConfig, devices } from '@playwright/test';
  *   npm run test:ui
  * Point at another stack with PW_BASE_URL.
  */
+// Use Playwright's bundled Chromium by default. CI can opt into system Chrome or
+// a specific browser binary without making every local test run depend on it.
+const browser = process.env.PW_CHROMIUM_PATH
+  ? { launchOptions: { executablePath: process.env.PW_CHROMIUM_PATH } }
+  : process.env.PW_BROWSER_CHANNEL === 'chrome'
+    ? { channel: 'chrome' as const }
+    : {};
+
 export default defineConfig({
   testDir: './e2e',
   timeout: 60_000,
@@ -19,7 +27,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
-    { name: 'mobile', use: { ...devices['Pixel 7'], channel: 'chrome' } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], ...browser } },
+    { name: 'mobile', use: { ...devices['Pixel 7'], ...browser } },
   ],
 });

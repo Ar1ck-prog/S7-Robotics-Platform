@@ -155,7 +155,14 @@ function PaymentsSection({ inv, onChange }: { inv: InvoiceDetails; onChange: (d?
           inv.status !== 'cancelled' &&
           left > 0 &&
           !open && (
-            <Button size="sm" onClick={() => setOpen(true)}>
+            <Button
+              size="sm"
+              onClick={() => {
+                setAmount(left);
+                setComment('');
+                setOpen(true);
+              }}
+            >
               <Plus /> {tr('Внести оплату')}
             </Button>
           )
@@ -180,7 +187,7 @@ function PaymentsSection({ inv, onChange }: { inv: InvoiceDetails; onChange: (d?
           <Field label={tr('Дата оплаты')}>
             <Input type="date" value={paidAt} max={today()} onChange={(e) => setPaidAt(e.target.value)} />
           </Field>
-          <Field label={tr('Комментарий')}>
+          <Field label={tr('Комментарий')} hint={method === 'Kaspi-перевод' ? tr('Имя ученика добавляется автоматически.') : undefined}>
             <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder={tr('Необязательно')} />
           </Field>
           <div className="flex justify-end gap-2 sm:col-span-2">

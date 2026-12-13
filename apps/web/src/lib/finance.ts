@@ -44,6 +44,8 @@ export interface Invoice {
   parentId: string;
   parentName: string;
   parentPhone: string;
+  branchId?: string | null;
+  branchName?: string | null;
 }
 export interface InvoiceDetails extends Invoice {
   payments: { id: string; amount: number; method: string; paidAt: string; comment: string | null; createdByName: string | null; createdAt: string }[];

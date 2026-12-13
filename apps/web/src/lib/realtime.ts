@@ -48,7 +48,6 @@ export function useRealtime() {
       qc.invalidateQueries({ queryKey: ['counters'] });
       qc.invalidateQueries({ queryKey: ['notifications'] });
       // a chat message while the chat screen is open is already visible — no toast
-      if (n.type === 'chat.message' && window.location.pathname.endsWith('/chats')) return;
       toast(n.title, {
         description: n.body,
         action: n.link ? { label: tr('Открыть'), onClick: () => window.dispatchEvent(new CustomEvent('s7:navigate', { detail: n.link })) } : undefined,

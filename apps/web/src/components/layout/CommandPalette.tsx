@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router';
 import { Avatar } from '@/components/ui/surface';
 import { api } from '@/lib/api';
 import { useAi } from '@/lib/ai';
-import { useAuth, useUser } from '@/lib/auth';
+import { isAdminRole, useAuth, useUser } from '@/lib/auth';
 import type { Student } from '@/lib/domain';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
@@ -68,7 +68,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [dq, setDq] = React.useState('');
   const [active, setActive] = React.useState(0);
   const listRef = React.useRef<HTMLDivElement>(null);
-  const admin = user.role === 'ADMIN';
+  const admin = isAdminRole(user.role);
   const ai = useAi();
 
   React.useEffect(() => {

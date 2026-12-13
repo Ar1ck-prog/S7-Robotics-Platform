@@ -9,3 +9,5 @@ process.env.DATABASE_URL = process.env.DATABASE_URL_TEST || 'postgresql://s7:s7_
 process.env.JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'test_secret_0123456789abcdef';
 process.env.TZ = 'Asia/Almaty';
 process.env.QUEUES_ENABLED = 'false';
+// test-only key so encrypted provider/WhatsApp secrets work without a local .env
+process.env.AI_SECRETS_ENCRYPTION_KEY = process.env.AI_SECRETS_ENCRYPTION_KEY || '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';

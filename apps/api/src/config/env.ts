@@ -56,8 +56,8 @@ export const envSchema = z.object({
   /** AI assistant (Claude). Without a key every AI feature is hidden; admins can also switch it off in Settings. */
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_MODEL: z.string().default('claude-opus-5-5'),
-  /** Development only: canned AI answers without a key, to try the screens. Ignored in production. */
-  AI_DEMO: bool.default(false),
+  /** 32-byte AES key, encoded as base64/base64url or hex; separate from JWT secrets. */
+  AI_SECRETS_ENCRYPTION_KEY: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

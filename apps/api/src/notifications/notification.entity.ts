@@ -7,7 +7,6 @@ export type NotificationType =
   | 'methodology.suspicious'
   | 'feedback.sent'
   | 'attendance.absent'
-  | 'chat.message'
   | 'task.assigned'
   | 'task.done'
   | 'task.due'
@@ -19,7 +18,6 @@ export type NotificationType =
   | 'lesson.moved'
   | 'contract.expiring'
   | 'lead.new'
-  | 'inventory.report'
   | 'money_watch.finding'
   | 'system';
 
@@ -27,6 +25,11 @@ export type NotificationType =
 @Entity('notifications')
 @Index(['userId', 'readAt'])
 export class Notification extends AppBaseEntity {
+  /** Optional branch scope for branch-admin notification isolation. */
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  branchId: string | null;
+
   @Column({ type: 'uuid' })
   userId: string;
 

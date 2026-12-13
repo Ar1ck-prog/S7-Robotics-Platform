@@ -19,7 +19,15 @@ describe('AI studio helpers', () => {
     );
     expect(plan.map((s) => s.title)).toEqual(['Разминка', 'Сборка', 'Игра']);
     expect(plan.reduce((s, x) => s + x.minutes, 0)).toBe(90);
-    expect(fitPlan([{ title: 'A', minutes: 45 }, { title: 'B', minutes: 45 }], 90)).toEqual([
+    expect(
+      fitPlan(
+        [
+          { title: 'A', minutes: 45 },
+          { title: 'B', minutes: 45 },
+        ],
+        90,
+      ),
+    ).toEqual([
       { title: 'A', minutes: 45 },
       { title: 'B', minutes: 45 },
     ]);
@@ -52,11 +60,15 @@ describe('AI studio helpers', () => {
     });
     const r = await engine.agent({
       system: '',
-      messages: [{ role: 'user', content: 'Кто должен за этот месяц и что на складе?' }],
-      tools: ['center_snapshot', 'debts', 'inventory'].map(tool),
+      messages: [{ role: 'user', content: 'Кто должен за этот месяц?' }],
+      tools: ['get_groups', 'get_debts'].map(tool),
     });
-    expect(ran).toEqual(['debts', 'inventory']);
-    expect(r.text).toContain('данные debts');
-    expect(r.toolsUsed).toEqual(['debts', 'inventory']);
+    expect(ran).toEqual(['get_debts']);
+    expect(r.text).toContain('данные get_debts');
+    expect(r.toolsUsed).toEqual(['get_debts']);
+    // a tool the gate did not offer is never picked
+    ran.length = 0;
+    await engine.agent({ system: '', messages: [{ role: 'user', content: 'Кто должен?' }], tools: ['get_groups'].map(tool) });
+    expect(ran).toEqual([]);
   });
 });

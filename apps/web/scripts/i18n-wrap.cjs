@@ -16,7 +16,7 @@ const CYR = /[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/;
 const root = path.join(__dirname, '..', 'src');
 const dry = process.argv.includes('--dry');
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-const SKIP_FILES = [/lib[\\/]i18n\.ts$/, /locales[\\/]/, /\.test\.tsx?$/, /\.spec\.tsx?$/, /UiKitPage\.tsx$/];
+const SKIP_FILES = [/lib[\\/]i18n\.ts$/, /locales[\\/]/, /\.test\.tsx?$/, /\.spec\.tsx?$/];
 
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

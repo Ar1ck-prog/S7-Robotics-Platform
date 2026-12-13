@@ -4,6 +4,9 @@ import { api, refreshSession, setAccessToken, setSessionLostHandler } from './ap
 import { getLang, hasChosenLang, syncLang } from './i18n';
 import type { Role, User } from './types';
 
+export const ADMIN_ROLES: Role[] = ['ADMIN', 'SUPER_ADMIN', 'BRANCH_ADMIN'];
+export const isAdminRole = (role: Role) => ADMIN_ROLES.includes(role);
+
 interface Session {
   accessToken: string;
   user: User;
@@ -83,4 +86,4 @@ export function useUser() {
   return user;
 }
 
-export const homeFor = (role: Role) => ({ ADMIN: '/admin', MENTOR: '/mentor', PARENT: '/parent' })[role];
+export const homeFor = (role: Role) => (isAdminRole(role) ? '/admin' : role === 'MENTOR' ? '/mentor' : '/parent');

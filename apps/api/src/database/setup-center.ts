@@ -39,6 +39,7 @@ interface LocalFile {
 
 async function main() {
   const force = process.argv.includes('--force');
+  if (!CENTER_BRANCHES.length) throw new Error('Встроенный профиль центра удалён. Заполните подтверждённые данные через интерфейс администратора.');
   const ds = await new DataSource(buildDataSourceOptions()).initialize();
   try {
     await ds.transaction(async (m) => {

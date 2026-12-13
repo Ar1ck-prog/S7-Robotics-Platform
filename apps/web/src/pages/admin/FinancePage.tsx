@@ -1,17 +1,19 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Banknote, FileStack, Receipt, Sparkles, Wallet } from 'lucide-react';
+import { AlertTriangle, Banknote, Check, FileStack, Receipt, Search, Sparkles, Wallet } from 'lucide-react';
 import * as React from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { InvoiceDialog } from '@/components/finance/InvoiceDialog';
+import { PaymentLookupDialog } from '@/components/finance/PaymentLookupDialog';
 import { InvoiceStatusBadge, MonthPicker, PaidBar } from '@/components/finance/shared';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, PageHeader, Segmented, StatTile, Table, Td, Th, Tr } from '@/components/ui/data';
-import { SearchInput } from '@/components/ui/form';
+import { Field, Input, NativeSelect, SearchInput } from '@/components/ui/form';
 import { ConfirmDialog } from '@/components/ui/overlay';
 import { Card, Skeleton } from '@/components/ui/surface';
 import { api, ApiError } from '@/lib/api';
 import { currentPeriod, type Invoice, type InvoiceSummary, monthLabel, shiftPeriod } from '@/lib/finance';
+import { useBranches } from '@/lib/queries';
 import { money, shortDate } from '@/lib/format';
 import { tr } from '@/lib/i18n';
 
@@ -24,7 +26,14 @@ export default function FinancePage() {
   const [filter, setFilter] = React.useState<Filter>('all');
   const [q, setQ] = React.useState('');
   const [genOpen, setGenOpen] = React.useState(false);
+  const [lookupOpen, setLookupOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const [bulkBusy, setBulkBusy] = React.useState(false);
+  const [selected, setSelected] = React.useState<Set<string>>(new Set());
+  const [bulkAmount, setBulkAmount] = React.useState<number | ''>('');
+  const [bulkMethod, setBulkMethod] = React.useState('Kaspi-перевод');
+  const branchId = params.get('branchId') ?? '';
+  const branches = useBranches();
   const qc = useQueryClient();
   const set = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -33,8 +42,8 @@ export default function FinancePage() {
   };
 
   const data = useQuery({
-    queryKey: ['invoices', period],
-    queryFn: () => api<{ items: Invoice[]; summary: InvoiceSummary }>('/invoices', { query: { period } }),
+    queryKey: ['invoices', period, branchId],
+    queryFn: () => api<{ items: Invoice[]; summary: InvoiceSummary }>('/invoices', { query: { period, ...(branchId ? { branchId } : {}) } }),
   });
   const items = React.useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -46,6 +55,22 @@ export default function FinancePage() {
     });
   }, [data.data, filter, q]);
   const sum = data.data?.summary;
+  React.useEffect(() => { setSelected(new Set()); }, [period, branchId, filter, q]);
+  const selectable = items.filter((i) => i.status !== 'paid' && i.status !== 'cancelled');
+  const selectedItems = items.filter((i) => selected.has(i.id));
+  const selectedDebt = selectedItems.reduce((n, i) => n + Math.max(0, i.amount - i.paidAmount), 0);
+  const toggle = (id: string) => setSelected((prev) => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; });
+  const bulkPay = async () => {
+    if (!selectedItems.length) return toast.error(tr('Выберите учеников'));
+    const amount = Number(bulkAmount);
+    if (!amount || amount <= 0) return toast.error(tr('Укажите сумму на одного ученика'));
+    setBulkBusy(true);
+    try {
+      const r = await api<{ processed: number; total: number }>('/payments/bulk', { method: 'POST', body: { invoiceIds: selectedItems.map((i) => i.id), amount, method: bulkMethod } });
+      toast.success(tr('Оплачено учеников: {0} на {1}', r.processed, money(r.total)));
+      setSelected(new Set()); setBulkAmount(''); qc.invalidateQueries({ queryKey: ['invoices'] });
+    } catch (e) { toast.error(e instanceof ApiError ? e.message : tr('Не получилось')); } finally { setBulkBusy(false); }
+  }; 
   const counts = React.useMemo(() => {
     const all = data.data?.items ?? [];
     return {
@@ -75,7 +100,14 @@ export default function FinancePage() {
         description={tr('Начисления по договорам, оплаты и долги. Оплата принимается вне системы — здесь только учёт.')}
         actions={
           <>
+            <Button variant="secondary" onClick={() => setLookupOpen(true)}>
+              <Search /> {tr('По номеру')}
+            </Button>
             <MonthPicker value={period} onChange={(p) => set({ period: p })} max={shiftPeriod(currentPeriod(), 1)} />
+            <NativeSelect value={branchId} onChange={(e) => set({ branchId: e.target.value || null })} className="w-48">
+              <option value="">{tr('Все филиалы')}</option>
+              {(branches.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </NativeSelect>
             <Button onClick={() => setGenOpen(true)}>
               <Sparkles /> {tr('Сформировать')}
             </Button>
@@ -96,6 +128,7 @@ export default function FinancePage() {
             />
             <StatTile label={tr('Ожидаем')} value={money(sum.debt)} icon={<Banknote />} tone="warning" hint={tr('{0} к оплате', counts.unpaid)} />
             <StatTile label={tr('Просрочено')} value={money(sum.overdue)} icon={<AlertTriangle />} tone="danger" hint={tr('{0} семей', counts.overdue)} />
+            <div className="col-span-2 rounded-2xl border border-line bg-surface p-4 lg:col-span-4"><div className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">{tr('Прогноз по выбранному филиалу')}</div><div className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-sm"><span>{tr('Ученики')}: <b>{data.data?.items.length ?? 0}</b></span><span>{tr('Собрано')}: <b className="text-success">{sum ? Math.round((sum.paid / Math.max(1, sum.billed))*100) : 0}%</b></span><span>{tr('Не оплатили')}: <b className="text-danger">{counts.unpaid}</b></span><span>{tr('Ожидаем')}: <b>{money(sum.debt)}</b></span></div></div>
           </>
         ) : (
           Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-[108px] rounded-2xl" />)
@@ -139,11 +172,13 @@ export default function FinancePage() {
           <EmptyState compact title={tr('Ничего не найдено')} description={tr('Измените фильтр или поиск')} />
         ) : (
           <>
+            {selected.size > 0 && <BulkBar count={selected.size} debt={selectedDebt} amount={bulkAmount} setAmount={setBulkAmount} method={bulkMethod} setMethod={setBulkMethod} busy={bulkBusy} onSubmit={bulkPay} onClear={() => setSelected(new Set())} />}
             {/* phones: cards */}
             <ul className="divide-y divide-line md:hidden">
               {items.map((i) => (
                 <li key={i.id}>
                   <button className="flex w-full flex-col gap-2 px-4 py-3 text-left active:bg-surface-2" onClick={() => set({ invoice: i.id })}>
+                    <span onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected.has(i.id)} disabled={i.status === 'paid' || i.status === 'cancelled'} onChange={() => toggle(i.id)} /></span>
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate font-semibold text-fg">{i.studentName}</span>
                       <InvoiceStatusBadge status={i.status} size="sm" />
@@ -162,6 +197,7 @@ export default function FinancePage() {
               <Table>
                 <thead>
                   <tr>
+                    <Th><input aria-label={tr('Выбрать всех')} type="checkbox" checked={selectable.length > 0 && selectable.every((i) => selected.has(i.id))} onChange={() => setSelected((selected.size === selectable.length) ? new Set() : new Set(selectable.map((i) => i.id)))} /></Th>
                     <Th>{tr('Ребёнок')}</Th>
                     <Th>{tr('Родитель')}</Th>
                     <Th>{tr('Тариф')}</Th>
@@ -174,6 +210,7 @@ export default function FinancePage() {
                 <tbody>
                   {items.map((i) => (
                     <Tr key={i.id} onClick={() => set({ invoice: i.id })}>
+                      <Td onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected.has(i.id)} disabled={i.status === 'paid' || i.status === 'cancelled'} onChange={() => toggle(i.id)} /></Td>
                       <Td>
                         <div className="font-semibold text-fg">{i.studentName}</div>
                         <div className="text-xs text-fg-subtle">{i.contractNumber}</div>
@@ -205,6 +242,14 @@ export default function FinancePage() {
         )}
       </Card>
 
+      <PaymentLookupDialog
+        open={lookupOpen}
+        onOpenChange={setLookupOpen}
+        onSelect={(invoiceId) => {
+          setLookupOpen(false);
+          set({ invoice: invoiceId });
+        }}
+      />
       <InvoiceDialog id={openId} onOpenChange={(o) => !o && set({ invoice: null })} />
       <ConfirmDialog
         open={genOpen}
@@ -219,4 +264,13 @@ export default function FinancePage() {
       />
     </>
   );
+}
+
+function BulkBar({ count, debt, amount, setAmount, method, setMethod, busy, onSubmit, onClear }: { count: number; debt: number; amount: number | ''; setAmount: (v: number | '') => void; method: string; setMethod: (v: string) => void; busy: boolean; onSubmit: () => void; onClear: () => void }) {
+  return <div className="mb-3 grid gap-3 rounded-xl border border-primary/30 bg-primary-soft/40 p-4 md:grid-cols-[1fr_180px_180px_auto_auto]">
+    <div><div className="font-semibold">{tr('Выбрано учеников: {0}', count)}</div><div className="text-xs text-fg-subtle">{tr('Остаток по выбору: {0}', money(debt))}. Сумма ниже — на одного ученика.</div></div>
+    <Field label={tr('Сумма')}><Input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value ? Number(e.target.value) : '')} /></Field>
+    <Field label={tr('Способ')}><NativeSelect value={method} onChange={(e) => setMethod(e.target.value)}><option>Kaspi-перевод</option><option>Наличные</option><option>Перевод</option></NativeSelect></Field>
+    <Button className="self-end" loading={busy} onClick={onSubmit}><Check /> {tr('Отметить оплату')}</Button><Button variant="ghost" className="self-end" onClick={onClear}>{tr('Сбросить')}</Button>
+  </div>;
 }

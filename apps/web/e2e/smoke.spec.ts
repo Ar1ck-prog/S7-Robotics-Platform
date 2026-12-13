@@ -9,15 +9,16 @@ const USERS = {
 
 /** Logs in through the form and returns the access token (for preparing data through the API). */
 async function login(page: Page, phone: string): Promise<string> {
+  await page.addInitScript(() => { if (!localStorage.getItem('s7.lang')) localStorage.setItem('s7.lang', 'ru'); });
   await page.goto('/login', { waitUntil: 'networkidle' }); // login options decide whether the code/password tabs exist
   const passwordTab = page.getByRole('tab', { name: 'По паролю' });
   if (await passwordTab.count()) await passwordTab.click();
   await page.locator('#login').fill(phone);
   await page.locator('#password').fill('Demo123!');
-  const res = page.waitForResponse((r) => r.url().endsWith('/api/auth/login'));
   await page.locator('#password').press('Enter');
-  const { accessToken } = await (await res).json();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  const refreshed = await page.request.post('/api/auth/refresh');
+  const { accessToken } = await refreshed.json();
   return accessToken;
 }
 

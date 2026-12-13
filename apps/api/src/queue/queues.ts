@@ -1,6 +1,11 @@
 /** Queue names shared with apps/worker. Keep in sync with apps/worker/src/queues.ts. */
 export const QUEUE_CONVERSION = 'conversion';
 export const QUEUE_NOTIFICATIONS = 'notifications';
+/** External WhatsApp: webhook events, AI replies, outgoing messages. Processed inside the API (WhatsAppProcessor). */
+export const QUEUE_WHATSAPP = 'whatsapp';
+
+export type WhatsAppJob =
+  { kind: 'event'; eventId: string } | { kind: 'ai-reply'; conversationId: string; messageId: string } | { kind: 'send'; messageId: string };
 
 export interface ConversionJob {
   materialId: string;

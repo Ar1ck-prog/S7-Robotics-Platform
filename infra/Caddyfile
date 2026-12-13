@@ -1,0 +1,17 @@
+s7robotics.online {
+  encode zstd gzip
+
+  @api path /api/*
+  handle @api {
+    reverse_proxy api:3000
+  }
+
+  @socket path /socket.io/*
+  handle @socket {
+    reverse_proxy api:3000
+  }
+
+  handle {
+    reverse_proxy web:80
+  }
+}

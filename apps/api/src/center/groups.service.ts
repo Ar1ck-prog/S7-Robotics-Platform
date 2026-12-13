@@ -36,7 +36,11 @@ export class GroupsService {
       .skip(skip)
       .take(take);
     if (actor.role === Role.MENTOR) qb.andWhere('g.mentor_id = :me', { me: actor.id });
-    else if (actor.role !== Role.ADMIN) qb.andWhere('1 = 0');
+    else if (this.access.isBranchAdmin(actor)) {
+      const branchIds = await this.access.branchIds(actor);
+      if (branchIds.length) qb.andWhere('g.branch_id IN (:...branchIds)', { branchIds });
+      else qb.andWhere('1 = 0');
+    } else if (!this.access.isGlobalAdmin(actor)) qb.andWhere('1 = 0');
     if (q.status) qb.andWhere('g.status = :status', { status: q.status });
     else qb.andWhere('g.status <> :archived', { archived: GroupStatus.ARCHIVED });
     if (q.courseId) qb.andWhere('g.course_id = :cid', { cid: q.courseId });
@@ -117,6 +121,7 @@ export class GroupsService {
   }
 
   async create(dto: CreateGroupDto, actor: Actor) {
+    this.access.assertBranch(actor, dto.branchId);
     await this.validateRefs(dto);
     const g = await this.groups.save(this.groups.create({ ...dto, mentorId: dto.mentorId ?? null, programId: dto.programId ?? null }));
     await this.audit.log(actor, 'group.create', 'group', g.id, { ...dto });
@@ -126,6 +131,7 @@ export class GroupsService {
   async update(id: string, dto: UpdateGroupDto, actor: Actor) {
     const before = await this.groups.findOne({ where: { id } });
     if (!before) throw new NotFoundException('Группа не найдена');
+    await this.access.assertGroup(actor, id);
     await this.validateRefs(dto);
     await this.ds.transaction(async (m) => {
       await m.update(Group, id, dto);
@@ -150,6 +156,7 @@ export class GroupsService {
   async enroll(groupId: string, dto: EnrollDto, actor: Actor) {
     const group = await this.groups.findOne({ where: { id: groupId } });
     if (!group) throw new NotFoundException('Группа не найдена');
+    await this.access.assertGroup(actor, groupId);
     const student = await this.ds.getRepository(Student).findOne({ where: { id: dto.studentId } });
     if (!student) throw new NotFoundException('Ученик не найден');
     const active = await this.enrollments.findOne({ where: { groupId, studentId: dto.studentId, endDate: IsNull() } });
@@ -173,6 +180,8 @@ export class GroupsService {
 
   /** Transfer keeps history: old enrollment ends the day before, the new one starts on `date`. */
   async transfer(fromGroupId: string, dto: TransferDto, actor: Actor) {
+    await this.access.assertGroup(actor, fromGroupId);
+    await this.access.assertGroup(actor, dto.toGroupId);
     if (fromGroupId === dto.toGroupId) throw new BadRequestException('Это та же группа');
     const date = dto.date ?? todayLocal();
     await this.ds.transaction(async (m) => {

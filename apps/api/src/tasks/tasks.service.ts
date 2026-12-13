@@ -20,7 +20,7 @@ export interface TaskInput {
   status?: TaskStatus;
 }
 
-const LINK: Record<Role, string> = { [Role.ADMIN]: '/admin/tasks', [Role.MENTOR]: '/mentor/tasks', [Role.PARENT]: '/parent' };
+const LINK: Record<Role, string> = { [Role.ADMIN]: '/admin/tasks', [Role.SUPER_ADMIN]: '/admin/tasks', [Role.BRANCH_ADMIN]: '/admin/tasks', [Role.MENTOR]: '/mentor/tasks', [Role.PARENT]: '/parent' };
 const STATUS_LABEL: Record<TaskStatus, string> = { new: 'новая', in_progress: 'в работе', done: 'готово' };
 
 /**

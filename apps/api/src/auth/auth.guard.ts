@@ -3,7 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Request } from 'express';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Actor } from '../common/actor';
 import { IS_PUBLIC, ROLES } from '../common/decorators';
 import { Role, User, UserStatus } from '../users/user.entity';
@@ -28,6 +28,7 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
     @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly ds: DataSource,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -53,10 +54,12 @@ export class AuthGuard implements CanActivate {
       if (isPublic) return true;
       throw new UnauthorizedException('Аккаунт недоступен');
     }
-    req.user = { id: user.id, role: user.role, fullName: user.fullName, phone: user.phone, ip: clientIp(req) };
+    const branchRows = await this.ds.query(`SELECT branch_id FROM user_branches WHERE user_id = $1 AND deleted_at IS NULL`, [user.id]).catch(() => []);
+    req.user = { id: user.id, role: user.role, fullName: user.fullName, phone: user.phone, branchIds: branchRows.map((r: { branch_id: string }) => r.branch_id), ip: clientIp(req) };
 
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, [ctx.getHandler(), ctx.getClass()]);
-    if (roles?.length && !roles.includes(user.role)) throw new ForbiddenException('Недостаточно прав');
+    const roleAllowed = !roles?.length || roles.some((r) => r === user.role || (r === Role.ADMIN && user.role === Role.SUPER_ADMIN));
+    if (!roleAllowed) throw new ForbiddenException('Недостаточно прав');
     return true;
   }
 }

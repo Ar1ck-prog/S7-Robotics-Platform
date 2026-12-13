@@ -14,6 +14,11 @@ export enum LeadStatus {
 @Entity('leads')
 @Index(['status', 'createdAt'])
 export class Lead extends AppBaseEntity {
+  /** Branch that owns this enquiry; nullable for historical/unassigned leads. */
+  @Index()
+  @Column({ type: 'uuid', nullable: true })
+  branchId: string | null;
+
   @Column({ type: 'varchar', length: 160 })
   name: string;
 

@@ -1,6 +1,7 @@
 /**
  * Loads the centre's student sheet into the CRM:
- *   npm run db:import-students -- students.local.csv [--dry-run] [--start 2026-12-01]
+ *   npm run db:import-students -- students.local.csv --dry-run --review
+ *   npm run db:import-students -- students.local.csv --start 2026-09-01 [--raise-capacity]
  *   npm run db:import-students:prod -- /tmp/students.csv ...
  *
  * The file is the Google Sheets tab «Ученик» saved as CSV (Файл → Скачать → CSV):
@@ -30,17 +31,27 @@ async function main() {
   const startDate = arg('--start');
   if (startDate && !/^\d{4}-\d{2}-\d{2}$/.test(startDate)) throw new Error('--start: YYYY-MM-DD');
   const dryRun = process.argv.includes('--dry-run');
+  const raiseCapacity = process.argv.includes('--raise-capacity');
+  if (!dryRun && !startDate) throw new Error('--start YYYY-MM-DD is required for a real run: the real first day of the enrollments and contracts');
   const rows = parseStudentsCsv(readFileSync(file, 'utf8'));
   console.log(`[students] ${rows.length} rows with a name in ${file}`);
 
   const ds = await new DataSource(buildDataSourceOptions()).initialize();
   try {
-    const r = await importStudents(ds, rows, { startDate, dryRun });
+    const db = new URL(process.env.DATABASE_URL ?? '');
+    console.log(`[students] target database: ${db.hostname}:${db.port || 5432}${db.pathname} (${process.env.NODE_ENV ?? 'development'})`);
+    const r = await importStudents(ds, rows, { startDate, dryRun, raiseCapacity });
     const list = (title: string, items: string[]) => items.length && console.log(`\n${title}:\n${items.map((s) => `  · ${s}`).join('\n')}`);
     console.log(`\n${dryRun ? 'DRY RUN — nothing written. Would create' : 'Created'}: ${r.students} students, ${r.parents} parent accounts, ${r.contracts} contracts`);
     list('New groups (set branch, mentor and schedule in «Группы»)', r.createdGroups);
     list('New tariffs', r.createdTariffs);
     list('Group capacity raised', r.capacityRaised);
+    list('Over capacity — not changed (pass --raise-capacity or edit the group)', r.overCapacity);
+    if (process.argv.includes('--review'))
+      list(
+        'Review (phones masked)',
+        r.planned.map((p) => `#${p.line} ${p.fullName} → ${p.group} · ${p.phone ?? 'нет телефона'}${p.sharedParent ? ' (общий родитель)' : ''} · ${p.price ? `${p.price} ₸` : 'нет цены'} · день оплаты ${p.paymentDay ?? '—'} · ${p.contract ? 'договор' : 'без договора'}`),
+      );
     list('Already there, skipped', r.skipped);
     list('Check by hand', r.warnings);
   } finally {

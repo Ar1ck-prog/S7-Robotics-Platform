@@ -154,7 +154,11 @@ export default function StudentPage() {
                 <CardBody className="grid gap-3">
                   {s.enrollments.length ? (
                     s.enrollments.map((e) => (
-                      <div key={e.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3.5">
+                      <div
+                        key={e.id}
+                        className="flex flex-wrap items-center gap-3 rounded-xl border p-3.5"
+                        style={{ borderColor: e.group.course.color, backgroundColor: e.group.course.color + '20' }}
+                      >
                         <span className="h-10 w-1.5 rounded-full" style={{ background: e.group.course.color }} />
                         <div className="min-w-0 flex-1">
                           <Link to={`/admin/groups/${e.group.id}`} className="font-semibold hover:text-primary">

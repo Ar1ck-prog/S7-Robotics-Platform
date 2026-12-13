@@ -115,7 +115,17 @@ export default function GroupPage() {
             {tr('Ученики ·')} {g.students.length}
           </TabsTrigger>
           <TabsTrigger value="lessons">{tr('Занятия')}</TabsTrigger>
+          {g.programId && <TabsTrigger value="methodology">{tr('Методика')}</TabsTrigger>}
         </TabsList>
+        {g.programId && (
+          <TabsContent value="methodology">
+            <Card className="p-5">
+              <div className="text-lg font-bold">{tr('Методика группы')}</div>
+              <p className="mt-1 text-sm text-fg-subtle">{tr('Текущая неделя: {0}. Два занятия в неделю; пройдено занятий: {1}', Math.floor((g.stats.lastProgramNumber ?? 0) / 2) + 1, g.stats.lastProgramNumber ?? 0)}</p>
+              <Link to={'/admin/methodology/' + g.programId} className="mt-4 inline-block text-sm font-semibold text-primary hover:underline">{tr('Открыть программу и список занятий')}</Link>
+            </Card>
+          </TabsContent>
+        )}
         <TabsContent value="students">
           <Roster group={g} />
         </TabsContent>

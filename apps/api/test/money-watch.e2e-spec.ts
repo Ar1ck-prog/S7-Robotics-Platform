@@ -139,8 +139,8 @@ describe('Money watch «Куда уходят деньги» (e2e)', () => {
       .set(auth)
       .send({ messages: [{ role: 'user', content: 'Куда уходят деньги?' }] })
       .expect(201);
-    expect(a.body.toolsUsed).toContain('money_watch');
-    expect(a.body.text).toContain('/admin/money');
+    expect(a.body.toolsUsed).toContain('get_money_watch');
+    expect(a.body.text).toContain('admin/money');
   });
 
   it('reports how the checks score on the training gym', async () => {
