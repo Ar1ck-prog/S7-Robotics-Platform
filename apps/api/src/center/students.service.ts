@@ -49,7 +49,7 @@ export class StudentsService {
     const qb = this.withRelations().orderBy('s.fullName', 'ASC').skip(skip).take(take);
     if (this.access.isBranchAdmin(actor)) {
       const branchIds = await this.access.branchIds(actor);
-      if (branchIds.length) qb.andWhere('EXISTS (SELECT 1 FROM group_enrollments bx JOIN groups bg ON bg.id=bx.group_id WHERE bx.student_id=s.id AND bx.deleted_at IS NULL AND (bx.end_date IS NULL OR bx.end_date >= now()::date) AND bg.branch_id IN (:...scopeBranchIds))', { scopeBranchIds: branchIds });
+      if (branchIds.length) qb.andWhere('(s.branch_id IN (:...scopeBranchIds) OR EXISTS (SELECT 1 FROM group_enrollments bx JOIN groups bg ON bg.id=bx.group_id WHERE bx.student_id=s.id AND bx.deleted_at IS NULL AND (bx.end_date IS NULL OR bx.end_date >= now()::date) AND bg.branch_id IN (:...scopeBranchIds)))', { scopeBranchIds: branchIds });
       else qb.andWhere('1 = 0');
     }
     if (q.status) qb.andWhere('s.status = :status', { status: q.status });
@@ -65,7 +65,7 @@ export class StudentsService {
       );
     if (q.branchId)
       qb.andWhere(
-        'EXISTS (SELECT 1 FROM group_enrollments x JOIN groups xg ON xg.id = x.group_id WHERE x.student_id = s.id AND xg.branch_id = :bid AND x.end_date IS NULL AND x.deleted_at IS NULL)',
+        '(s.branch_id = :bid OR EXISTS (SELECT 1 FROM group_enrollments x JOIN groups xg ON xg.id = x.group_id WHERE x.student_id = s.id AND xg.branch_id = :bid AND x.end_date IS NULL AND x.deleted_at IS NULL))',
         { bid: q.branchId },
       );
     if (q.parentId)
@@ -156,9 +156,13 @@ export class StudentsService {
   }
 
   async create(dto: CreateStudentDto, actor: Actor) {
-    let branchId: string | null = null;
-    if (actor.role === Role.BRANCH_ADMIN && !dto.groupId) throw new BadRequestException('Филиал определяется группой');
+    let branchId: string | null = dto.branchId ?? null;
     if (dto.groupId) { const group = await this.ds.getRepository('groups').findOne({ where: { id: dto.groupId } }); if (!group) throw new NotFoundException('Группа не найдена'); branchId = (group as any).branchId; if (!branchId) throw new BadRequestException('У группы не указан филиал'); this.access.assertBranch(actor, branchId); }
+    if (branchId) {
+      const branch = await this.ds.getRepository('branches').findOne({ where: { id: branchId, isActive: true } as any });
+      if (!branch) throw new NotFoundException('Филиал не найден');
+      this.access.assertBranch(actor, branchId);
+    } else if (actor.role === Role.BRANCH_ADMIN) throw new BadRequestException('Выберите филиал или группу');
     const student = await this.students.save(
       this.students.create({
         fullName: dto.fullName.trim(),
@@ -184,6 +188,11 @@ export class StudentsService {
     const before = await this.students.findOne({ where: { id } });
     if (!before) throw new NotFoundException('Ученик не найден');
     await this.access.assertStudent(actor, id);
+    if (dto.branchId !== undefined && dto.branchId !== null) {
+      const branch = await this.ds.getRepository('branches').findOne({ where: { id: dto.branchId, isActive: true } as any });
+      if (!branch) throw new NotFoundException('Филиал не найден');
+      this.access.assertBranch(actor, dto.branchId);
+    }
     await this.students.update(id, dto);
     await this.audit.log(actor, 'student.update', 'student', id, { before, after: dto });
     return this.get(actor, id);

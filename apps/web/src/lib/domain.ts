@@ -98,6 +98,7 @@ export interface Student {
   /** active contracts: day of month and price in tiyn; only the admin student list sends it */
   payments?: { day: number; amount: number; type: 'monthly' | 'per_lesson' | 'package' }[];
   createdAt: string;
+  branchId: string | null;
 }
 
 export interface GroupDetails extends Group {

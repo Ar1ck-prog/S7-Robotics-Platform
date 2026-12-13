@@ -28,7 +28,7 @@ import { Avatar, Badge, Card, CardBody, CardHeader, Skeleton } from '@/component
 import { api } from '@/lib/api';
 import { RELATION, scheduleLabel, STUDENT_STATUS, type InviteLink, type Relation, type Student, type StudentStatus } from '@/lib/domain';
 import { age, date, phone, yearsLabel } from '@/lib/format';
-import { useGroups } from '@/lib/queries';
+import { useBranches, useGroups } from '@/lib/queries';
 import { STATUS_LABEL } from '@/lib/types';
 import { tr } from '@/lib/i18n';
 
@@ -338,7 +338,9 @@ function EditStudentDialog({
     school: student.school ?? '',
     notes: student.notes ?? '',
     status: student.status,
+    branchId: student.branchId ?? '',
   });
+  const branches = useBranches();
   React.useEffect(() => {
     if (open)
       setForm({
@@ -347,13 +349,14 @@ function EditStudentDialog({
         school: student.school ?? '',
         notes: student.notes ?? '',
         status: student.status,
+        branchId: student.branchId ?? '',
       });
   }, [open, student]);
   const save = useMutation({
     mutationFn: () =>
       api(`/students/${student.id}`, {
         method: 'PATCH',
-        body: { ...form, birthDate: form.birthDate || null, school: form.school || null, notes: form.notes || null },
+        body: { ...form, branchId: form.branchId || null, birthDate: form.birthDate || null, school: form.school || null, notes: form.notes || null },
       }),
     onSuccess: () => {
       onSaved();
@@ -385,6 +388,12 @@ function EditStudentDialog({
                   {v.label}
                 </option>
               ))}
+            </NativeSelect>
+          </Field>
+          <Field label={tr('Филиал')}>
+            <NativeSelect value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })}>
+              <option value="">{tr('Без филиала')}</option>
+              {branches.data?.filter((b) => b.isActive).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </NativeSelect>
           </Field>
           <Field label={tr('Школа')} className="sm:col-span-2">

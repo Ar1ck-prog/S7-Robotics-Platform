@@ -122,6 +122,8 @@ export class BillingService {
 
   /** Creates the invoice of one contract for a month (idempotent). Returns null when there is nothing to bill. */
   async generateForContract(m: EntityManager, c: Contract, period: string): Promise<Invoice | null> {
+    // Serialise billing with manual student payments, including contract activation.
+    await m.query('SELECT id FROM students WHERE id=$1 FOR UPDATE', [c.studentId]);
     const { from, to } = monthBounds(period);
     if (c.startDate > to || (c.endDate && c.endDate < from)) return null;
     if (c.status !== ContractStatus.ACTIVE) return null;
@@ -167,6 +169,18 @@ export class BillingService {
       }),
     );
     if (pending.length) await m.getRepository(Recalculation).update({ id: In(pending.map((r) => r.id)) }, { invoiceId: inv.id });
+    const [registered] = await m.query('SELECT * FROM student_payment_register WHERE student_id=$1 AND period=$2::date AND paid=true AND invoice_id IS NULL FOR UPDATE', [c.studentId, period]);
+    if (registered) {
+      await m.getRepository(Payment).save(m.getRepository(Payment).create({
+        invoiceId: inv.id, parentId: inv.parentId, amount: Number(registered.amount),
+        method: registered.method, paidAt: registered.paid_at, createdById: registered.updated_by,
+        comment: 'Перенесено из оплаты ученика за месяц',
+      }));
+      await m.query('UPDATE student_payment_register SET invoice_id=$3 WHERE student_id=$1 AND period=$2::date', [c.studentId, period, inv.id]);
+      const refreshed = await this.refresh(m, inv.id);
+      if (refreshed.status !== InvoiceStatus.PAID && amount > 0) await this.scheduleReminders(m, refreshed);
+      return refreshed;
+    }
     if (amount > 0) await this.scheduleReminders(m, inv);
     return inv;
   }

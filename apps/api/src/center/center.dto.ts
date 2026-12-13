@@ -126,6 +126,7 @@ export class CreateStudentDto {
   @Type(() => NewParentDto)
   parents?: NewParentDto[];
   @ApiPropertyOptional() @IsOptional() @IsUUID() groupId?: string;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() branchId?: string;
 }
 
 export class UpdateStudentDto {
@@ -134,6 +135,7 @@ export class UpdateStudentDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(160) school?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() notes?: string | null;
   @ApiPropertyOptional({ enum: StudentStatus }) @IsOptional() @IsEnum(StudentStatus) status?: StudentStatus;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() branchId?: string | null;
 }
 
 export class StudentQuery extends PageQuery {
