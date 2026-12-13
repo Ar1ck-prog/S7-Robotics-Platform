@@ -122,7 +122,7 @@ describe('AI data access (e2e)', () => {
       reason: 'группа не относится к пользователю',
     });
     expect(await gate.execute(mentorA(), 'get_attendance_statistics', { studentId: c.studentB.id })).toMatchObject({ allowed: false });
-    for (const t of ['get_payment_statistics', 'get_debts', 'get_contracts', 'get_finance_summary', 'get_leads'])
+    for (const t of ['get_payment_statistics', 'get_debts', 'get_contracts', 'get_finance_summary', 'get_money_watch', 'get_leads'])
       expect(await gate.execute(mentorA(), t, {})).toMatchObject({ allowed: false });
     const groups = JSON.stringify(data(await gate.execute(mentorA(), 'get_groups', {})));
     expect(groups).toContain(c.groupA.name);
@@ -143,7 +143,7 @@ describe('AI data access (e2e)', () => {
       reason: 'ученик не относится к пользователю',
     });
     expect((await gate.execute(parent(), 'get_debts', {})).allowed).toBe(true);
-    for (const t of ['get_leads', 'get_tasks', 'get_finance_summary'])
+    for (const t of ['get_leads', 'get_tasks', 'get_finance_summary', 'get_money_watch'])
       expect(await gate.execute(parent(), t, {})).toMatchObject({ allowed: false });
     const groups = JSON.stringify(data(await gate.execute(parent(), 'get_groups', {})));
     expect(groups).not.toContain(c.groupB.name);

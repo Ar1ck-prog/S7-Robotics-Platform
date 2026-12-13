@@ -18,11 +18,10 @@ import { localDate, localTime, todayLocal } from '../common/time';
 import { SettingsService } from '../settings/settings.service';
 import { Role } from '../users/user.entity';
 import { AiEngine, AiRefusalError, AiUnavailableError, type AgentRequest, type AgentResult, type AiPrompt } from './ai.engine';
+import { tenge } from '../common/money-format';
 
 /** Only the first name leaves the server: no surnames, phones or birth dates go to the model. */
 export const firstName = (full: string | null | undefined) => (full ?? '').trim().split(/\s+/)[0] ?? '';
-
-const tenge = (tiyn: number) => `${Math.round(tiyn / 100).toLocaleString('ru-RU')} ₸`;
 
 const BRIEFING_LINKS = [
   '/admin',

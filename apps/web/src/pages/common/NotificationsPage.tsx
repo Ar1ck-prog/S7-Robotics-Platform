@@ -12,6 +12,7 @@ import {
   FileSignature,
   Inbox,
   type LucideIcon,
+  ScanSearch,
   Send,
   ShieldAlert,
   UserX,
@@ -52,6 +53,7 @@ const ICONS: Record<string, { icon: LucideIcon; cls: string }> = {
   'lesson.moved': { icon: CalendarX2, cls: 'bg-warning-soft text-warning' },
   'contract.expiring': { icon: FileSignature, cls: 'bg-warning-soft text-warning' },
   'lead.new': { icon: Inbox, cls: 'bg-primary-soft text-primary-soft-fg' },
+  'money_watch.finding': { icon: ScanSearch, cls: 'bg-danger-soft text-danger' },
 };
 
 /** Notification center: everything that happened, grouped by day; a tap opens the related screen. */

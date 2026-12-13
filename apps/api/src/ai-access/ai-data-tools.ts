@@ -1,5 +1,8 @@
 import { EntityManager } from 'typeorm';
 import { z } from 'zod';
+import { todayLocal } from '../common/time';
+import { loadBooks, outflowsOf } from '../money-watch/books';
+import { describe as describeFinding, detect } from '../money-watch/detectors';
 import { AccessLevel, AiProfile, atLeast, DataCategory, MIN_CELL } from './ai-access.model';
 
 /**
@@ -783,6 +786,42 @@ const getFaq: DataTool = {
   },
 };
 
+const getMoneyWatch: DataTool = {
+  name: 'get_money_watch',
+  category: DataCategory.FINANCE,
+  minLevel: AccessLevel.AGGREGATED,
+  description:
+    'Куда уходят деньги за месяц: статьи расходов и зарплаты против обычного уровня и находки проверки (двойные записи и оплаты, переплаты, договоры без счёта, резкий рост статьи, крупные скидки, расходы без комментария). Без персональных данных.',
+  input: z
+    .object({
+      month: z
+        .string()
+        .regex(/^\d{4}-\d{2}$/)
+        .optional(),
+    })
+    .strict(),
+  async run(ctx, i) {
+    const period = `${i.month ?? todayLocal().slice(0, 7)}-01`;
+    const books = await loadBooks((sql, params) => ctx.m.query(sql, params), period);
+    // what the admin already marked «всё в порядке» is not news
+    const checked = new Set((await rows<{ key: string }>(ctx, `SELECT key FROM money_watch_dismissals WHERE period = $1`, [period])).map((r) => r.key));
+    const findings = detect(books)
+      .filter((f) => !checked.has(f.key))
+      .map((f) => ({ severity: f.severity, type: f.type, tenge: tenge(f.amount), text: describeFinding(f) }));
+    const outflows = outflowsOf(books).map((o) => ({
+      item: o.kind === 'payroll' ? 'Зарплаты менторов' : o.category,
+      tenge: tenge(o.amount),
+      sharePercent: Math.round(o.share * 100),
+      usualTenge: o.average === null ? null : tenge(o.average),
+    }));
+    return {
+      data: { month: period.slice(0, 7), outflows, findings, checkedByAdmin: checked.size, page: '/admin/money' },
+      records: findings.length,
+      note: findings.length ? undefined : 'Проверка не нашла расхождений за месяц.',
+    };
+  },
+};
+
 export const DATA_TOOLS: DataTool[] = [
   getStudents,
   getParents,
@@ -798,6 +837,7 @@ export const DATA_TOOLS: DataTool[] = [
   getDebts,
   getContracts,
   getFinance,
+  getMoneyWatch,
   getLeads,
   getTasks,
   getContacts,

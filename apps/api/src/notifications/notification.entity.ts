@@ -18,6 +18,7 @@ export type NotificationType =
   | 'lesson.moved'
   | 'contract.expiring'
   | 'lead.new'
+  | 'money_watch.finding'
   | 'system';
 
 /** In-app notification. External channels (Telegram/SMS) are delivered by the notifications queue. */

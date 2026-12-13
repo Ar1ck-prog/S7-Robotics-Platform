@@ -25,12 +25,14 @@ import { Actor } from '../common/actor';
 import { CurrentUser, Roles } from '../common/decorators';
 import { loadEnv } from '../config/env';
 import { MethodologyModule } from '../methodology/methodology.module';
+import { MoneyWatchModule } from '../money-watch/money-watch.module';
 import { Role } from '../users/user.entity';
 import { AiProviderConfigController } from './ai-provider-config.controller';
 import { AiProviderConfig } from './ai-provider-config.entity';
 import { AiProviderConfigService } from './ai-provider-config.service';
 import { AiSecretsService } from './ai-secrets.service';
 import { AiUsage } from './ai-usage.entity';
+import { AiMoneyService } from './ai-money.service';
 import { AiStudioService } from './ai-studio.service';
 import { AiEngine, AnthropicAiEngine, DisabledAiEngine } from './ai.engine';
 import { AiService, type BriefingLang, type LeadGoal } from './ai.service';
@@ -86,6 +88,12 @@ class ContractReviewDto {
   @IsString() @MinLength(50, { message: 'Текст договора слишком короткий' }) @MaxLength(20000) body: string;
 }
 
+class MoneySummaryQuery {
+  @Matches(/^\d{4}-\d{2}-01$/, { message: 'Месяц в формате ГГГГ-ММ-01' }) period: string;
+  @IsOptional() @IsIn(LANGS) lang?: BriefingLang;
+  @IsOptional() @Transform(({ value }) => value === true || value === 'true' || value === '1') @IsBoolean() refresh?: boolean;
+}
+
 class DigestQuery {
   @Matches(/^\d{4}-\d{2}$/, { message: 'Месяц в формате ГГГГ-ММ' }) month: string;
   @IsOptional() @IsIn(LANGS) lang?: BriefingLang;
@@ -98,6 +106,7 @@ export class AiController {
   constructor(
     private readonly ai: AiService,
     private readonly studio: AiStudioService,
+    private readonly money: AiMoneyService,
   ) {}
 
   @Roles(Role.ADMIN, Role.MENTOR)
@@ -129,6 +138,15 @@ export class AiController {
 
   // ---------- assistant ----------
   // POST /ai/assistant moved to AiChatController (ai-access): every data read goes through the AI data-access gate.
+
+  // ---------- money watch ----------
+
+  @Roles(Role.ADMIN)
+  @Paid()
+  @Get('money-watch/summary')
+  moneySummary(@Query() q: MoneySummaryQuery) {
+    return this.money.summary(q.period, q.lang ?? 'ru', !!q.refresh);
+  }
 
   // ---------- methodology ----------
 
@@ -192,13 +210,14 @@ export class AiController {
 }
 
 @Module({
-  imports: [AnalyticsModule, MethodologyModule, TypeOrmModule.forFeature([AiProviderConfig, AiUsage])],
+  imports: [AnalyticsModule, MethodologyModule, MoneyWatchModule, TypeOrmModule.forFeature([AiProviderConfig, AiUsage])],
   controllers: [AiController, AiProviderConfigController],
   providers: [
     AiService,
     AiStudioService,
     AiProviderConfigService,
     AiSecretsService,
+    AiMoneyService,
     {
       provide: AiEngine,
       useFactory: () => {

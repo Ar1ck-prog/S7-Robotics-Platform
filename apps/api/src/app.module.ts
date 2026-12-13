@@ -19,6 +19,7 @@ import { ClassworkModule } from './classwork/classwork.module';
 import { ParentModule } from './parent/parent.module';
 import { TasksModule } from './tasks/tasks.module';
 import { FinanceModule } from './finance/finance.module';
+import { MoneyWatchModule } from './money-watch/money-watch.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { QueueModule } from './queue/queue.module';
@@ -51,6 +52,7 @@ import { AiAccessModule } from './ai-access/ai-access.module';
     TasksModule,
     FinanceModule,
     AnalyticsModule,
+    MoneyWatchModule,
     AiModule,
     AiAccessModule,
     WhatsAppModule,

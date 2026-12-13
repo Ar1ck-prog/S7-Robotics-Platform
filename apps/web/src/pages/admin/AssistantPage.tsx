@@ -26,6 +26,7 @@ const TOOL_LABEL: Record<string, string> = {
   get_debts: tr('Долги'),
   get_leads: tr('Заявки'),
   get_finance_summary: tr('Финансы'),
+  get_money_watch: tr('Куда уходят деньги'),
   get_methodology: tr('Методика'),
   center_snapshot: tr('Сводка центра'),
   find_students: tr('Ученики'),

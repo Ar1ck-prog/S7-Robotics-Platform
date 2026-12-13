@@ -125,6 +125,8 @@ describe('AI studio and assistant (e2e, fake model)', () => {
   it('assistant: tools go through the data-access gate; default admin profile reads first names only, no parents', async () => {
     await ctx
       .http()
+      .put('/api/ai-admin/data-access/internal_admin/settings')
+      .set(c.admin.auth)
       .send({ allowedTools: ['get_students', 'get_groups', 'get_methodology', 'get_parents'], maxToolCalls: 8 })
       .expect((res) => {
         if (res.status !== 200) throw new Error(`${res.status} ${JSON.stringify(res.body)}`);
@@ -146,7 +148,7 @@ describe('AI studio and assistant (e2e, fake model)', () => {
     const out = ai.toolOutput;
     expect(out).toContain('Алихан');
     expect(out).toContain(c.groupA.name);
-    expect(out).toContain('LEGO WeDo 2.0');
+    expect(out).toContain('Улитка-фонарик'); // methodology tool output
     expect(out).not.toContain('Жумабаев');
     expect(out).not.toMatch(/\+7\d{10}/);
     const audit = await ctx.ds.query(`SELECT data FROM audit_logs WHERE action = 'ai.assistant'`);
