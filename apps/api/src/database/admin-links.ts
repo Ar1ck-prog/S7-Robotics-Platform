@@ -41,7 +41,7 @@ async function main() {
     }
     console.log(`\nPersonal links, valid ${o.days} d. Send each one privately — it opens the account:\n`);
     for (const l of links) {
-      console.log(`${l.role === 'ADMIN' ? 'Админ ' : 'Ментор'}  ${l.fullName}${l.needsPhone ? '  (введёт свой номер)' : ''}`);
+      console.log(`${l.role === 'MENTOR' ? 'Ментор' : 'Админ '}  ${l.fullName}${l.needsPhone ? '  (введёт свой номер)' : ''}`);
       console.log(`        ${l.url}\n`);
     }
   } finally {

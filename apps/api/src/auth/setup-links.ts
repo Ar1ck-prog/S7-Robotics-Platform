@@ -31,7 +31,9 @@ export interface SetupLink {
  * (the login), email and password. Earlier unused links of the same person stop working. Used by `npm run db:admin-links`.
  */
 export async function issueSetupLinks(ds: DataSource, o: SetupLinkOptions): Promise<SetupLink[]> {
-  const roles = o.mentors ? [Role.ADMIN, Role.MENTOR] : [Role.ADMIN];
+  // every administrator kind: the head admin is SUPER_ADMIN since multibranch, branch admins are BRANCH_ADMIN
+  const admins = [Role.SUPER_ADMIN, Role.ADMIN, Role.BRANCH_ADMIN];
+  const roles = o.mentors ? [...admins, Role.MENTOR] : admins;
   let people = await ds.getRepository(User).find({
     where: { role: In(roles), status: o.all ? Not(UserStatus.BLOCKED) : UserStatus.INVITED },
     order: { role: 'ASC', fullName: 'ASC' },

@@ -60,4 +60,11 @@ describe('Admin setup links (e2e)', () => {
     await ctx.http().get(`/api/auth/invite/${tokenOf(mentors[0].url)}`).expect(400);
     await ctx.http().get(`/api/auth/invite/${tokenOf(newer[0].url)}`).expect(200);
   });
+  it('covers every administrator kind: the head admin (SUPER_ADMIN) and branch admins too', async () => {
+    const users = ctx.ds.getRepository(User);
+    await users.save(users.create({ role: Role.SUPER_ADMIN, fullName: 'Главный Тест', phone: '+77010000901', status: UserStatus.INVITED }));
+    await users.save(users.create({ role: Role.BRANCH_ADMIN, fullName: 'Филиальный Тест', phone: '+77010000902', status: UserStatus.INVITED }));
+    const links = await issueSetupLinks(ctx.ds, { appUrl: 'http://x', names: ['Тест'] });
+    expect(links.map((l) => l.role).sort()).toEqual([Role.BRANCH_ADMIN, Role.SUPER_ADMIN].sort());
+  });
 });
