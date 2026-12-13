@@ -20,6 +20,7 @@ export type NotificationType =
   | 'contract.expiring'
   | 'lead.new'
   | 'inventory.report'
+  | 'money_watch.finding'
   | 'system';
 
 /** In-app notification. External channels (Telegram/SMS) are delivered by the notifications queue. */

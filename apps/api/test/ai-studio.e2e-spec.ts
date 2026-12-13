@@ -121,12 +121,13 @@ describe('AI studio and assistant (e2e, fake model)', () => {
       .send({ messages: [{ role: 'user', content: 'Как дела в центре?' }], lang: 'ru' })
       .expect(201);
     expect(r.body).toEqual({ text: 'Готово', toolsUsed: expect.arrayContaining(['center_snapshot', 'find_students', 'inventory']) });
-    expect(ai.toolNames).toHaveLength(9);
+    expect(ai.toolNames).toHaveLength(10);
     const out = ai.toolOutput;
     expect(out).toContain('Алихан');
     expect(out).toContain(`/admin/students/${c.studentA.id}`);
     expect(out).toContain(c.groupA.name);
     expect(out).toContain('LEGO WeDo 2.0 WD-01');
+    expect(out).toContain('Ушло всего'); // money_watch: sums and categories only
     expect(out).toContain('урок 1 «Улитка-фонарик»');
     expect(out).not.toContain('Жумабаев');
     expect(out).not.toMatch(/\+7\d{10}/);

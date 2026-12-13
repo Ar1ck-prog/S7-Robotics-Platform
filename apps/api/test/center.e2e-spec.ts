@@ -1,5 +1,10 @@
+import { addDays, isoWeekday, todayLocal } from '../src/common/time';
 import { createTestApp, TestCtx } from './helpers';
 import { acceptInvite, buildCenter } from './fixtures';
+
+/** The coming Monday (today, if it is Monday): children are enrolled from today, so the test weeks must not lie in the past. */
+const MON = addDays(todayLocal(), (8 - isoWeekday(todayLocal())) % 7);
+const D = (days: number) => addDays(MON, days);
 
 describe('Center structure & access (e2e)', () => {
   let ctx: TestCtx;
@@ -23,27 +28,27 @@ describe('Center structure & access (e2e)', () => {
 
   it('generates lessons from the weekly template (idempotent) and numbers them', async () => {
     // Dec 7 2026 is Monday → Mon/Wed slots in two weeks = 4 lessons
-    const r = await ctx.http().post(`/api/groups/${c.groupA.id}/lessons/generate`).set(c.admin.auth).send({ from: '2026-12-07', to: '2026-12-20' }).expect(201);
+    const r = await ctx.http().post(`/api/groups/${c.groupA.id}/lessons/generate`).set(c.admin.auth).send({ from: D(0), to: D(13) }).expect(201);
     expect(r.body.created).toBe(4);
     const again = await ctx
       .http()
       .post(`/api/groups/${c.groupA.id}/lessons/generate`)
       .set(c.admin.auth)
-      .send({ from: '2026-12-07', to: '2026-12-20' })
+      .send({ from: D(0), to: D(13) })
       .expect(201);
     expect(again.body.created).toBe(0);
-    const list = await ctx.http().get('/api/lessons').query({ from: '2026-12-07', to: '2026-12-20', groupId: c.groupA.id }).set(c.admin.auth).expect(200);
+    const list = await ctx.http().get('/api/lessons').query({ from: D(0), to: D(13), groupId: c.groupA.id }).set(c.admin.auth).expect(200);
     expect(list.body.map((l: { programNumber: number }) => l.programNumber)).toEqual([1, 2, 3, 4]);
-    expect(list.body[0]).toMatchObject({ date: '2026-12-07', startTime: '16:00', groupName: 'LEGO A · Пн/Ср', studentsCount: 1 });
+    expect(list.body[0]).toMatchObject({ date: D(0), startTime: '16:00', groupName: 'LEGO A · Пн/Ср', studentsCount: 1 });
   });
 
   it('cancelling a lesson shifts the program: the next lesson takes its methodology number', async () => {
-    const list = await ctx.http().get('/api/lessons').query({ from: '2026-12-07', to: '2026-12-20', groupId: c.groupA.id }).set(c.admin.auth).expect(200);
+    const list = await ctx.http().get('/api/lessons').query({ from: D(0), to: D(13), groupId: c.groupA.id }).set(c.admin.auth).expect(200);
     await ctx.http().post(`/api/lessons/${list.body[1].id}/cancel`).set(c.admin.auth).send({ reason: 'Карантин', byCenter: true }).expect(201);
-    const after = await ctx.http().get('/api/lessons').query({ from: '2026-12-07', to: '2026-12-20', groupId: c.groupA.id }).set(c.admin.auth).expect(200);
+    const after = await ctx.http().get('/api/lessons').query({ from: D(0), to: D(13), groupId: c.groupA.id }).set(c.admin.auth).expect(200);
     expect(after.body.map((l: { programNumber: number | null }) => l.programNumber)).toEqual([1, null, 2, 3]);
     await ctx.http().post(`/api/lessons/${list.body[1].id}/restore`).set(c.admin.auth).expect(201);
-    const restored = await ctx.http().get('/api/lessons').query({ from: '2026-12-07', to: '2026-12-20', groupId: c.groupA.id }).set(c.admin.auth).expect(200);
+    const restored = await ctx.http().get('/api/lessons').query({ from: D(0), to: D(13), groupId: c.groupA.id }).set(c.admin.auth).expect(200);
     expect(restored.body.map((l: { programNumber: number }) => l.programNumber)).toEqual([1, 2, 3, 4]);
   });
 
@@ -64,8 +69,8 @@ describe('Center structure & access (e2e)', () => {
     await ctx.http().get(`/api/students/${c.studentB.id}`).set(parentA.auth).expect(403);
     const kids = await ctx.http().get('/api/me/children').set(parentA.auth).expect(200);
     expect(kids.body.map((k: { id: string }) => k.id)).toEqual([c.studentA.id]);
-    await ctx.http().post(`/api/groups/${c.groupB.id}/lessons/generate`).set(c.admin.auth).send({ from: '2026-12-07', to: '2026-12-13' }).expect(201);
-    const lessons = await ctx.http().get('/api/lessons').query({ from: '2026-12-07', to: '2026-12-13' }).set(parentA.auth).expect(200);
+    await ctx.http().post(`/api/groups/${c.groupB.id}/lessons/generate`).set(c.admin.auth).send({ from: D(0), to: D(6) }).expect(201);
+    const lessons = await ctx.http().get('/api/lessons').query({ from: D(0), to: D(6) }).set(parentA.auth).expect(200);
     expect(lessons.body.length).toBeGreaterThan(0);
     expect(lessons.body.every((l: { groupId: string }) => l.groupId === c.groupA.id)).toBe(true);
     await ctx.http().get(`/api/groups/${c.groupA.id}`).set(parentA.auth).expect(403);
@@ -80,28 +85,28 @@ describe('Center structure & access (e2e)', () => {
       .http()
       .post(`/api/groups/${c.groupB.id}/transfer`)
       .set(c.admin.auth)
-      .send({ studentId: extra.body.student.id, toGroupId: c.groupA.id, date: '2026-12-10' })
+      .send({ studentId: extra.body.student.id, toGroupId: c.groupA.id, date: D(3) })
       .expect(201);
     const s = await ctx.http().get(`/api/students/${extra.body.student.id}`).set(c.admin.auth).expect(200);
     expect(s.body.history).toHaveLength(2);
-    expect(s.body.history.find((h: { endDate: string | null }) => h.endDate === '2026-12-09').endReason).toMatch(/Перевод/);
+    expect(s.body.history.find((h: { endDate: string | null }) => h.endDate === D(2)).endReason).toMatch(/Перевод/);
   });
 
   it('substitution: lesson moves to another mentor who then sees it', async () => {
-    const list = await ctx.http().get('/api/lessons').query({ from: '2026-12-07', to: '2026-12-20', groupId: c.groupA.id }).set(c.admin.auth).expect(200);
+    const list = await ctx.http().get('/api/lessons').query({ from: D(0), to: D(13), groupId: c.groupA.id }).set(c.admin.auth).expect(200);
     const target = list.body[3];
     const upd = await ctx.http().patch(`/api/lessons/${target.id}`).set(c.admin.auth).send({ mentorId: c.mentorB.user.id }).expect(200);
     expect(upd.body.isSubstitution).toBe(true);
-    const bLessons = await ctx.http().get('/api/lessons').query({ from: '2026-12-07', to: '2026-12-20' }).set(c.mentorB.auth).expect(200);
+    const bLessons = await ctx.http().get('/api/lessons').query({ from: D(0), to: D(13) }).set(c.mentorB.auth).expect(200);
     expect(bLessons.body.map((l: { id: string }) => l.id)).toContain(target.id);
-    const aLessons = await ctx.http().get('/api/lessons').query({ from: '2026-12-07', to: '2026-12-20' }).set(c.mentorA.auth).expect(200);
+    const aLessons = await ctx.http().get('/api/lessons').query({ from: D(0), to: D(13) }).set(c.mentorA.auth).expect(200);
     expect(aLessons.body.map((l: { id: string }) => l.id)).not.toContain(target.id);
   });
 
   it('rescheduling keeps the original slot and renumbers by real order', async () => {
-    const list = await ctx.http().get('/api/lessons').query({ from: '2026-12-07', to: '2026-12-20', groupId: c.groupA.id }).set(c.admin.auth).expect(200);
+    const list = await ctx.http().get('/api/lessons').query({ from: D(0), to: D(13), groupId: c.groupA.id }).set(c.admin.auth).expect(200);
     const first = list.body[0];
-    const moved = await ctx.http().patch(`/api/lessons/${first.id}`).set(c.admin.auth).send({ date: '2026-12-19', startTime: '11:00' }).expect(200);
+    const moved = await ctx.http().patch(`/api/lessons/${first.id}`).set(c.admin.auth).send({ date: D(12), startTime: '11:00' }).expect(200);
     expect(moved.body.originalStartsAt).toBeTruthy();
     expect(moved.body.programNumber).toBe(4);
   });

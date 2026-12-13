@@ -6,10 +6,12 @@ import { AuditService } from '../audit/audit.service';
 import { Actor } from '../common/actor';
 import { addDays, localDate, localTime, todayLocal } from '../common/time';
 import { InventoryService } from '../inventory/inventory.service';
+import { MoneyWatchService } from '../money-watch/money-watch.service';
+import { moneyFacts } from './ai-money.service';
 import type { AgentTool, AgentTurn } from './ai.engine';
 import { AiService, firstName, type BriefingLang } from './ai.service';
+import { tenge } from '../common/money-format';
 
-const tenge = (tiyn: number) => `${Math.round(Number(tiyn) / 100).toLocaleString('ru-RU')} ₸`;
 const WEEKDAY = ['', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
 
 const LANGUAGE: Record<BriefingLang, string> = {
@@ -19,7 +21,7 @@ const LANGUAGE: Record<BriefingLang, string> = {
 };
 
 const SYSTEM = `Ты ИИ-ассистент администратора детского центра робототехники S7 Robotics (Актау).
-У тебя есть инструменты, которые читают живые данные центра: ученики, группы, расписание, долги, заявки, деньги, методика, инвентарь.
+У тебя есть инструменты, которые читают живые данные центра: ученики, группы, расписание, долги, заявки, деньги и куда они уходят, методика, инвентарь.
 Правила:
 - Отвечай только по данным из инструментов. Если данных нет — так и скажи и подскажи, где их завести. Цифры не выдумывай.
 - Сначала вызови нужные инструменты (можно несколько), потом ответь коротко и по делу: вывод первым, затем детали списком.
@@ -42,6 +44,7 @@ export class AiAssistantService {
     private readonly analytics: AnalyticsService,
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
+    private readonly money: MoneyWatchService,
   ) {}
 
   tools(actor: Actor): AgentTool[] {
@@ -71,6 +74,12 @@ export class AiAssistantService {
         'Деньги за месяц: начислено, оплачено, долг, зарплаты, расходы, прибыль, плюс динамика за полгода.',
         z.object({ month: z.string().regex(/^\d{4}-\d{2}$/).optional().describe('YYYY-MM, по умолчанию текущий') }),
         (i) => this.finance(i.month),
+      ),
+      tool(
+        'money_watch',
+        'Куда уходят деньги за месяц: статьи расходов и зарплаты против обычного уровня, и находки проверки (двойные записи, переплаты, счета не выставлены, резкий рост статьи, крупные скидки и расходы без комментария).',
+        z.object({ month: z.string().regex(/^\d{4}-\d{2}$/).optional().describe('YYYY-MM, по умолчанию текущий') }),
+        async (i) => `${moneyFacts(await this.money.overview(`${i.month ?? todayLocal().slice(0, 7)}-01`))}\nПодробно и с кнопками: [Куда уходят деньги](/admin/money)`,
       ),
       tool(
         'methodology_lesson',

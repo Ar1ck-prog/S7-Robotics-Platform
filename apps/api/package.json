@@ -25,6 +25,7 @@
     "db:import-methodology:prod": "node dist/database/import-methodology.js",
     "db:import-students": "ts-node src/database/import-students.ts",
     "db:import-students:prod": "node dist/database/import-students.js",
+    "ai:gym": "ts-node src/money-watch/gym/run.ts",
     "test": "jest --config jest.config.js",
     "test:e2e": "jest --config test/jest-e2e.config.js --runInBand"
   },

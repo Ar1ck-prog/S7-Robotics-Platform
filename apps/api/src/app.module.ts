@@ -21,6 +21,7 @@ import { ChatModule } from './chat/chat.module';
 import { TasksModule } from './tasks/tasks.module';
 import { FinanceModule } from './finance/finance.module';
 import { InventoryModule } from './inventory/inventory.module';
+import { MoneyWatchModule } from './money-watch/money-watch.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { QueueModule } from './queue/queue.module';
@@ -53,6 +54,7 @@ import { StorageModule } from './storage/storage.module';
     FinanceModule,
     AnalyticsModule,
     InventoryModule,
+    MoneyWatchModule,
     AiModule,
   ],
   controllers: [HealthController, MeController],
