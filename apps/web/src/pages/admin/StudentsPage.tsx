@@ -10,7 +10,7 @@ import { NativeSelect, SearchInput } from '@/components/ui/form';
 import { Avatar, Badge, Card } from '@/components/ui/surface';
 import { api, type Page } from '@/lib/api';
 import { RELATION, STUDENT_STATUS, type Student, type StudentStatus } from '@/lib/domain';
-import { age, phone, yearsLabel } from '@/lib/format';
+import { age, money, phone, yearsLabel } from '@/lib/format';
 import { useBranchId } from '@/lib/branch';
 import { useGroups } from '@/lib/queries';
 import { tr } from '@/lib/i18n';
@@ -22,6 +22,11 @@ function useDebounced<T>(value: T, ms = 300) {
     return () => clearTimeout(t);
   }, [value, ms]);
   return v;
+}
+
+function paymentText({ day, amount, type }: NonNullable<Student['payments']>[number]) {
+  const sum = type === 'per_lesson' ? tr('{0} за занятие', money(amount)) : type === 'package' ? tr('{0} за пакет', money(amount)) : money(amount);
+  return { sum, day: tr('до {0} числа', day) };
 }
 
 export default function StudentsPage() {
@@ -136,6 +141,7 @@ export default function StudentsPage() {
                     <Th>{tr('Ученик')}</Th>
                     <Th>{tr('Группа')}</Th>
                     <Th>{tr('Родители')}</Th>
+                    <Th>{tr('Оплата')}</Th>
                     <Th>{tr('Статус')}</Th>
                   </tr>
                 </thead>
@@ -185,6 +191,21 @@ export default function StudentsPage() {
                             ))}
                           </div>
                         </Td>
+                        <Td className="whitespace-nowrap">
+                          {s.payments?.length ? (
+                            s.payments.map((p, i) => {
+                              const t = paymentText(p);
+                              return (
+                                <div key={i}>
+                                  <div className="text-[13px] font-semibold">{t.sum}</div>
+                                  <div className="text-xs text-fg-subtle">{t.day}</div>
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <span className="text-xs text-fg-subtle">{tr('нет договора')}</span>
+                          )}
+                        </Td>
                         <Td>
                           <Badge tone={STUDENT_STATUS[s.status].tone} dot>
                             {STUDENT_STATUS[s.status].label}
@@ -212,6 +233,20 @@ export default function StudentsPage() {
                           </Badge>
                         </div>
                         <div className="truncate text-[13px] text-fg-subtle">{s.enrollments.map((e) => e.group.name).join(', ') || tr('без группы')}</div>
+                        <div className="text-[13px]">
+                          {s.payments?.length ? (
+                            s.payments.map((p, i) => {
+                              const t = paymentText(p);
+                              return (
+                                <div key={i}>
+                                  <span className="font-semibold">{t.sum}</span> <span className="text-fg-subtle">{t.day}</span>
+                                </div>
+                              );
+                            })
+                          ) : (
+                            <span className="text-fg-subtle">{tr('нет договора')}</span>
+                          )}
+                        </div>
                       </div>
                     </Link>
                     {parent?.phone && (

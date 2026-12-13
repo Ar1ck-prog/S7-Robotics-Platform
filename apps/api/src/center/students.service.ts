@@ -7,6 +7,9 @@ import { Actor } from '../common/actor';
 import { likeTerm, pageArgs } from '../common/pagination';
 import { normalizePhone } from '../common/phone';
 import { todayLocal } from '../common/time';
+import { DiscountKind, TariffType } from '../finance/finance.entities';
+import { discountAmount } from '../finance/money';
+import { SettingsService } from '../settings/settings.service';
 import { Role, toPublicUser, User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { CreateStudentDto, NewParentDto, StudentQuery, UpdateStudentDto } from './center.dto';
@@ -23,6 +26,7 @@ export class StudentsService {
     private readonly audit: AuditService,
     private readonly users: UsersService,
     private readonly groups: GroupsService,
+    private readonly settings: SettingsService,
   ) {}
 
   private withRelations() {
@@ -72,7 +76,43 @@ export class StudentsService {
       );
     }
     const [items, total] = await qb.getManyAndCount();
-    return { items, total, page, pageSize };
+    const payments = await this.paymentsOf(items.map((s) => s.id));
+    return { items: items.map((s) => ({ ...s, payments: payments.get(s.id) ?? [] })), total, page, pageSize };
+  }
+
+  /**
+   * When and how much each family pays, from the active contracts (admin list only).
+   * Price is the tariff with a still valid discount, in tiyn; corrections of a particular invoice are not included.
+   */
+  private async paymentsOf(studentIds: string[]) {
+    const out = new Map<string, { day: number; amount: number; type: TariffType }[]>();
+    if (!studentIds.length) return out;
+    const today = todayLocal();
+    const rows: {
+      studentId: string;
+      paymentDay: number | null;
+      price: string;
+      type: TariffType;
+      kind: DiscountKind | null;
+      value: string | null;
+    }[] = await this.ds.query(
+      `SELECT c.student_id AS "studentId", c.payment_day AS "paymentDay", t.price, t.type, d.kind, d.value
+         FROM contracts c
+         JOIN tariffs t ON t.id = c.tariff_id
+         LEFT JOIN discounts d ON d.id = c.discount_id AND d.is_active AND (d.valid_to IS NULL OR d.valid_to >= $3)
+        WHERE c.student_id = ANY($1) AND c.status = 'active' AND c.deleted_at IS NULL AND (c.end_date IS NULL OR c.end_date >= $2)
+        ORDER BY c.start_date`,
+      [studentIds, today, `${today.slice(0, 8)}01`],
+    );
+    const defaultDay = await this.settings.get('payments.defaultDueDay');
+    for (const r of rows) {
+      const price = Number(r.price);
+      const discount = r.kind ? { name: '', kind: r.kind, value: Number(r.value) } : null;
+      const list = out.get(r.studentId) ?? [];
+      list.push({ day: r.paymentDay ?? defaultDay, amount: price - discountAmount(discount, price), type: r.type });
+      out.set(r.studentId, list);
+    }
+    return out;
   }
 
   async get(actor: Actor, id: string) {

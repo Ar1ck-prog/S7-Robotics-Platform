@@ -95,6 +95,8 @@ export interface Student {
   parents: ParentLink[];
   enrollments: Enrollment[];
   history?: { id: string; startDate: string; endDate: string | null; endReason: string | null; groupId: string; groupName: string }[];
+  /** active contracts: day of month and price in tiyn; only the admin student list sends it */
+  payments?: { day: number; amount: number; type: 'monthly' | 'per_lesson' | 'package' }[];
   createdAt: string;
 }
 

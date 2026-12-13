@@ -1963,5 +1963,9 @@
  "Отвязать {0}?": "Unlink {0}?",
  "Родитель перестанет видеть этого ребёнка в кабинете. Аккаунт родителя и его другие дети останутся.": "The parent will no longer see this child in their account. The parent's account and other children stay.",
  "Отвязать": "Unlink",
- "Это ваш кабинет родителя в S7 Robotics ({0}): расписание, посещаемость, отчёты ментора и оплаты.": "This is your parent account at S7 Robotics ({0}): schedule, attendance, mentor reports and payments."
+ "Это ваш кабинет родителя в S7 Robotics ({0}): расписание, посещаемость, отчёты ментора и оплаты.": "This is your parent account at S7 Robotics ({0}): schedule, attendance, mentor reports and payments.",
+  "{0} за занятие": "{0} per lesson",
+  "{0} за пакет": "{0} per package",
+  "до {0} числа": "by day {0}",
+  "нет договора": "no contract"
 }
