@@ -8,6 +8,9 @@ import type { PlanStage } from './methodology.entities';
  *   [Heading4] Ход урока        «0–10. Знакомство по кругу. …» per line → timed plan
  *   [Heading4] Программа | Сделай сам | Игра | …                       ← free sections
  *
+ * The Kazakh edition («Әдістеме») has the same layout: «1-сабақ. Ұлу-шам», Тақырып / Күрделілігі / …,
+ * «Сабақ барысы». Its labels are mapped onto the Russian keys below; the lesson text keeps its own language.
+ *
  * Pure functions: the caller unzips word/document.xml. The text itself never goes into the repository.
  */
 
@@ -17,8 +20,12 @@ export interface DocxParagraph {
   text: string;
 }
 
+export type CardLang = 'ru' | 'kk';
+
 export interface LessonCard {
   number: number;
+  /** language of the card; fields are keyed by the Russian label either way */
+  lang: CardLang;
   title: string;
   fields: Record<string, string>;
   sections: { name: string; lines: string[] }[];
@@ -61,6 +68,27 @@ const headingLevel = (style: string) => {
   return m ? Number(m[1]) : 0;
 };
 
+/** Kazakh field labels → the Russian keys the rest of the import uses. */
+const KK_FIELDS: Record<string, string> = {
+  Тақырып: 'Тема',
+  Күрделілігі: 'Сложность',
+  'Сабақтың мақсаты': 'Цель урока',
+  'Оқушы не үйренеді': 'Чему научится ученик',
+  Құндылықтар: 'Ценности',
+  Нұсқаулық: 'Инструкция',
+  'Құрастыру бейнесі': 'Видео сборки',
+  'Балаларға көрсету': 'Показать детям',
+  Дайындау: 'Подготовить',
+};
+
+/** Kazakh section headings that the import treats specially → their Russian names. */
+const KK_SECTIONS: Record<string, string> = { 'Сабақ барысы': 'Ход урока', Бағдарлама: 'Программа', 'Өзің жаса': 'Сделай сам', Ойын: 'Игра' };
+
+const sectionKey = (card: LessonCard, name: string) => (card.lang === 'kk' ? (KK_SECTIONS[name] ?? name) : name);
+
+/** «Урок 1. Улитка» / «Занятие 1. …» / «1-сабақ. Ұлу-шам» */
+const LESSON_HEADING = /^(?:(?:Урок|Занятие)\s+(\d+)|(\d+)-сабақ)\.\s*(.+)$/;
+
 /** Lesson cards in document order; a card ends at the next heading of level 1–3. */
 export function parseLessonCards(paras: DocxParagraph[]): LessonCard[] {
   const cards: LessonCard[] = [];
@@ -68,7 +96,10 @@ export function parseLessonCards(paras: DocxParagraph[]): LessonCard[] {
   let head: string[] = [];
   const close = () => {
     if (!card) return;
-    for (let i = 0; i + 1 < head.length; i += 2) card.fields[head[i]] = head[i + 1];
+    for (let i = 0; i + 1 < head.length; i += 2) {
+      const label = card.lang === 'kk' ? (KK_FIELDS[head[i]] ?? head[i]) : head[i];
+      card.fields[label] = head[i + 1];
+    }
     cards.push(card);
     card = null;
     head = [];
@@ -77,8 +108,8 @@ export function parseLessonCards(paras: DocxParagraph[]): LessonCard[] {
     const level = headingLevel(p.style);
     if (level >= 1 && level <= 3) {
       close();
-      const m = level === 3 ? /^Урок\s+(\d+)\.\s*(.+)$/.exec(p.text) : null;
-      if (m) card = { number: Number(m[1]), title: m[2].trim(), fields: {}, sections: [] };
+      const m = level === 3 ? LESSON_HEADING.exec(p.text) : null;
+      if (m) card = { number: Number(m[1] ?? m[2]), lang: m[2] ? 'kk' : 'ru', title: m[3].trim(), fields: {}, sections: [] };
       continue;
     }
     if (!card) continue;
@@ -104,21 +135,50 @@ export function planStage(line: string): PlanStage | null {
 const join = (lines: string[]) => lines.join('\n').trim();
 
 /** Which plan stage a free section belongs to (its text is shown under that stage). */
-function stageFor(plan: PlanStage[], section: string, text: string): number {
+function stageFor(plan: PlanStage[], section: string, text: string, lang: CardLang): number {
   const has = (re: RegExp) => plan.findIndex((s) => re.test(`${s.title} ${s.description ?? ''}`));
   if (section === 'Игра') {
     const name = /«([^»]+)»/.exec(text)?.[1];
     const byName = name ? plan.findIndex((s) => `${s.title} ${s.description ?? ''}`.includes(name)) : -1;
-    return byName >= 0 ? byName : has(/\bИгра\b/i);
+    return byName >= 0 ? byName : has(lang === 'kk' ? /ойын/iu : /(?<![а-яё])игра(?![а-яё])/iu);
   }
-  if (section === 'Сделай сам') return has(/Сделай сам/i);
-  if (section === 'Программа') return has(/программ/i);
+  if (section === 'Сделай сам') return has(lang === 'kk' ? /Өзің жаса/iu : /Сделай сам/i);
+  if (section === 'Программа') return has(lang === 'kk' ? /бағдарлам/iu : /программ/i);
   return -1;
 }
 
+/** Labels for the text the mentor reads, in the card's own language. */
+const LABELS: Record<CardLang, Record<string, string>> = {
+  ru: {
+    Тема: 'Тема',
+    'Цель урока': 'Цель',
+    'Чему научится ученик': 'Чему научится',
+    Ценности: 'Ценности',
+    Сложность: 'Сложность',
+    Подготовить: 'Подготовить',
+    Инструкция: 'Инструкция',
+    'Видео сборки': 'Видео сборки',
+    'Показать детям': 'Показать детям',
+  },
+  kk: {
+    Тема: 'Тақырып',
+    'Цель урока': 'Мақсаты',
+    'Чему научится ученик': 'Оқушы не үйренеді',
+    Ценности: 'Құндылықтар',
+    Сложность: 'Күрделілігі',
+    Подготовить: 'Дайындау',
+    Инструкция: 'Нұсқаулық',
+    'Видео сборки': 'Құрастыру бейнесі',
+    'Показать детям': 'Балаларға көрсету',
+  },
+};
+
+/** «Домашнее задание(-секрет): …», «Үйге тапсырма: …», «Үй тапсырмасы: …» — the first sentence after the colon/dash */
+const HOMEWORK = /(?:Домашнее задание(?:-[^\s:]+)?|Үйге тапсырма|[Үү]й тапсырмасы)\s*[:—–]\s*([^]*?\.)(?:\s|$)/;
+
 export function cardToLesson(card: LessonCard): ImportedLesson {
   const f = card.fields;
-  const planSection = card.sections.find((s) => s.name === 'Ход урока');
+  const planSection = card.sections.find((s) => sectionKey(card, s.name) === 'Ход урока');
   const plan = (planSection?.lines ?? []).map(planStage).filter((s): s is PlanStage => !!s);
 
   const extras: string[] = [];
@@ -127,26 +187,25 @@ export function cardToLesson(card: LessonCard): ImportedLesson {
     if (s === planSection) continue;
     const text = join(s.lines);
     if (!text) continue;
-    // «Домашнее задание: …» or «Домашнее задание-секрет: …» — the first sentence after the colon/dash
-    const hw = /Домашнее задание(?:-[^\s:]+)?\s*[:—–]\s*([^]*?\.)(?:\s|$)/.exec(text);
+    const hw = HOMEWORK.exec(text);
     if (hw && !homework) homework = hw[1].trim();
-    const at = stageFor(plan, s.name, text);
+    const at = stageFor(plan, sectionKey(card, s.name), text, card.lang);
     if (at >= 0) {
       const st = plan[at];
       st.description = [st.description, `${s.name}: ${text}`].filter(Boolean).join('\n\n');
     } else extras.push(`${s.name}:\n${text}`);
   }
 
-  const line = (label: string, key: string) => (f[key] ? `${label}: ${f[key]}` : null);
+  const line = (key: string) => (f[key] ? `${LABELS[card.lang][key]}: ${f[key]}` : null);
   const goals = [
-    [line('Тема', 'Тема'), line('Цель', 'Цель урока'), line('Чему научится', 'Чему научится ученик'), line('Ценности', 'Ценности'), line('Сложность', 'Сложность')]
+    [line('Тема'), line('Цель урока'), line('Чему научится ученик'), line('Ценности'), line('Сложность')]
       .filter(Boolean)
       .join('\n'),
     ...extras,
   ]
     .filter(Boolean)
     .join('\n\n');
-  const equipment = [line('Подготовить', 'Подготовить'), line('Инструкция', 'Инструкция'), line('Видео сборки', 'Видео сборки'), line('Показать детям', 'Показать детям')]
+  const equipment = [line('Подготовить'), line('Инструкция'), line('Видео сборки'), line('Показать детям')]
     .filter(Boolean)
     .join('\n');
 

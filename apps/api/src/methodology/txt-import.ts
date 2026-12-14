@@ -68,7 +68,7 @@ export function parseTxtLessonCards(text: string): LessonCard[] {
     const line = raw.trim();
     const header = LESSON_HEADER.exec(line);
     if (header) {
-      card = { number: Number(header[1]), title: header[2].trim(), fields: {}, sections: [] };
+      card = { number: Number(header[1]), lang: 'ru', title: header[2].trim(), fields: {}, sections: [] };
       cards.push(card);
       section = null;
       pendingField = null;

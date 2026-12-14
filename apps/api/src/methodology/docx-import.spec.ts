@@ -63,3 +63,54 @@ describe('methodology .docx import', () => {
     expect(planStage('Просто текст')).toBeNull();
   });
 });
+
+describe('methodology .docx import, Kazakh edition', () => {
+  const KK = [
+    p('1-деңгей. Құрастырушы (1–24 сабақтар)', 'Heading3'),
+    p('1-сабақ. Шам', 'Heading3'),
+    ...['Тақырып', 'Алғашқы робот', 'Сабақтың мақсаты', 'Модельді құрастыру', 'Құндылықтар', 'Ұқыптылық', 'Дайындау', 'Карточкалар', 'Нұсқаулық', 'PDF'].map((t) =>
+      p(t),
+    ),
+    p('Сабақ барысы', 'Heading4'),
+    p('0–10. Танысу.'),
+    p('10–20. «Түсті эстафета» ойыны.'),
+    p('20–30. Өзің жаса.'),
+    p('Өзің жаса', 'Heading4'),
+    p('Қабыршақ құрастыру.'),
+    p('Ойын', 'Heading4'),
+    p('«Түсті эстафета». Бірінші болған жұп ұпай алады.'),
+    p('Жаңа оқушыларды қалай тартамыз', 'Heading4'),
+    p('Ата-аналарға бейне. Үйге тапсырма: үйден мотор тап. Соңы.'),
+    p('2-сабақ. Желдеткіш', 'Heading3'),
+    p('Тақырып'),
+    p('Мотор қуаты'),
+  ].join('');
+  const cards = parseLessonCards(docxParagraphs(KK));
+
+  it('reads «N-сабақ» cards and maps the Kazakh labels', () => {
+    expect(cards.map((c) => [c.number, c.lang, c.title])).toEqual([
+      [1, 'kk', 'Шам'],
+      [2, 'kk', 'Желдеткіш'],
+    ]);
+    expect(cards[0].fields['Тема']).toBe('Алғашқы робот');
+    expect(cards[0].fields['Цель урока']).toBe('Модельді құрастыру');
+  });
+
+  it('keeps the lesson in Kazakh: plan, sections on their stages, labels, homework', () => {
+    const l = cardToLesson(cards[0]);
+    expect(l.topic).toBe('Шам');
+    expect(l.plan.map((s) => [s.title, s.minutes])).toEqual([
+      ['Танысу', 10],
+      ['«Түсті эстафета» ойыны', 10],
+      ['Өзің жаса', 10],
+    ]);
+    expect(l.plan[1].description).toMatch(/^Ойын: «Түсті эстафета»/);
+    expect(l.plan[2].description).toBe('Өзің жаса: Қабыршақ құрастыру.');
+    expect(l.goals).toContain('Тақырып: Алғашқы робот\nМақсаты: Модельді құрастыру\nҚұндылықтар: Ұқыптылық');
+    expect(l.goals).toContain('Жаңа оқушыларды қалай тартамыз:\nАта-аналарға бейне.');
+    expect(l.goals).not.toMatch(/Тема:|Цель:/);
+    expect(l.equipment).toBe('Дайындау: Карточкалар\nНұсқаулық: PDF');
+    expect(l.parentSummary).toBe('Алғашқы робот');
+    expect(l.homework).toBe('үйден мотор тап.');
+  });
+});
