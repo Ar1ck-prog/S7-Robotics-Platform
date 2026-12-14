@@ -63,7 +63,7 @@ async function main() {
     throw new Error('unsupported source type «' + (extension || 'no extension') + '»: expected .docx or .txt');
   }
   const lessons = cards.map(cardToLesson);
-  if (!lessons.length) throw new Error('no explicitly numbered «Урок N» or «Занятие N» cards found in the document');
+  if (!lessons.length) throw new Error('no explicitly numbered «Урок N», «Занятие N» or «N-сабақ» cards found in the document');
   const report = validateLessons(lessons.map((lesson) => lesson.number), expected);
   console.log('[methodology] source: ' + extension.slice(1) + '; ' + lessons.length + ' cards; lesson numbers: ' + lessons.map((lesson) => lesson.number).join(', ') + (expected ? '; expected: ' + expected + '; missing: ' + (report.missing.join(', ') || 'none') : ''));
   if (dryRun) {
