@@ -18,6 +18,7 @@ import { StorageService } from '../storage/storage.service';
 import { Role } from '../users/user.entity';
 import { Attendance, AttendanceStatus, FeedbackMedia, LessonFeedback } from './classwork.entities';
 import { AttendanceItemDto, FeedbackDto } from './classwork.dto';
+import { isAdminRole } from '../users/user.entity';
 
 const ALMATY = 'Asia/Almaty';
 /** Attendance may be marked from 30 minutes before the start. */
@@ -92,7 +93,7 @@ export class ClassworkService {
       lessons: rows.map((r) => ({
         ...r,
         substitution: !!r.mentorId && r.mentorId !== r.groupMentorId,
-        topic: r.topicHidden && actor.role !== Role.ADMIN ? null : r.topic,
+        topic: r.topicHidden && !isAdminRole(actor.role) ? null : r.topic,
         methodologyAt: new Date(new Date(r.startsAt as string).getTime() - hours * 3600_000).toISOString(),
       })),
     };
@@ -101,7 +102,7 @@ export class ClassworkService {
   // ---------- lesson workspace ----------
 
   private async editWindow(actor: Actor, lesson: Lesson) {
-    if (actor.role === Role.ADMIN) return { canEdit: true, editableUntil: null as string | null, reason: null as string | null };
+    if (isAdminRole(actor.role)) return { canEdit: true, editableUntil: null as string | null, reason: null as string | null };
     const hours = await this.settings.get('attendance.mentorEditHours');
     const until = new Date(lesson.endsAt.getTime() + hours * 3600_000);
     if (lesson.status === LessonStatus.CANCELLED) return { canEdit: false, editableUntil: until.toISOString(), reason: 'Занятие отменено' };
@@ -279,7 +280,7 @@ export class ClassworkService {
   private async assertFeedbackAccess(actor: Actor, lessonId: string) {
     const lesson = await this.access.assertLesson(actor, lessonId);
     if (lesson.status === LessonStatus.CANCELLED) throw new BadRequestException('Занятие отменено');
-    if (actor.role !== Role.ADMIN && Date.now() < lesson.startsAt.getTime() - EARLY_MARK_MS)
+    if (!isAdminRole(actor.role) && Date.now() < lesson.startsAt.getTime() - EARLY_MARK_MS)
       throw new ForbiddenException('Фидбэк пишется во время или после занятия');
     return lesson;
   }

@@ -13,7 +13,7 @@ export interface AiStatus {
 /** AI features show up only for staff and only when the server has a key and admins have not switched it off. */
 export function useAi(): AiStatus {
   const user = useUser();
-  const staff = user.role === 'ADMIN' || user.role === 'MENTOR';
+  const staff = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.role === 'MENTOR';
   const q = useQuery({ queryKey: ['ai-status'], queryFn: () => api<AiStatus>('/ai/status'), enabled: staff, staleTime: 5 * 60_000, retry: false });
   return q.data ?? { enabled: false, configured: false };
 }

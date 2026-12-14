@@ -19,6 +19,7 @@ import { SettingsService } from '../settings/settings.service';
 import { Role } from '../users/user.entity';
 import { AiEngine, AiRefusalError, AiUnavailableError, type AgentRequest, type AgentResult, type AiPrompt } from './ai.engine';
 import { tenge } from '../common/money-format';
+import { isAdminRole } from '../users/user.entity';
 
 /** Only the first name leaves the server: no surnames, phones or birth dates go to the model. */
 export const firstName = (full: string | null | undefined) => (full ?? '').trim().split(/\s+/)[0] ?? '';
@@ -133,7 +134,7 @@ export class AiService {
     await this.ensureEnabled();
     const lesson = await this.access.assertLesson(actor, lessonId);
     if (lesson.status === LessonStatus.CANCELLED) throw new BadRequestException('Занятие отменено');
-    if (actor.role !== Role.ADMIN && Date.now() < lesson.startsAt.getTime() - 30 * 60_000)
+    if (!isAdminRole(actor.role) && Date.now() < lesson.startsAt.getTime() - 30 * 60_000)
       throw new ForbiddenException('Фидбэк пишется во время или после занятия');
 
     const [info] = await this.ds.query(

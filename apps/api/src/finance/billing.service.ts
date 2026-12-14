@@ -25,6 +25,7 @@ import {
   TariffType,
 } from './finance.entities';
 import { computeInvoice, dueDateFor, fmtMoney, invoiceStatus, lessonPrice, monthBounds, plural, shiftMonth } from './money';
+import { isAdminRole } from '../users/user.entity';
 
 const LOCAL = `(l.starts_at AT TIME ZONE 'Asia/Almaty')::date`;
 const ddmm = (d: string | Date) => new Intl.DateTimeFormat('ru-RU', { timeZone: 'Asia/Almaty', day: '2-digit', month: '2-digit' }).format(new Date(d));
@@ -343,7 +344,7 @@ export class BillingService {
       [id],
     );
     const reminders =
-      actor.role === Role.ADMIN
+      isAdminRole(actor.role)
         ? await this.ds.query(
             `SELECT id, remind_at AS "remindAt", kind, status, text, sent_at AS "sentAt" FROM payment_reminders WHERE invoice_id = $1 AND deleted_at IS NULL ORDER BY remind_at`,
             [id],
