@@ -19,6 +19,7 @@ import {
   TOOL_TIMEOUT_MS,
 } from './ai-access.model';
 import { DATA_TOOLS, DataTool, Scope, TOOL_BY_NAME, usableTools } from './ai-data-tools';
+import { isAdminRole } from '../users/user.entity';
 
 /** Who is asking: the profile and the person whose data boundaries apply. */
 export interface AccessSubject {
@@ -50,7 +51,7 @@ export interface EffectiveProfile {
 }
 
 /** Which profile a signed-in role gets; a role can never pick another profile for itself. */
-export const profileForRole = (role: Role) => (role === Role.ADMIN ? AiProfile.INTERNAL_ADMIN : role === Role.MENTOR ? AiProfile.MENTOR : AiProfile.PARENT);
+export const profileForRole = (role: Role) => (isAdminRole(role) ? AiProfile.INTERNAL_ADMIN : role === Role.MENTOR ? AiProfile.MENTOR : AiProfile.PARENT);
 
 const PROFILE_DEFAULTS: Record<AiProfile, Partial<AiProfileSettings>> = {
   internal_admin: { provider: 'anthropic', maxRecords: 30, maxToolCalls: 8, maxAnswerTokens: 1500 },
@@ -316,7 +317,7 @@ export class AiDataAccessService {
     // signed-in profiles need a signed-in subject of the right role
     if (subject.profile === AiProfile.MENTOR && (subject.role !== Role.MENTOR || !subject.userId)) return deny('нужен вход преподавателя');
     if (subject.profile === AiProfile.PARENT && (subject.role !== Role.PARENT || !subject.userId)) return deny('нужен вход родителя');
-    if (subject.profile === AiProfile.INTERNAL_ADMIN && subject.role !== Role.ADMIN) return deny('нужен вход администратора');
+    if (subject.profile === AiProfile.INTERNAL_ADMIN && !isAdminRole(subject.role)) return deny('нужен вход администратора');
 
     const cleaned =
       rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput)

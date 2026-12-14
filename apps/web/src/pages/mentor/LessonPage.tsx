@@ -7,7 +7,7 @@ import { MethodologySection } from '@/components/lesson/MethodologySection';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState } from '@/components/ui/data';
 import { Badge, Card, Skeleton } from '@/components/ui/surface';
-import { useUser } from '@/lib/auth';
+import { ADMIN_ROLES, useUser } from '@/lib/auth';
 import { useDay, useWorkspace } from '@/lib/classwork';
 import { relativeDay, time } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -26,7 +26,7 @@ const SECTIONS = [
 export default function LessonPage() {
   const { lessonId } = useParams();
   const user = useUser();
-  const base = user.role === 'ADMIN' ? '/admin/lessons' : '/mentor/lesson';
+  const base = ADMIN_ROLES.includes(user.role) ? '/admin/lessons' : '/mentor/lesson';
   if (!lessonId) return <PickToday base={base} />;
   return <Lesson key={lessonId} lessonId={lessonId} base={base} />;
 }

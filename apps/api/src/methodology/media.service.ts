@@ -9,6 +9,7 @@ import { StorageService } from '../storage/storage.service';
 import { Role, User, UserStatus } from '../users/user.entity';
 import { MethodologyAccessService } from './methodology-access.service';
 import { MaterialKind, MaterialStatus } from './methodology.entities';
+import { isAdminRole } from '../users/user.entity';
 
 interface PageToken {
   t: 'p';
@@ -172,6 +173,6 @@ export class MediaService {
   }
 
   isAdmin(a: Actor) {
-    return a.role === Role.ADMIN;
+    return isAdminRole(a.role);
   }
 }

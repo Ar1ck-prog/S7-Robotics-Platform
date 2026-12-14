@@ -55,3 +55,6 @@ export function toPublicUser(u: User): PublicUser {
   const { passwordHash: _p, failedLoginCount: _f, lockedUntil: _l, deletedAt: _d, ...rest } = u as User;
   return rest;
 }
+
+/** Centre-wide administrator: ADMIN or SUPER_ADMIN (the guard lets SUPER_ADMIN through every ADMIN route). */
+export const isAdminRole = (role: Role | string | null | undefined) => role === Role.ADMIN || role === Role.SUPER_ADMIN;

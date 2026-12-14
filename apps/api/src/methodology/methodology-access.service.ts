@@ -11,6 +11,7 @@ import { SettingsService } from '../settings/settings.service';
 import { Role } from '../users/user.entity';
 import { Material, MaterialStatus, MaterialView, MethodologyLesson, Skill } from './methodology.entities';
 import { publicMaterial } from './programs.service';
+import { isAdminRole } from '../users/user.entity';
 
 export type MethodologyState =
   | { state: 'open'; releaseAt: string; lesson: Record<string, unknown> }
@@ -49,13 +50,13 @@ export class MethodologyAccessService {
     if (lesson.status === LessonStatus.CANCELLED) return { state: 'cancelled', programNumber: null };
     if (!lesson.group.programId) return { state: 'no_program', programNumber: lesson.programNumber };
     if (!lesson.programNumber) return { state: 'no_number', programNumber: null };
-    if (actor.role !== Role.ADMIN && Date.now() < releaseAt.getTime())
+    if (!isAdminRole(actor.role) && Date.now() < releaseAt.getTime())
       return { state: 'locked', releaseAt: releaseAt.toISOString(), programNumber: lesson.programNumber };
     const ml = await this.ds
       .getRepository(MethodologyLesson)
       .findOne({ where: { programId: lesson.group.programId, number: lesson.programNumber }, relations: { program: true } });
     if (!ml) return { state: 'missing', programNumber: lesson.programNumber };
-    if (ml.isHidden && actor.role !== Role.ADMIN) return { state: 'hidden', programNumber: lesson.programNumber };
+    if (ml.isHidden && !isAdminRole(actor.role)) return { state: 'hidden', programNumber: lesson.programNumber };
     const materials = await this.ds
       .getRepository(Material)
       .find({ where: { lessonId: ml.id, isCurrent: true }, order: { sortOrder: 'ASC', createdAt: 'ASC' } });
@@ -84,7 +85,7 @@ export class MethodologyAccessService {
   async assertMaterial(actor: Actor, materialId: string, groupLessonId?: string | null) {
     const material = await this.ds.getRepository(Material).findOne({ where: { id: materialId } });
     if (!material) throw new NotFoundException('Материал не найден');
-    if (actor.role === Role.ADMIN) return { material, groupLessonId: groupLessonId ?? null };
+    if (isAdminRole(actor.role)) return { material, groupLessonId: groupLessonId ?? null };
     if (actor.role !== Role.MENTOR || !groupLessonId) throw new ForbiddenException('Нет доступа к материалу');
     const state = await this.forGroupLesson(actor, groupLessonId);
     if (state.state !== 'open') throw new ForbiddenException(state.state === 'locked' ? 'Методика ещё закрыта' : 'Нет доступа к материалу');
@@ -96,7 +97,7 @@ export class MethodologyAccessService {
   /** Records a page view and alerts admins when someone flips through pages unusually fast. */
   async logView(actor: Actor, materialId: string, groupLessonId: string | null, page: number | null, ip: string | null) {
     await this.ds.getRepository(MaterialView).insert({ materialId, userId: actor.id, groupLessonId, page, ip });
-    if (actor.role === Role.ADMIN) return;
+    if (isAdminRole(actor.role)) return;
     const max = await this.settings.get('methodology.maxPagesPerMinute');
     const [{ n }] = await this.ds.query(`SELECT count(*)::int AS n FROM material_views WHERE user_id = $1 AND created_at > now() - interval '1 minute'`, [
       actor.id,

@@ -68,7 +68,7 @@ const useTasks = (params: { assigneeId?: string; q?: string }) =>
 /** Task board (spec 5.4): admins assign and track, mentors move their own tasks to "Done". */
 export default function TasksPage() {
   const user = useUser();
-  const isAdmin = user.role === 'ADMIN';
+  const isAdmin = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
   const [params, setParams] = useSearchParams();
   const openId = params.get('task');
   const [assignee, setAssignee] = React.useState('');
@@ -297,7 +297,7 @@ function TaskDialog({
   people: User[];
 }) {
   const user = useUser();
-  const isAdmin = user.role === 'ADMIN';
+  const isAdmin = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
   const qc = useQueryClient();
   const task = useQuery({ queryKey: ['task', id], enabled: !!id, queryFn: () => api<TaskDetails>(`/tasks/${id}`) });
   const [comment, setComment] = React.useState('');

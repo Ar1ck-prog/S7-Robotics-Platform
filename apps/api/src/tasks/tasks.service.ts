@@ -8,6 +8,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { Role, User, UserStatus } from '../users/user.entity';
 import { Task, TaskComment, TaskPriority, TaskStatus } from './task.entities';
+import { isAdminRole } from '../users/user.entity';
 
 export interface TaskInput {
   title?: string;
@@ -59,7 +60,7 @@ export class TasksService {
   async list(actor: Actor, q: { assigneeId?: string; status?: TaskStatus; q?: string }) {
     const params: unknown[] = [];
     const cond: string[] = [];
-    if (actor.role !== Role.ADMIN) {
+    if (!isAdminRole(actor.role)) {
       params.push(actor.id);
       cond.push(`t.assignee_id = $${params.length}`);
     } else if (q.assigneeId) {
@@ -86,7 +87,7 @@ export class TasksService {
   private async load(actor: Actor, id: string) {
     const t = await this.repo().findOne({ where: { id } });
     if (!t) throw new NotFoundException('Задача не найдена');
-    if (actor.role !== Role.ADMIN && t.assigneeId !== actor.id) throw new ForbiddenException('Это не ваша задача');
+    if (!isAdminRole(actor.role) && t.assigneeId !== actor.id) throw new ForbiddenException('Это не ваша задача');
     return t;
   }
 
@@ -141,7 +142,7 @@ export class TasksService {
   /** Admin edits anything; the assignee may only move the status. */
   async update(actor: Actor, id: string, dto: TaskInput) {
     const t = await this.load(actor, id);
-    if (actor.role !== Role.ADMIN) {
+    if (!isAdminRole(actor.role)) {
       const extra = Object.keys(dto).filter((k) => k !== 'status' && (dto as Record<string, unknown>)[k] !== undefined);
       if (extra.length) throw new ForbiddenException('Можно менять только статус');
     }

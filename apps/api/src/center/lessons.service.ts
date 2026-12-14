@@ -7,6 +7,7 @@ import { addDays, daysBetween, isoWeekday, localDate, localTime, zonedToUtc } fr
 import { Role } from '../users/user.entity';
 import { CancelLessonDto, CreateLessonDto, GenerateLessonsDto, LessonQuery, UpdateLessonDto } from './center.dto';
 import { Group, Lesson, LessonStatus } from './center.entities';
+import { isAdminRole } from '../users/user.entity';
 
 export interface LessonView {
   id: string;
@@ -33,6 +34,24 @@ export interface LessonView {
   studentsCount?: number;
 }
 
+/**
+ * Program numbering: the n-th non-cancelled lesson of the group gets program lesson n
+ * (offset by group.programStartNumber). Called after every change of the lesson list.
+ */
+export async function renumberLessons(m: EntityManager, groupId: string) {
+  await m.query(
+    `WITH g AS (SELECT program_start_number AS start FROM groups WHERE id = $1),
+          ordered AS (
+            SELECT l.id, row_number() OVER (ORDER BY l.starts_at, l.created_at) AS rn
+              FROM lessons l
+             WHERE l.group_id = $1 AND l.deleted_at IS NULL AND l.status <> 'cancelled')
+     UPDATE lessons SET program_number = ordered.rn + (SELECT start FROM g) - 1
+       FROM ordered WHERE lessons.id = ordered.id`,
+    [groupId],
+  );
+  await m.query(`UPDATE lessons SET program_number = NULL WHERE group_id = $1 AND status = 'cancelled'`, [groupId]);
+}
+
 @Injectable()
 export class LessonsService {
   constructor(
@@ -41,23 +60,9 @@ export class LessonsService {
     private readonly audit: AuditService,
   ) {}
 
-  /**
-   * Program numbering: the n-th non-cancelled lesson of the group gets program lesson n
-   * (offset by group.programStartNumber). Called after every change of the lesson list.
-   */
+  /** See renumberLessons. */
   async renumber(groupId: string, manager?: EntityManager) {
-    const m = manager ?? this.ds.manager;
-    await m.query(
-      `WITH g AS (SELECT program_start_number AS start FROM groups WHERE id = $1),
-            ordered AS (
-              SELECT l.id, row_number() OVER (ORDER BY l.starts_at, l.created_at) AS rn
-                FROM lessons l
-               WHERE l.group_id = $1 AND l.deleted_at IS NULL AND l.status <> 'cancelled')
-       UPDATE lessons SET program_number = ordered.rn + (SELECT start FROM g) - 1
-         FROM ordered WHERE lessons.id = ordered.id`,
-      [groupId],
-    );
-    await m.query(`UPDATE lessons SET program_number = NULL WHERE group_id = $1 AND status = 'cancelled'`, [groupId]);
+    await renumberLessons(manager ?? this.ds.manager, groupId);
   }
 
   private baseQuery() {
@@ -110,7 +115,7 @@ export class LessonsService {
       .orderBy('l.startsAt', 'ASC');
     if (q.groupId) qb.andWhere('l.group_id = :gid', { gid: q.groupId });
     if (q.branchId) qb.andWhere('g.branch_id = :bid', { bid: q.branchId });
-    if (actor.role === Role.ADMIN) {
+    if (isAdminRole(actor.role)) {
       if (q.mentorId) qb.andWhere('l.mentor_id = :mid', { mid: q.mentorId });
       if (q.studentId)
         qb.andWhere(`EXISTS (SELECT 1 FROM group_enrollments e WHERE e.group_id = l.group_id AND e.student_id = :sid AND e.deleted_at IS NULL)`, {
@@ -210,7 +215,7 @@ export class LessonsService {
 
   async cancel(lessonId: string, dto: CancelLessonDto, actor: Actor) {
     const lesson = await this.access.assertLesson(actor, lessonId);
-    if (actor.role !== Role.ADMIN) throw new BadRequestException('Отменять занятия может только администратор');
+    if (!isAdminRole(actor.role)) throw new BadRequestException('Отменять занятия может только администратор');
     if (lesson.status === LessonStatus.CANCELLED) return this.getView(lessonId);
     await this.ds.transaction(async (m) => {
       await m.update(Lesson, lessonId, { status: LessonStatus.CANCELLED, cancelReason: dto.reason, cancelledByCenter: dto.byCenter });

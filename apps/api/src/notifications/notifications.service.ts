@@ -70,7 +70,7 @@ export class NotificationsService {
   }
 
   async notifyAdmins(input: NotifyInput) {
-    const admins = await this.users.find({ where: { role: Role.ADMIN, status: UserStatus.ACTIVE }, select: { id: true } });
+    const admins = await this.users.find({ where: { role: In([Role.ADMIN, Role.SUPER_ADMIN]), status: UserStatus.ACTIVE }, select: { id: true } });
     return this.notify(
       admins.map((a) => a.id),
       input,
