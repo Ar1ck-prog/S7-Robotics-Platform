@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<title>S7 Robotics · Класс</title>
+<!--
+  Classroom tablet page («Класс»). Deliberately framework-free: plain ES5 + plain CSS, so it runs on old Android
+  tablets (Chrome / Samsung Internet / WebView from Android 5 on), unlike the main React app.
+  Protocol: POST /api/classroom/device/pair, GET /api/classroom/device/{me,session} with X-Tablet-Token,
+  socket.io namespace /classroom with auth { tablet }. socket.io.min.js is socket.io-client's ES5 build (keep the
+  version in step with apps/web/package.json).
+-->
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #0b1220; color: #fff; overflow: hidden;
+    font-family: -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  button { font-family: inherit; }
+  .hidden { display: none !important; }
+  .screen { position: absolute; top: 0; left: 0; right: 0; bottom: 36px; overflow: hidden; }
+  .center { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column;
+    -webkit-box-align: center; -webkit-align-items: center; align-items: center; -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
+    text-align: center; padding: 24px; }
+  .bg { background: #0b1220; background-image: -webkit-linear-gradient(315deg, #0b1220, #0f2440); background-image: linear-gradient(135deg, #0b1220, #0f2440); }
+  .kicker { font-size: 13px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: #7dd3fc; }
+  h1 { font-size: 30px; margin: 10px 0 6px; }
+  .muted { color: rgba(255,255,255,.6); }
+  .cells { margin: 22px 0; white-space: nowrap; }
+  .cell { display: inline-block; width: 46px; height: 60px; line-height: 56px; margin: 0 4px; border: 2px solid rgba(255,255,255,.2); border-radius: 12px; font-size: 30px; font-weight: 800; vertical-align: top; }
+  .cell.on { border-color: #38bdf8; background: rgba(255,255,255,.08); }
+  .pad { width: 276px; }
+  .key { display: inline-block; width: 80px; height: 60px; margin: 6px; border: 0; border-radius: 16px; background: rgba(255,255,255,.1); color: #fff; font-size: 26px; font-weight: 700; vertical-align: top; }
+  .key:active { background: rgba(255,255,255,.28); }
+  .key.blank { visibility: hidden; }
+  .btn { display: inline-block; border: 0; border-radius: 18px; background: #0ea5e9; color: #fff; font-size: 20px; font-weight: 800; padding: 16px 40px; margin-top: 18px; text-decoration: none; }
+  .btn[disabled] { opacity: .4; }
+  .btn:active { -webkit-transform: scale(.96); transform: scale(.96); }
+  .error { color: #fda4af; margin-top: 12px; max-width: 420px; }
+  .big { font-size: 46px; font-weight: 800; line-height: 1.2; max-width: 900px; }
+  .name { font-size: 38px; font-weight: 800; margin-top: 16px; }
+  .msg { background: #0284c7; background-image: -webkit-linear-gradient(315deg, #0284c7, #4338ca); background-image: linear-gradient(135deg, #0284c7, #4338ca); }
+  .app { display: block; width: 220px; height: 220px; border-radius: 48px; margin: 26px auto; color: #0b1220; text-decoration: none; font-size: 32px; font-weight: 800; padding-top: 72px; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+  .app small { display: block; font-size: 16px; font-weight: 700; opacity: .7; margin-top: 8px; }
+  .app:active { -webkit-transform: scale(.95); transform: scale(.95); }
+  #view { background: #000; }
+  #canvas { position: absolute; top: 0; left: 0; }
+  #shield { position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+  .pill { position: absolute; background: rgba(0,0,0,.6); border-radius: 999px; padding: 6px 14px; font-weight: 700; }
+  #title { top: 12px; right: 12px; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  #pageno { bottom: 18px; left: 50%; margin-left: -50px; width: 100px; text-align: center; font-size: 18px; }
+  .arrow { position: absolute; bottom: 12px; width: 60px; height: 60px; border: 0; border-radius: 30px; background: rgba(0,0,0,.6); color: #fff; font-size: 30px; font-weight: 800; }
+  .arrow[disabled] { opacity: .25; }
+  #prev { left: 14px; } #next { right: 14px; }
+  #video { width: 100%; height: 100%; background: #000; }
+  #vmark { position: absolute; top: 10%; left: 10%; background: rgba(0,0,0,.25); color: rgba(255,255,255,.55); font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 4px; pointer-events: none; -webkit-transition: all 1s; transition: all 1s; }
+  #spinner { width: 46px; height: 46px; border: 4px solid rgba(255,255,255,.15); border-top-color: #38bdf8; border-radius: 50%; -webkit-animation: spin 1s linear infinite; animation: spin 1s linear infinite; }
+  @-webkit-keyframes spin { to { -webkit-transform: rotate(360deg); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; line-height: 36px; padding: 0 12px; background: #000; font-size: 13px; color: rgba(255,255,255,.6); white-space: nowrap; overflow: hidden; }
+  #bar b { color: rgba(255,255,255,.85); margin-right: 10px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; background: #34d399; margin-right: 6px; }
+  .dot.off { background: #fbbf24; }
+  #full { float: right; border: 0; background: rgba(255,255,255,.12); color: #fff; border-radius: 6px; font-size: 12px; padding: 4px 10px; margin-top: 6px; }
+  #brand { float: right; margin-right: 12px; }
+</style>
+</head>
+<body>
+
+<!-- 1. pairing -->
+<div id="pair" class="screen center bg hidden" style="bottom:0">
+  <div class="kicker">S7 Robotics · Класс</div>
+  <h1>Подключение планшета</h1>
+  <div class="muted">Введите 6-значный код, который показал администратор</div>
+  <div class="cells" id="cells"></div>
+  <div class="pad" id="pad"></div>
+  <button class="btn" id="pairBtn" disabled>Подключить</button>
+  <div class="error" id="pairErr"></div>
+</div>
+
+<!-- 2. classroom -->
+<div id="loading" class="screen center bg"><div id="spinner"></div></div>
+<div id="idle" class="screen center bg hidden">
+  <img src="/logo.svg" alt="" width="110" onerror="this.style.display='none'">
+  <div class="name" id="idleName"></div>
+  <div class="muted" style="font-size:20px;margin-top:8px">Ждём ментора…</div>
+</div>
+<div id="message" class="screen center msg hidden"><div class="big" id="msgText"></div></div>
+<div id="link" class="screen center bg hidden">
+  <div class="muted">Ментор открыл ссылку</div>
+  <div class="big" id="linkTitle" style="font-size:36px;margin-top:10px"></div>
+  <a class="btn" id="linkBtn" target="_blank" rel="noopener noreferrer" style="font-size:26px;padding:20px 56px;margin-top:28px">Открыть ↗</a>
+</div>
+<div id="app" class="screen center bg hidden">
+  <div class="muted">Открываем приложение</div>
+  <a class="app" id="appBtn"><span id="appTitle"></span><small>нажми</small></a>
+  <div style="font-size:24px;font-weight:700">Нажми на кнопку 👆</div>
+</div>
+<div id="view" class="screen hidden">
+  <canvas id="canvas"></canvas>
+  <div id="shield"></div>
+  <div id="title" class="pill"></div>
+  <div id="pageno" class="pill"></div>
+  <button id="prev" class="arrow">‹</button>
+  <button id="next" class="arrow">›</button>
+  <div id="viewMsg" class="screen center hidden" style="bottom:0"></div>
+</div>
+<div id="vid" class="screen hidden" style="background:#000">
+  <video id="video" controls playsinline webkit-playsinline controlsList="nodownload" disablePictureInPicture></video>
+  <div id="vmark"></div>
+</div>
+
+<div id="bar" class="hidden">
+  <b id="barName"></b><span id="barState"><span class="dot off"></span>подключаемся…</span>
+  <button id="full">⤢ Во весь экран</button>
+  <span id="brand">S7 Robotics · Класс</span>
+</div>
+
+<script src="socket.io.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var KEY = 's7.tablet';
+  var APPS = {
+    spike: { title: 'SPIKE', pkg: 'com.lego.education.spike', color: '#F5C400' },
+    wedo: { title: 'WeDo 2.0', pkg: 'com.lego.education.wedo', color: '#2BA8E0' }
+  };
+  var SCREENS = ['pair', 'loading', 'idle', 'message', 'link', 'app', 'view', 'vid'];
+
+  function $(id) { return document.getElementById(id); }
+  function show(id) {
+    for (var i = 0; i < SCREENS.length; i++) $(SCREENS[i]).className = $(SCREENS[i]).className.replace(/\s*hidden/g, '') + (SCREENS[i] === id ? '' : ' hidden');
+    $('bar').className = id === 'pair' ? 'hidden' : '';
+  }
+  function token() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function setToken(t) { try { if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) { /* private mode */ } }
+
+  function request(method, path, body, cb) {
+    var x = new XMLHttpRequest();
+    x.open(method, '/api' + path, true);
+    var t = token();
+    if (t) x.setRequestHeader('X-Tablet-Token', t);
+    if (body) x.setRequestHeader('Content-Type', 'application/json');
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) return;
+      var data = null;
+      try { data = JSON.parse(x.responseText); } catch (e) { /* not json */ }
+      if (x.status >= 200 && x.status < 300) return cb(null, data);
+      var m = data && data.message;
+      if (m && m.join) m = m.join('\n');
+      cb({ status: x.status, message: m || (x.status ? 'Ошибка сервера' : 'Нет связи с сервером') });
+    };
+    x.send(body ? JSON.stringify(body) : null);
+  }
+
+  /* ───── pairing ───── */
+  var code = '';
+  function drawCells() {
+    var h = '';
+    for (var i = 0; i < 6; i++) h += '<span class="cell' + (code.charAt(i) ? ' on' : '') + '">' + (code.charAt(i) || '') + '</span>';
+    $('cells').innerHTML = h;
+    $('pairBtn').disabled = code.length !== 6;
+  }
+  (function buildPad() {
+    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
+    for (var i = 0; i < keys.length; i++) {
+      var b = document.createElement('button');
+      b.className = 'key' + (keys[i] ? '' : ' blank');
+      b.textContent = keys[i];
+      b.setAttribute('data-k', keys[i]);
+      b.onclick = function () {
+        var k = this.getAttribute('data-k');
+        if (k === '⌫') code = code.slice(0, -1);
+        else if (code.length < 6) code += k;
+        $('pairErr').textContent = '';
+        drawCells();
+      };
+      $('pad').appendChild(b);
+    }
+    drawCells();
+  })();
+  $('pairBtn').onclick = function () {
+    var btn = this;
+    btn.disabled = true;
+    request('POST', '/classroom/device/pair', { code: code }, function (err, r) {
+      if (err) { $('pairErr').textContent = err.message; code = ''; drawCells(); return; }
+      setToken(r.token);
+      code = '';
+      drawCells();
+      start();
+    });
+  };
+
+  /* ───── classroom ───── */
+  var socket = null;
+  var current = null; // screen object
+  var name = '';
+  var session = null;
+  var page = 1;
+  var renewTimer = null;
+  var imgSeq = 0;
+
+  function setOnline(on) {
+    $('barState').innerHTML = on ? '<span class="dot"></span>на связи' : '<span class="dot off"></span>нет связи, переподключаемся…';
+  }
+  function setName(n) {
+    name = n || '';
+    $('barName').textContent = name;
+    $('idleName').textContent = name;
+  }
+
+  function unpaired() {
+    if (socket) { socket.off(); socket.disconnect(); socket = null; }
+    clearTimeout(renewTimer);
+    setToken(null);
+    current = null;
+    show('pair');
+  }
+
+  function start() {
+    if (!token()) return show('pair');
+    show('loading');
+    request('GET', '/classroom/device/me', null, function (err, me) {
+      if (err && err.status === 401) return unpaired();
+      if (me) { setName(me.name); apply(me.screen); }
+      connect();
+    });
+  }
+
+  function connect() {
+    if (socket || typeof io === 'undefined') return;
+    socket = io('/classroom', { path: '/socket.io', transports: ['websocket', 'polling'], auth: { tablet: token() }, reconnectionDelayMax: 5000 });
+    socket.on('connect', function () { setOnline(true); });
+    socket.on('disconnect', function () { setOnline(false); });
+    socket.on('connect_error', function () { setOnline(false); });
+    socket.on('hello', function (p) { setName(p.name); });
+    socket.on('screen', apply);
+    socket.on('unpaired', unpaired);
+    socket.on('auth_error', function () {
+      request('GET', '/classroom/device/me', null, function (err) { if (err && err.status === 401) unpaired(); });
+    });
+  }
+
+  // safety net for flaky Wi-Fi / sleeping tablets: re-read the screen every 20 s
+  setInterval(function () {
+    if (!token() || document.hidden) return;
+    request('GET', '/classroom/device/me', null, function (err, me) {
+      if (err && err.status === 401) return unpaired();
+      if (me && (!current || me.screen.seq > current.seq)) apply(me.screen);
+    });
+  }, 20000);
+
+  function sameMaterial(a, b) { return a && b && a.type === 'material' && b.type === 'material' && a.id === b.id && a.source === b.source; }
+
+  function apply(s) {
+    if (!s) return;
+    // a late answer (poll / reconnect) must not bring back an older screen
+    if (current && typeof s.seq === 'number' && s.seq < current.seq) return;
+    if (current && s.seq === current.seq && s.at === current.at) return; // the same screen again (reconnect)
+    var prev = current;
+    current = s;
+    if (s.type !== 'material') { stopMedia(); }
+    if (s.type === 'idle') return show('idle');
+    if (s.type === 'message') { $('msgText').textContent = s.text; return show('message'); }
+    if (s.type === 'link') {
+      $('linkTitle').textContent = s.title;
+      $('linkBtn').href = /^https?:\/\//.test(s.url) ? s.url : '#';
+      return show('link');
+    }
+    if (s.type === 'app') {
+      var a = APPS[s.app];
+      if (!a) return show('idle');
+      $('appTitle').textContent = a.title;
+      $('appBtn').style.background = a.color;
+      $('appBtn').href = 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=' + a.pkg +
+        ';S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=' + a.pkg) + ';end';
+      return show('app');
+    }
+    if (s.type === 'material') {
+      if (sameMaterial(prev, s) && session) { page = s.page; return drawPage(); } // the mentor flipped the page
+      page = s.page || 1;
+      session = null;
+      show('loading');
+      loadSession();
+    }
+  }
+
+  function stopMedia() {
+    clearTimeout(renewTimer);
+    session = null;
+    var v = $('video');
+    if (v.src) { v.pause(); v.removeAttribute('src'); try { v.load(); } catch (e) { /* ignore */ } }
+  }
+
+  function loadSession() {
+    clearTimeout(renewTimer);
+    var forScreen = current;
+    request('GET', '/classroom/device/session', null, function (err, r) {
+      if (current !== forScreen && !sameMaterial(current, forScreen)) return; // mentor moved on meanwhile
+      if (err) {
+        if (err.status === 401) return unpaired();
+        if (err.status === 403) return; // the mentor switched; the new screen is on its way
+        viewMessage(err.message + ' — повторяем…');
+        renewTimer = setTimeout(loadSession, 5000);
+        return;
+      }
+      var first = !session;
+      session = r;
+      // links live ~60 s: renew quietly before they expire
+      renewTimer = setTimeout(loadSession, Math.max(15, (r.ttl || 60) - 15) * 1000);
+      if (r.kind === 'video') { if (first) playVideo(r.hls); return; }
+      if (first) drawPage();
+    });
+  }
+
+  function viewMessage(t) {
+    show('view');
+    $('viewMsg').textContent = t;
+    $('viewMsg').className = $('viewMsg').className.replace(/\s*hidden/g, '');
+  }
+
+  function drawPage() {
+    if (!session || !current || current.type !== 'material' || session.kind === 'video') return;
+    var pages = session.pages || 0;
+    if (page > pages) page = pages;
+    if (page < 1) page = 1;
+    show('view');
+    $('viewMsg').className += ' hidden';
+    $('title').textContent = current.title;
+    $('pageno').textContent = page + ' / ' + pages;
+    $('pageno').style.display = $('prev').style.display = $('next').style.display = pages > 1 ? '' : 'none';
+    $('prev').disabled = page <= 1;
+    $('next').disabled = page >= pages;
+    var url = session.urls[page - 1];
+    if (!url) return viewMessage('Нет страниц');
+    var my = ++imgSeq;
+    var img = new Image();
+    img.onload = function () {
+      if (my !== imgSeq) return;
+      var c = $('canvas'), box = $('view');
+      var W = box.clientWidth, H = box.clientHeight;
+      var k = Math.min(W / img.width, H / img.height);
+      var w = Math.round(img.width * k), h = Math.round(img.height * k);
+      var ratio = window.devicePixelRatio || 1;
+      c.width = Math.round(w * ratio); c.height = Math.round(h * ratio);
+      c.style.width = w + 'px'; c.style.height = h + 'px';
+      c.style.left = Math.round((W - w) / 2) + 'px'; c.style.top = Math.round((H - h) / 2) + 'px';
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      img.src = '';
+    };
+    img.onerror = function () { if (my === imgSeq) { session = null; loadSession(); } };
+    img.src = url;
+  }
+
+  function go(d) { if (!session) return; page += d; drawPage(); }
+  $('prev').onclick = function () { go(-1); };
+  $('next').onclick = function () { go(1); };
+  var tx = null;
+  $('shield').addEventListener('touchstart', function (e) { tx = e.touches[0].clientX; }, false);
+  $('shield').addEventListener('touchend', function (e) {
+    if (tx === null) return;
+    var dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+    tx = null;
+  }, false);
+  window.addEventListener('resize', function () { if (current && current.type === 'material' && session && session.kind !== 'video') drawPage(); });
+
+  function playVideo(src) {
+    show('vid');
+    var v = $('video');
+    v.src = src; // Android browsers play HLS (.m3u8) natively
+    $('vmark').textContent = 'S7 Robotics · ' + name;
+    var p = v.play();
+    if (p && p['catch']) p['catch'](function () { /* autoplay blocked: the child taps play */ });
+  }
+  setInterval(function () {
+    var m = $('vmark');
+    m.style.left = (5 + Math.random() * 55) + '%';
+    m.style.top = (8 + Math.random() * 70) + '%';
+  }, 7000);
+
+  /* ───── tablet niceties ───── */
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); }, false);
+  document.addEventListener('dragstart', function (e) { e.preventDefault(); }, false);
+  var lock = null;
+  function wake() {
+    try { if (navigator.wakeLock && !lock) navigator.wakeLock.request('screen').then(function (l) { lock = l; l.addEventListener('release', function () { lock = null; }); }, function () {}); } catch (e) { /* not supported */ }
+  }
+  document.addEventListener('touchstart', wake, false);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    wake();
+    // back from SPIKE/WeDo: reconnect and catch up
+    if (socket && !socket.connected) socket.connect();
+    if (token()) request('GET', '/classroom/device/me', null, function (err, me) {
+      if (err && err.status === 401) return unpaired();
+      if (me && (!current || me.screen.seq > current.seq)) apply(me.screen);
+    });
+  }, false);
+  $('full').onclick = function () {
+    var d = document.documentElement;
+    var f = d.requestFullscreen || d.webkitRequestFullscreen || d.webkitRequestFullScreen;
+    if (f) { try { var r = f.call(d); if (r && r['catch']) r['catch'](function () {}); } catch (e) { /* ignore */ } }
+    wake();
+  };
+  function fsChange() { $('full').style.display = (document.fullscreenElement || document.webkitFullscreenElement) ? 'none' : ''; }
+  document.addEventListener('fullscreenchange', fsChange, false);
+  document.addEventListener('webkitfullscreenchange', fsChange, false);
+
+  start();
+})();
+</script>
+</body>
+</html>
