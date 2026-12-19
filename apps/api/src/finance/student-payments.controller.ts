@@ -26,7 +26,10 @@ export class StudentPaymentsController {
   @Get()
   async list(@CurrentUser() actor: Actor, @Query() q: RegisterQuery) {
     const scope = this.access.isGlobalAdmin(actor) ? null : await this.access.branchIds(actor);
-    return this.ds.query(`SELECT s.id, s.full_name AS "studentName", b.name AS "branchName",
+    return this.ds.query(`SELECT s.id, s.phone AS "studentPhone",
+      substring(s.notes from '(?i)(?:^|;) *стоимость +([0-9]{1,8}) *(?:;|$)')::float8 * 100 AS "subscription",
+      substring(s.notes from '(?i)(?:^|;) *дата оплаты +([0-9]{1,2}) *(?:;|$)')::int AS "dueDay",
+      inv.due_date::text AS "dueDate", s.full_name AS "studentName", b.name AS "branchName",
       COALESCE(gr.names, '') AS "groupName", COALESCE(pr.names, '') AS "parentName",
       COALESCE(pr.phones, '') AS "parentPhone", COALESCE(inv.amount, r.amount, 0)::float8 AS amount,
       COALESCE(inv.paid_amount, CASE WHEN r.paid THEN r.amount ELSE 0 END, 0)::float8 AS "paidAmount",
@@ -40,7 +43,7 @@ export class StudentPaymentsController {
         WHERE e.student_id=s.id AND e.deleted_at IS NULL AND e.end_date IS NULL AND g.deleted_at IS NULL) gr ON true
       LEFT JOIN LATERAL (SELECT string_agg(DISTINCT u.full_name, ', ') AS names, string_agg(DISTINCT u.phone, ', ') AS phones
         FROM parent_students ps JOIN users u ON u.id=ps.parent_id WHERE ps.student_id=s.id AND ps.deleted_at IS NULL AND u.deleted_at IS NULL) pr ON true
-      LEFT JOIN LATERAL (SELECT count(*) AS n, sum(i.amount) AS amount, sum(i.paid_amount) AS paid_amount, jsonb_agg(i.id ORDER BY i.created_at) AS ids
+      LEFT JOIN LATERAL (SELECT count(*) AS n, min(i.due_date) FILTER (WHERE i.paid_amount < i.amount) AS due_date, sum(i.amount) AS amount, sum(i.paid_amount) AS paid_amount, jsonb_agg(i.id ORDER BY i.created_at) AS ids
         FROM invoices i WHERE i.student_id=s.id AND i.period=$1::date AND i.deleted_at IS NULL AND i.status <> 'cancelled') inv ON true
       WHERE s.deleted_at IS NULL
         AND ($2::uuid IS NULL OR s.branch_id=$2 OR EXISTS (SELECT 1 FROM group_enrollments e JOIN groups g ON g.id=e.group_id WHERE e.student_id=s.id AND e.deleted_at IS NULL AND e.end_date IS NULL AND g.branch_id=$2))

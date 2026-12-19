@@ -8,7 +8,7 @@ export default function MentorSchedulePage() {
   return (
     <>
       <PageHeader title={tr('Моё расписание')} description={tr('Ваши занятия и замены по неделям')} />
-      <WeekCalendar onLessonClick={(l) => navigate(`/mentor/lesson/${l.id}`)} />
+      <WeekCalendar showTrials onLessonClick={(l) => navigate(`/mentor/lesson/${l.id}`)} />
     </>
   );
 }

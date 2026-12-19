@@ -1,3 +1,4 @@
+import { EventsController } from './events.controller';
 import { Body, Controller, Delete, Get, Module, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -71,7 +72,7 @@ export class TasksController {
 
 @Module({
   imports: [TypeOrmModule.forFeature([Task, TaskComment])],
-  controllers: [TasksController],
+  controllers: [TasksController, EventsController],
   providers: [TasksService],
   exports: [TasksService],
 })

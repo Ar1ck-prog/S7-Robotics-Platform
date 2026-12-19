@@ -7,6 +7,7 @@ import { Badge, Card, Skeleton } from '@/components/ui/surface';
 import type { LessonView } from '@/lib/domain';
 import { time, dfLocale } from '@/lib/format';
 import { useLessons } from '@/lib/queries';
+import { Trials } from '@/pages/mentor/Trials';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 
@@ -23,7 +24,9 @@ export function WeekCalendar({
   renderActions,
   onLessonClick,
   toolbar,
+  showTrials,
 }: {
+  showTrials?:boolean;
   filters?: WeekFilters;
   renderActions?: (l: LessonView) => React.ReactNode;
   onLessonClick?: (l: LessonView) => void;
@@ -57,6 +60,7 @@ export function WeekCalendar({
         {toolbar && <div className="flex flex-wrap gap-2 lg:ml-auto">{toolbar}</div>}
       </div>
 
+      {showTrials&&<Trials from={format(week,'yyyy-MM-dd')} to={format(addDays(week,6),'yyyy-MM-dd')}/>}
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => q.refetch()} />
       ) : (
@@ -91,7 +95,7 @@ export function WeekCalendar({
               <Skeleton className="h-40 rounded-2xl" />
             ) : !q.data?.length ? (
               <Card>
-                <EmptyState compact icon={<CalendarDays />} title={tr('На этой неделе занятий нет')} />
+                <EmptyState compact icon={<CalendarDays />} title={showTrials?'Нет групповых занятий на этой неделе':tr('На этой неделе занятий нет')} />
               </Card>
             ) : (
               days

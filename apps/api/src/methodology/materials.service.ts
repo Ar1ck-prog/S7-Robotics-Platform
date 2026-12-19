@@ -21,7 +21,7 @@ export interface UploadedFile {
   path: string;
 }
 
-const DOC_EXT = ['.pdf', '.ppt', '.pptx', '.odp', '.key', '.doc', '.docx', '.odt', '.rtf', '.xls', '.xlsx'];
+const DOC_EXT = ['.pdf', '.ppt', '.pptx', '.odp', '.key', '.doc', '.docx', '.odt', '.rtf', '.xls', '.xlsx', '.txt'];
 const IMG_EXT = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.heic'];
 const VIDEO_EXT = ['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi'];
 

@@ -9,6 +9,8 @@ import { EmptyState, ErrorState } from '@/components/ui/data';
 import { Badge, Card, Skeleton } from '@/components/ui/surface';
 import { ADMIN_ROLES, useUser } from '@/lib/auth';
 import { useDay, useWorkspace } from '@/lib/classwork';
+import { Trials } from './Trials';
+import { dayKz } from '@/components/shared/TrialFields';
 import { relativeDay, time } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
@@ -198,6 +200,7 @@ function Lesson({ lessonId, base }: { lessonId: string; base: string }) {
 
       <div className="mt-4 grid gap-8 pb-6">
         <section id="attendance" className="scroll-mt-32">
+          {base==='/mentor/lesson'&&<Trials from={dayKz(Date.parse(lesson.startsAt))} to={dayKz(Date.parse(lesson.startsAt))} lessonId={lessonId}/>}
           <AttendanceSection ws={ws.data} />
         </section>
         <section id="methodology" className="scroll-mt-32">

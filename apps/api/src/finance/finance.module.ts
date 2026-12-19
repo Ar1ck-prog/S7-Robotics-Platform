@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   Body,
   Controller,
@@ -220,6 +221,12 @@ function sendFile(res: Response, f: { body: NodeJS.ReadableStream; size?: number
 @Controller()
 export class ContractsController {
   constructor(private readonly contracts: ContractsService) {}
+
+  @Get('contract-kz-form')
+  kzForm(@Res({ passthrough: true }) res: Response) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return new StreamableFile(readFileSync(__dirname + '/s7-kz.pdf'), { type: 'application/pdf' });
+  }
 
   @Get('tariffs') tariffs() {
     return this.contracts.tariffs();

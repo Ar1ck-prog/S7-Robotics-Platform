@@ -39,10 +39,38 @@ export class TasksService {
     private readonly audit: AuditService,
   ) {}
 
+  async plan(actor: Actor, items: {title:string; assigneeId:string; dueAt:string}[], plan?:{title:string;startsAt:string}, eventId?:string) {
+    const result = await this.ds.transaction(async m => {
+      const [event] = plan
+        ? await m.query('INSERT INTO task_events(title,starts_at,created_by) VALUES ($1,$2,$3) RETURNING id,title',[plan.title.trim(),plan.startsAt,actor.id])
+        : await m.query('SELECT id,title FROM task_events WHERE id=$1 AND closed_at IS NULL FOR UPDATE',[eventId]);
+      if(!event) throw new BadRequestException('Событие закрыто или не найдено');
+      const staff: {id:string;role:Role}[]=await m.query("SELECT id,role FROM users WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL AND status='active' AND role IN ('ADMIN','SUPER_ADMIN','MENTOR')",[items.map(t=>t.assigneeId)]);
+      const rows=items.map(item=>{
+        if(!item.title.trim() || !staff.some(u=>u.id===item.assigneeId)) throw new BadRequestException('Проверьте название и исполнителя каждой задачи');
+        return m.create(Task,{eventId:event.id,title:item.title.trim(),assigneeId:item.assigneeId,createdById:actor.id,dueAt:new Date(item.dueAt)});
+      });
+      const saved=await m.save(Task,rows);
+      await this.audit.log(actor,plan?'event.create':'event.items','event',event.id,{tasks:saved.map(t=>t.id)},m);
+      return { event, saved, staff };
+    });
+    for(const t of result.saved) {
+      this.changed(t);
+      if(t.assigneeId===actor.id) continue;
+      const u=result.staff.find(v=>v.id===t.assigneeId)!;
+      await this.notifications.notify([u.id],{
+        type:'task.assigned',title:'Новая задача: '+t.title,body:result.event.title+' · '+fmt(t.dueAt!),
+        link:LINK[u.role]+'?task='+t.id,data:{taskId:t.id}
+      }).catch(()=>this.log.warn('Не удалось отправить уведомление о задаче '+t.id));
+    }
+    return result.event;
+  }
+
+
   private repo = () => this.ds.getRepository(Task);
 
   private select(where: string) {
-    return `SELECT t.id, t.title, t.description, t.status, t.priority, t.due_at AS "dueAt", t.completed_at AS "completedAt",
+    return `SELECT t.id, t.event_id AS "eventId", ev.title AS "eventTitle", ev.starts_at AS "eventDate", t.title, t.description, t.status, t.priority, t.due_at AS "dueAt", t.completed_at AS "completedAt",
                    t.created_at AS "createdAt", t.updated_at AS "updatedAt",
                    t.assignee_id AS "assigneeId", a.full_name AS "assigneeName", a.role AS "assigneeRole",
                    t.created_by_id AS "createdById", c.full_name AS "createdByName",
@@ -50,6 +78,7 @@ export class TasksService {
                    (t.status <> 'done' AND t.due_at < now()) AS overdue,
                    (SELECT count(*)::int FROM task_comments tc WHERE tc.task_id = t.id AND tc.deleted_at IS NULL) AS comments
               FROM tasks t
+              LEFT JOIN task_events ev ON ev.id=t.event_id
               JOIN users a ON a.id = t.assignee_id
               JOIN users c ON c.id = t.created_by_id
               LEFT JOIN groups g ON g.id = t.group_id
@@ -153,6 +182,7 @@ export class TasksService {
     }
     if (dto.description !== undefined) patch.description = dto.description?.trim() || null;
     if (dto.priority) patch.priority = dto.priority;
+    if (t.eventId && dto.dueAt === null) throw new BadRequestException('Укажите срок задачи события');
     if (dto.dueAt !== undefined) {
       patch.dueAt = dto.dueAt ? new Date(dto.dueAt) : null;
       patch.remindersSent = []; // new deadline → remind again

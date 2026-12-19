@@ -1,5 +1,7 @@
 import { ArrowRight, BookOpen, CalendarDays, Check, CheckCircle2, Clock, Lock, MapPin, Repeat2, Send, Users } from 'lucide-react';
 import { Link } from 'react-router';
+import { TrialList,useTrialDays } from './Trials';
+import { dayKz } from '@/components/shared/TrialFields';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState } from '@/components/ui/data';
 import { Badge, Card, Skeleton } from '@/components/ui/surface';
@@ -20,6 +22,8 @@ const tomorrow = () => new Date(Date.now() + 86_400_000).toLocaleDateString('en-
 export default function TodayPage() {
   const user = useUser();
   const day = useDay();
+  const trials=useTrialDays();
+  const hasTrial=trials.data?.some(t=>dayKz(Date.parse(t.startsAt))===dayKz());
   const next = useDay(tomorrow());
   useAttendanceSync(); // sends marks left offline
   const lessons = day.data?.lessons ?? [];
@@ -36,11 +40,12 @@ export default function TodayPage() {
         </h1>
         {day.data && (
           <p className="mt-1 text-[15px] text-fg-muted">
-            {active.length ? tr('Сегодня {0} {1}', active.length, plural(active.length, ['занятие', 'занятия', 'занятий'])) : tr('Сегодня занятий нет')}
+            {active.length ? tr('Сегодня {0} {1}', active.length, plural(active.length, ['занятие', 'занятия', 'занятий'])) : hasTrial?'Сегодня есть пробный урок':tr('Сегодня занятий нет')}
           </p>
         )}
       </div>
 
+      <TrialList rows={trials.data} failed={trials.isError} retry={trials.refetch}/>
       {day.isLoading ? (
         <div className="grid gap-3">
           <Skeleton className="h-44 rounded-2xl" />
@@ -48,7 +53,7 @@ export default function TodayPage() {
         </div>
       ) : day.isError ? (
         <ErrorState error={day.error} onRetry={() => day.refetch()} />
-      ) : !lessons.length ? (
+      ) : !lessons.length && hasTrial ? null : !lessons.length ? (
         <Card>
           <EmptyState
             icon={<CalendarDays />}

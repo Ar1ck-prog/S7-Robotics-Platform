@@ -112,7 +112,13 @@ export class NewParentDto {
   @ApiPropertyOptional({ enum: Relation }) @IsOptional() @IsEnum(Relation) relation?: Relation;
 }
 
-export class CreateStudentDto {
+class TrialBookingDto {
+  @IsOptional() @IsDateString() trialAt?: string | null;
+  @IsOptional() @IsUUID() trialMentorId?: string | null;
+  @IsOptional() @IsUUID() trialLessonId?: string | null;
+}
+export class CreateStudentDto extends TrialBookingDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(32) phone?: string | null;
   @ApiProperty() @IsString() @MinLength(2) @MaxLength(160) fullName: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() birthDate?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(160) school?: string;
@@ -129,7 +135,8 @@ export class CreateStudentDto {
   @ApiPropertyOptional() @IsOptional() @IsUUID() branchId?: string;
 }
 
-export class UpdateStudentDto {
+export class UpdateStudentDto extends TrialBookingDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(32) phone?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() @MinLength(2) @MaxLength(160) fullName?: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() birthDate?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(160) school?: string | null;

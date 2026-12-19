@@ -1,3 +1,4 @@
+import { WhatsApp } from './WhatsApp';
 import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -13,12 +14,20 @@ import { currentPeriod } from '@/lib/finance';
 import { money, shortDate } from '@/lib/format';
 import { useBranches } from '@/lib/queries';
 import { tr } from '@/lib/i18n';
+import { useSearchParams } from 'react-router';
 import FinancePage from './FinancePage';
 
-interface Row { id: string; studentName: string; branchName: string | null; groupName: string; parentName: string; parentPhone: string; amount: number; paidAmount: number; status: string; paidAt: string | null; method: string; invoiceIds: string[] }
+interface Row { studentPhone?: string | null; subscription?: number | null; dueDay?: number | null; dueDate?: string | null; id: string; studentName: string; branchName: string | null; groupName: string; parentName: string; parentPhone: string; amount: number; paidAmount: number; status: string; paidAt: string | null; method: string; invoiceIds: string[] }
 
 export default function StudentPaymentsPage() {
-  const [view, setView] = React.useState<'students' | 'invoices'>('students');
+  const [params, setParams] = useSearchParams();
+  const view = params.has('invoice') || params.get('view') === 'invoices' || (!params.has('view') && (params.has('period') || params.has('branchId'))) ? 'invoices' : 'students';
+  const setView = (nextView: 'students' | 'invoices') => {
+    const next = new URLSearchParams(params);
+    next.set('view',nextView);
+    if (nextView === 'students') next.delete('invoice');
+    setParams(next);
+  };
   const [period, setPeriod] = React.useState(currentPeriod);
   const [branchId, setBranchId] = React.useState('');
   const [q, setQ] = React.useState('');
@@ -32,12 +41,12 @@ export default function StudentPaymentsPage() {
   const [busy, setBusy] = React.useState(false);
   const branches = useBranches();
   const qc = useQueryClient();
-  const data = useQuery({ queryKey: ['student-payments', period, branchId], queryFn: () => api<Row[]>('/student-payments', { query: { period, branchId: branchId || undefined } }) });
+  const data = useQuery({ enabled: view === 'students', staleTime: 0, queryKey: ['student-payments', period, branchId], queryFn: () => api<Row[]>('/student-payments', { query: { period, branchId: branchId || undefined } }) });
   const all = data.data ?? [];
-  const rows = all.filter(r => (filter === 'all' || (filter === 'paid' ? r.status === 'paid' : r.status !== 'paid')) && `${r.studentName} ${r.parentName} ${r.parentPhone} ${r.groupName}`.toLowerCase().includes(q.toLowerCase().trim()));
+  const rows = all.filter(r => (filter === 'all' || (filter === 'paid' ? r.status === 'paid' : r.status !== 'paid')) && `${r.studentName} ${r.parentName} ${r.studentPhone || ""} ${r.parentPhone} ${r.groupName}`.toLowerCase().includes(q.toLowerCase().trim()));
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['student-payments'] }); void qc.invalidateQueries({ queryKey: ['invoices'] }); };
   const open = (r: Row) => {
-    setEdit(r); setAmount(r.amount ? String(r.amount / 100) : ''); setPaid(r.status === 'paid' || r.amount === 0);
+    setEdit(r); setAmount(r.amount || r.subscription ? String((r.amount || r.subscription || 0) / 100) : ''); setPaid(r.status === 'paid' || r.amount === 0);
     setPaidAt(r.paidAt ?? new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Almaty' })); setMethod(r.method);
   };
   const save = async (e: React.FormEvent) => {
@@ -63,7 +72,7 @@ export default function StudentPaymentsPage() {
       </div>
       <Card className="overflow-hidden">
         <div className="flex flex-wrap justify-between gap-3 border-b border-line p-4"><Segmented value={filter} onChange={setFilter} options={[{value:'all',label:tr('Все')},{value:'unpaid',label:tr('Не оплатили')},{value:'paid',label:tr('Оплатили')}]} /><SearchInput aria-label={tr('Поиск ученика')} placeholder={tr('Ребёнок, родитель, телефон')} value={q} onChange={e=>setQ(e.target.value)} /></div>
-        {data.isLoading ? <p className="p-6">{tr('Загрузка…')}</p> : data.error ? <ErrorState error={data.error} onRetry={()=>data.refetch()} /> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-surface-2 text-fg-subtle"><tr>{['Ученик','Филиал / группа','Сумма','Оплачено','Статус','Действие'].map(t=><th key={t} className="whitespace-nowrap p-4">{tr(t)}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t border-line"><td className="p-4"><div className="font-semibold">{r.studentName}</div><div className="text-xs text-fg-subtle">{r.parentName}{r.parentPhone ? ` · ${r.parentPhone}` : ''}</div></td><td className="p-4">{r.branchName || '—'}<div className="text-xs text-fg-subtle">{r.groupName || tr('Без группы')}</div></td><td className="p-4 tabular">{r.amount ? money(r.amount) : tr('Не указана')}</td><td className="p-4 tabular">{money(r.paidAmount)}{r.paidAt && <div className="text-xs text-fg-subtle">{shortDate(r.paidAt)}</div>}</td><td className="p-4"><Badge tone={r.status==='paid'?'success':r.status==='partial'?'warning':'neutral'}>{tr(r.status==='paid'?'Оплачено':r.status==='partial'?'Частично':'Не оплачено')}</Badge></td><td className="p-4"><Button size="sm" variant={r.status==='paid'?'secondary':'primary'} onClick={()=>open(r)}>{tr(r.status==='paid'?'Изменить':'Отметить оплату')}</Button></td></tr>)}</tbody></table>{!rows.length && <p className="p-6 text-fg-subtle">{tr('Ничего не найдено')}</p>}</div>}
+        {data.isLoading ? <p className="p-6">{tr('Загрузка…')}</p> : data.error ? <ErrorState error={data.error} onRetry={()=>data.refetch()} /> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-surface-2 text-fg-subtle"><tr>{['Ученик','Филиал / группа','Сумма','Оплачено','Статус','Действие'].map(t=><th key={t} className="whitespace-nowrap p-4">{tr(t)}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t border-line"><td className="p-4"><div className="font-semibold">{r.studentName}</div><div className="text-xs text-fg-subtle">{r.parentName}{r.parentPhone ? ` · ${r.parentPhone}` : ''}</div>{r.studentPhone && <a className="text-sm text-primary" href={`tel:${r.studentPhone}`}>{r.studentPhone}</a>}<WhatsApp row={r} period={period}/></td><td className="p-4">{r.branchName || '—'}<div className="text-xs text-fg-subtle">{r.groupName || tr('Без группы')}</div></td><td className="p-4 tabular">{r.amount || r.subscription ? money(r.amount || r.subscription || 0) : tr('Не указана')}</td><td className="p-4 tabular">{money(r.paidAmount)}{r.paidAt && <div className="text-xs text-fg-subtle">{shortDate(r.paidAt)}</div>}</td><td className="p-4"><Badge tone={r.status==='paid'?'success':r.status==='partial'?'warning':'neutral'}>{tr(r.status==='paid'?'Оплачено':r.status==='partial'?'Частично':'Не оплачено')}</Badge></td><td className="p-4"><Button size="sm" variant={r.status==='paid'?'secondary':'primary'} onClick={()=>open(r)}>{tr(r.status==='paid'?'Изменить':'Отметить оплату')}</Button></td></tr>)}</tbody></table>{!rows.length && <p className="p-6 text-fg-subtle">{tr('Ничего не найдено')}</p>}</div>}
       </Card>
       <Dialog open={!!edit} onOpenChange={v=>!v&&setEdit(null)}><DialogContent title={edit?.studentName ?? tr('Оплата')} description={tr('Оплата за выбранный месяц')}>
         {edit?.invoiceIds.length ? <div className="grid gap-3"><p>{tr('Оплата по договору учитывается в счёте. Выберите начисление:')}</p>{edit.invoiceIds.map((id,n)=><Button key={id} onClick={()=>{setEdit(null);setInvoice(id);}}>{tr('Открыть счёт')} {n+1}</Button>)}</div> : <form onSubmit={save} className="grid gap-4">

@@ -1,3 +1,4 @@
+import { WhatsApp } from './WhatsApp';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { KeyRound, Phone, UserPlus, UsersRound } from 'lucide-react';
 import * as React from 'react';
@@ -140,7 +141,7 @@ export default function StudentsPage() {
                   <tr>
                     <Th>{tr('Ученик')}</Th>
                     <Th>{tr('Группа')}</Th>
-                    <Th>{tr('Родители')}</Th>
+                    <Th>{tr('Телефон')} / {tr('Родители')}</Th>
                     <Th>{tr('Оплата')}</Th>
                     <Th>{tr('Статус')}</Th>
                   </tr>
@@ -182,6 +183,8 @@ export default function StudentsPage() {
                         </Td>
                         <Td>
                           <div className="grid gap-0.5">
+                            {s.phone && <a className="text-primary" href={`tel:${s.phone}`} onClick={(e) => e.stopPropagation()}>{phone(s.phone)}</a>}
+                            {s.phone && <WhatsApp student={s} />}
                             {s.parents.map((p) => (
                               <Link
                                 key={p.id}
@@ -228,6 +231,7 @@ export default function StudentsPage() {
             <ul className="divide-y divide-line md:hidden">
               {query.data.items.map((s) => {
                 const parent = s.parents[0]?.parent;
+                const contact = s.phone || parent?.phone;
                 return (
                   <li key={s.id} className="flex items-center gap-3 pr-4 active:bg-surface-2">
                     <Link to={`/admin/students/${s.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-4">
@@ -239,6 +243,7 @@ export default function StudentsPage() {
                             {STUDENT_STATUS[s.status].label}
                           </Badge>
                         </div>
+                        {s.phone && <div className="text-sm">{phone(s.phone)}</div>}
                         <div className="truncate text-[13px] text-fg-subtle">{s.enrollments.map((e) => e.group.name).join(', ') || tr('без группы')}</div>
                         <div className="text-[13px]">
                           {s.payments?.length ? (
@@ -256,11 +261,12 @@ export default function StudentsPage() {
                         </div>
                       </div>
                     </Link>
-                    {parent?.phone && (
+                    {contact && <WhatsApp student={s} />}
+                    {contact && (
                       <a
-                        href={`tel:${parent.phone}`}
+                        href={`tel:${contact}`}
                         className="grid size-10 place-items-center rounded-full bg-primary-soft text-primary-soft-fg"
-                        aria-label={tr('Позвонить {0}', parent.fullName)}
+                        aria-label={tr('Позвонить {0}', s.phone ? s.fullName : parent?.fullName || s.fullName)}
                       >
                         <Phone className="size-4" />
                       </a>

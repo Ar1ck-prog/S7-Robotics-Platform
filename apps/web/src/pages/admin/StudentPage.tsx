@@ -1,3 +1,7 @@
+import { Diploma } from './Diploma';
+import { TrialFields,trialDefaults,trialBody,ready,dayKz,timeKz } from '@/components/shared/TrialFields';
+import { WhatsApp } from './WhatsApp';
+import { KzContract } from './KzContract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -44,6 +48,7 @@ export default function StudentPage() {
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['student', studentId] });
     qc.invalidateQueries({ queryKey: ['students'] });
+    qc.invalidateQueries({ queryKey: ['student-payments'] });
     qc.invalidateQueries({ queryKey: ['groups'] });
   };
 
@@ -109,6 +114,7 @@ export default function StudentPage() {
               {STUDENT_STATUS[s.status].label}
             </Badge>
             {a !== null && <span>{yearsLabel(a)}</span>}
+            {s.status==='trial'&&s.trialAt&&<span>{dayKz(Date.parse(s.trialAt)).split('-').reverse().join('.')} · {timeKz(s.trialAt)}</span>}
             {s.school && (
               <span className="inline-flex items-center gap-1">
                 <School className="size-3.5" /> {s.school}
@@ -118,7 +124,9 @@ export default function StudentPage() {
         }
         actions={
           <>
-            <Button variant="secondary" onClick={() => setEditing(true)}>
+            <KzContract student={s} />
+            <Diploma student={s} />
+              <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil /> {tr('Изменить')}
             </Button>
             <Button onClick={() => setEnrolling(true)}>
@@ -190,6 +198,13 @@ export default function StudentPage() {
                   )}
                 </CardBody>
               </Card>
+              {!s.phone && <Button variant="secondary" onClick={()=>setEditing(true)}><Phone /> Добавить телефон</Button>}
+              {s.phone && (
+                <Card>
+                  <CardHeader title={tr('Телефон')} icon={<Phone />} />
+                  <CardBody><a className="text-primary" href={`tel:${s.phone}`}>{phone(s.phone)}</a><WhatsApp student={s} /></CardBody>
+                </Card>
+              )}
               {s.notes && (
                 <Card>
                   <CardHeader title={tr('Заметки')} icon={<MessageSquareText />} />
@@ -334,17 +349,21 @@ function EditStudentDialog({
 }) {
   const [form, setForm] = React.useState({
     fullName: student.fullName,
+        phone: student.phone ?? '',
     birthDate: student.birthDate ?? '',
     school: student.school ?? '',
     notes: student.notes ?? '',
     status: student.status,
     branchId: student.branchId ?? '',
   });
+  const [trial,setTrial]=React.useState(()=>trialDefaults(student));
   const branches = useBranches();
   React.useEffect(() => {
+    if(open)setTrial(trialDefaults(student));
     if (open)
       setForm({
         fullName: student.fullName,
+        phone: student.phone ?? '',
         birthDate: student.birthDate ?? '',
         school: student.school ?? '',
         notes: student.notes ?? '',
@@ -356,7 +375,7 @@ function EditStudentDialog({
     mutationFn: () =>
       api(`/students/${student.id}`, {
         method: 'PATCH',
-        body: { ...form, branchId: form.branchId || null, birthDate: form.birthDate || null, school: form.school || null, notes: form.notes || null },
+        body: { ...form, ...(form.status==='trial'?trialBody(trial):{}), phone: form.phone.trim() || null, branchId: form.branchId || null, birthDate: form.birthDate || null, school: form.school || null, notes: form.notes || null },
       }),
     onSuccess: () => {
       onSaved();
@@ -369,7 +388,7 @@ function EditStudentDialog({
       <DialogContent
         title={tr('Данные ученика')}
         footer={
-          <Button loading={save.isPending} onClick={() => save.mutate()}>
+          <Button disabled={form.status==='trial'&&!ready(trial)} loading={save.isPending} onClick={() => save.mutate()}>
             {tr('Сохранить')}
           </Button>
         }
@@ -390,11 +409,15 @@ function EditStudentDialog({
               ))}
             </NativeSelect>
           </Field>
+          {form.status==='trial'&&<TrialFields value={trial} onChange={setTrial} branchId={form.branchId}/>}
           <Field label={tr('Филиал')}>
             <NativeSelect value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })}>
               <option value="">{tr('Без филиала')}</option>
               {branches.data?.filter((b) => b.isActive).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </NativeSelect>
+          </Field>
+          <Field label="Телефон ученика" className="sm:col-span-2">
+            <Input inputMode="tel" placeholder="+7 701 123 45 67" value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} />
           </Field>
           <Field label={tr('Школа')} className="sm:col-span-2">
             <Input value={form.school} onChange={(e) => setForm({ ...form, school: e.target.value })} />

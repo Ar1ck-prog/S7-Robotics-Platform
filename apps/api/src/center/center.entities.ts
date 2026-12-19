@@ -148,6 +148,18 @@ export enum StudentStatus {
 /** A child. Has NO account — linked to one or two parents. */
 @Entity('students')
 export class Student extends AppBaseEntity {
+  @Column({ type:'timestamptz', nullable:true, select:false })
+  trialAt: Date | null;
+
+  @Column({ type:'uuid', nullable:true, select:false })
+  trialMentorId: string | null;
+
+  @Column({ type:'uuid', nullable:true, select:false })
+  trialLessonId: string | null;
+
+  @Column({ type: 'varchar', length: 16, nullable: true, select: false })
+  phone: string | null;
+
   /** Explicit ownership for branch-scoped access. Nullable for legacy rows until assigned. */
   @Index()
   @Column({ type: 'uuid', nullable: true })

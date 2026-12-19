@@ -85,6 +85,10 @@ export interface Enrollment {
 }
 
 export interface Student {
+  trialAt?: string|null;
+  trialMentorId?: string|null;
+  trialLessonId?: string|null;
+  phone?: string | null;
   id: string;
   fullName: string;
   birthDate: string | null;

@@ -12,11 +12,13 @@ import {
   MoreHorizontal,
   Phone,
   Settings2,
+  Trash2,
   UserPlus,
   UsersRound,
 } from 'lucide-react';
 import * as React from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useNavigate } from 'react-router';
+import { ConfirmDialog } from '@/components/ui/overlay';
 import { toast } from 'sonner';
 import { GroupFormDialog } from '@/components/shared/GroupForm';
 import { LessonActions } from '@/components/shared/LessonActions';
@@ -38,6 +40,18 @@ export default function GroupPage() {
   const q = useQuery({ queryKey: ['group', groupId], queryFn: () => api<GroupDetails>(`/groups/${groupId}`) });
   const [settings, setSettings] = React.useState(false);
   const [generate, setGenerate] = React.useState(false);
+  const [deleting,setDeleting]=React.useState(false);
+  const navigate=useNavigate();
+  const qc=useQueryClient();
+  const archive=useMutation({
+    mutationFn:()=>api('/groups/'+groupId,{method:'DELETE'}),
+    onSuccess:()=>{
+      setDeleting(false);
+      for(const key of ['groups','group','lessons','mentor-trials']) void qc.invalidateQueries({queryKey:[key]});
+      toast.success('Группа перенесена в архив');
+      navigate('/admin/groups',{replace:true});
+    },
+  });
 
   if (q.isLoading)
     return (
@@ -88,10 +102,14 @@ export default function GroupPage() {
             <Button variant="secondary" onClick={() => setSettings(true)}>
               <Settings2 /> {tr('Настройки')}
             </Button>
+            {g.status!=='archived'&&<Button variant="danger-soft" onClick={()=>setDeleting(true)}><Trash2/> Удалить группу</Button>}
           </>
         }
       />
 
+      <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={'Удалить группу «'+g.name+'»?'}
+        description="Группа переместится в архив. Ученики, история и договоры сохранятся. Запланированные занятия автоматически не отменяются."
+        confirmText="Удалить группу" tone="danger" loading={archive.isPending} onConfirm={()=>archive.mutate()}/>
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile label={tr('Учеников')} value={`${g.students.length}/${g.capacity}`} icon={<UsersRound />} />
         <StatTile label={tr('Проведено занятий')} value={g.stats.done} icon={<CalendarCheck2 />} tone="success" />

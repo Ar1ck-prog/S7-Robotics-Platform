@@ -65,7 +65,7 @@ export const NAV: Record<Role, NavSection[]> = {
         { to: '/admin/groups', label: tr('Группы'), icon: LayoutGrid },
         { to: '/admin/schedule', label: tr('Расписание'), icon: CalendarDays },
         { to: '/admin/mentors', label: tr('Менторы'), icon: GraduationCap },
-        { to: '/admin/tasks', label: tr('Задачи менторам'), icon: ListChecks, badge: 'tasks' },
+        { to: '/admin/tasks', label: tr('Задачи и события'), icon: ListChecks, badge: 'tasks' },
         { to: '/admin/methodology', label: tr('Методика'), icon: BookOpenCheck },
       ],
     },

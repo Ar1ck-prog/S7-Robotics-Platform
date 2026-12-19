@@ -37,3 +37,6 @@ work/
 
 # local Claude/preview config
 .claude/
+
+# Private contract form supplied at build time
+/apps/api/src/finance/s7-kz.pdf

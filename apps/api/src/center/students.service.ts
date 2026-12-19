@@ -16,6 +16,14 @@ import { CreateStudentDto, NewParentDto, StudentQuery, UpdateStudentDto } from '
 import { ParentStudent, Relation, Student } from './center.entities';
 import { GroupsService } from './groups.service';
 
+function studentPhone(value?: string | null) {
+  if (!value?.trim()) return null;
+  const normalized = normalizePhone(value);
+  if (!normalized || !/^[+0-9 ().-]+$/.test(value) || normalized.startsWith('+7000000'))
+    throw new BadRequestException('Проверьте телефон ученика, например +7 701 123 45 67');
+  return normalized;
+}
+
 @Injectable()
 export class StudentsService {
   constructor(
@@ -47,6 +55,8 @@ export class StudentsService {
   async list(actor: Actor, q: StudentQuery) {
     const { skip, take, page, pageSize } = pageArgs(q);
     const qb = this.withRelations().orderBy('s.fullName', 'ASC').skip(skip).take(take);
+    const showPhone = this.access.isGlobalAdmin(actor) || this.access.isBranchAdmin(actor);
+    if (showPhone) qb.addSelect('s.phone');
     if (this.access.isBranchAdmin(actor)) {
       const branchIds = await this.access.branchIds(actor);
       if (branchIds.length) qb.andWhere('(s.branch_id IN (:...scopeBranchIds) OR EXISTS (SELECT 1 FROM group_enrollments bx JOIN groups bg ON bg.id=bx.group_id WHERE bx.student_id=s.id AND bx.deleted_at IS NULL AND (bx.end_date IS NULL OR bx.end_date >= now()::date) AND bg.branch_id IN (:...scopeBranchIds)))', { scopeBranchIds: branchIds });
@@ -74,10 +84,10 @@ export class StudentsService {
     if (term) {
       const digits = q.q!.replace(/\D/g, '');
       qb.andWhere(
-        `(s.full_name ILIKE :term OR EXISTS (
+        `(s.full_name ILIKE :term ${showPhone && digits.length >= 4 ? 'OR s.phone LIKE :studentDigits' : ''} OR EXISTS (
             SELECT 1 FROM parent_students x JOIN users u ON u.id = x.parent_id
              WHERE x.student_id = s.id AND x.deleted_at IS NULL AND (u.full_name ILIKE :term ${digits.length >= 4 ? 'OR u.phone LIKE :digits' : ''})))`,
-        { term, digits: `%${digits}%` },
+        { term, digits: `%${digits}%`, studentDigits: `%${normalizePhone(digits) ?? digits}%` },
       );
     }
     const [items, total] = await qb.getManyAndCount();
@@ -122,7 +132,9 @@ export class StudentsService {
 
   async get(actor: Actor, id: string) {
     await this.access.assertStudent(actor, id);
-    const s = await this.withRelations().where('s.id = :id', { id }).getOne();
+    const query = this.withRelations().where('s.id = :id', { id });
+    if (this.access.isGlobalAdmin(actor) || this.access.isBranchAdmin(actor)) query.addSelect(['s.phone','s.trialAt','s.trialMentorId','s.trialLessonId']);
+    const s = await query.getOne();
     if (!s) throw new NotFoundException('Ученик не найден');
     const history = await this.ds.query(
       `SELECT e.id, e.start_date AS "startDate", e.end_date AS "endDate", e.end_reason AS "endReason", g.id AS "groupId", g.name AS "groupName"
@@ -155,6 +167,30 @@ export class StudentsService {
     return { parent: created.user as unknown as User, invite: created.invite };
   }
 
+  private async booking(actor:Actor, dto:CreateStudentDto|UpdateStudentDto, branchId:string|null, before?:Student) {
+    const empty = {trialAt:null,trialMentorId:null,trialLessonId:null};
+    if ((dto.status ?? before?.status) !== 'trial') return empty;
+    const lessonId=dto.trialLessonId || null;
+    if(lessonId) {
+      if(dto.trialAt || dto.trialMentorId) throw new BadRequestException('Выберите один формат пробного занятия');
+      const lesson=await this.access.assertLesson(actor,lessonId);
+      if(lesson.group.branchId!==branchId || lesson.group.status==='archived' || lesson.status!=='planned' ||
+         (!lesson.mentorId && !lesson.group.mentorId) || (lesson.startsAt.getTime()<=Date.now() && before?.trialLessonId!==lessonId))
+        throw new BadRequestException('Выберите предстоящее занятие с ментором в филиале ученика');
+      return {...empty,trialLessonId:lessonId};
+    }
+    if (!dto.trialAt || !dto.trialMentorId) throw new BadRequestException('Укажите время пробного урока и ментора');
+    const at=new Date(dto.trialAt);
+    if (!Number.isFinite(at.getTime()) || (at.getTime()<=Date.now() && (before?.trialAt?.getTime()!==at.getTime() || before?.trialMentorId!==dto.trialMentorId)))
+      throw new BadRequestException('Выберите будущее время пробного урока');
+    const [mentor]=await this.ds.query(`SELECT id FROM users u WHERE id=$1 AND role='MENTOR' AND status='active' AND deleted_at IS NULL
+       AND ($2 OR EXISTS(SELECT 1 FROM user_branches ub WHERE ub.user_id=u.id AND ub.branch_id=$3 AND ub.deleted_at IS NULL)
+         OR EXISTS(SELECT 1 FROM groups g WHERE g.mentor_id=u.id AND g.branch_id=$3 AND g.deleted_at IS NULL AND g.status<>'archived'))`,
+       [dto.trialMentorId,this.access.isGlobalAdmin(actor),branchId]);
+    if(!mentor) throw new BadRequestException('Выберите действующего ментора филиала');
+    return {...empty,trialAt:at,trialMentorId:dto.trialMentorId};
+  }
+
   async create(dto: CreateStudentDto, actor: Actor) {
     let branchId: string | null = dto.branchId ?? null;
     if (dto.groupId) { const group = await this.ds.getRepository('groups').findOne({ where: { id: dto.groupId } }); if (!group) throw new NotFoundException('Группа не найдена'); branchId = (group as any).branchId; if (!branchId) throw new BadRequestException('У группы не указан филиал'); this.access.assertBranch(actor, branchId); }
@@ -163,12 +199,15 @@ export class StudentsService {
       if (!branch) throw new NotFoundException('Филиал не найден');
       this.access.assertBranch(actor, branchId);
     } else if (actor.role === Role.BRANCH_ADMIN) throw new BadRequestException('Выберите филиал или группу');
+    const trial = await this.booking(actor,dto,branchId);
     const student = await this.students.save(
       this.students.create({
+        ...trial,
         fullName: dto.fullName.trim(),
         branchId,
         birthDate: dto.birthDate ?? null,
         school: dto.school ?? null,
+        phone: studentPhone(dto.phone),
         notes: dto.notes ?? null,
         status: dto.status,
       }),
@@ -185,7 +224,7 @@ export class StudentsService {
   }
 
   async update(id: string, dto: UpdateStudentDto, actor: Actor) {
-    const before = await this.students.findOne({ where: { id } });
+    const before = await this.students.createQueryBuilder('s').addSelect(['s.trialAt','s.trialMentorId','s.trialLessonId']).where('s.id=:id',{id}).getOne();
     if (!before) throw new NotFoundException('Ученик не найден');
     await this.access.assertStudent(actor, id);
     if (dto.branchId !== undefined && dto.branchId !== null) {
@@ -193,7 +232,15 @@ export class StudentsService {
       if (!branch) throw new NotFoundException('Филиал не найден');
       this.access.assertBranch(actor, dto.branchId);
     }
-    await this.students.update(id, dto);
+    if (dto.phone !== undefined) dto.phone = studentPhone(dto.phone);
+    const {trialAt,trialMentorId,trialLessonId,...changes}=dto;
+    const touched=[trialAt,trialMentorId,trialLessonId].some(v=>v!==undefined);
+    const changeStatus=dto.status!==undefined && dto.status!==before.status;
+    const target=dto.branchId===undefined?before.branchId:dto.branchId;
+    const trial=touched||changeStatus||target!==before.branchId ? await this.booking(actor,touched?dto:{
+      ...dto,trialAt:before.trialAt?.toISOString(),trialMentorId:before.trialMentorId,trialLessonId:before.trialLessonId
+    },target,before):{};
+    await this.students.update(id, {...changes,...trial});
     await this.audit.log(actor, 'student.update', 'student', id, { before, after: dto });
     return this.get(actor, id);
   }

@@ -1,3 +1,4 @@
+import { KzContract } from './KzContract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BadgePercent,
@@ -307,6 +308,7 @@ function ContractDialog({ id, onOpenChange }: { id: string | null; onOpenChange:
             {k.notes && <p className="rounded-xl bg-surface-2 px-4 py-3 text-sm text-fg-muted">{k.notes}</p>}
 
             <div className="flex flex-wrap gap-2">
+              <KzContract contract={k} />
               {k.status === 'draft' && (
                 <Button onClick={() => setAction('activate')}>
                   <CheckCircle2 /> {tr('Активировать')}

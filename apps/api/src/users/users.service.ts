@@ -46,12 +46,27 @@ export class UsersService {
     }
   }
 
+  /** A staff member's administrator identity must not be reused for a mentor account. */
+  private async assertMentorNameAvailable(fullName: string, role: Role, exceptId?: string) {
+    if (role !== Role.MENTOR) return;
+    const normalized = fullName.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru-RU');
+    const admins = await this.users
+      .createQueryBuilder('u')
+      .where('u.deleted_at IS NULL')
+      .andWhere('u.role IN (:...roles)', { roles: [Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN] })
+      .getMany();
+    if (admins.some((admin) => admin.id !== exceptId && admin.fullName.trim().replace(/\s+/g, ' ').toLocaleLowerCase('ru-RU') === normalized)) {
+      throw new ConflictException('Нельзя создать ментора с именем действующего администратора');
+    }
+  }
+
   /** Admin creates a mentor/parent/admin; returns a one-time invitation link to send (WhatsApp/Telegram/SMS). */
   async create(dto: CreateUserDto, actor: Actor) {
     const phone = normalizePhone(dto.phone);
     if (!phone) throw new BadRequestException('Некорректный номер телефона');
     const email = dto.email?.trim().toLowerCase() || null;
     await this.assertUnique(phone, email);
+    await this.assertMentorNameAvailable(dto.fullName, dto.role);
     if (dto.role === Role.ADMIN) await this.adminLimit.assertCanActivate();
 
     const user = await this.users.save(
@@ -80,6 +95,7 @@ export class UsersService {
       if (dto.role === Role.ADMIN && user.status !== UserStatus.BLOCKED) await this.adminLimit.assertCanActivate(user.id);
       patch.role = dto.role;
     }
+    await this.assertMentorNameAvailable(patch.fullName ?? user.fullName, patch.role ?? user.role, user.id);
     await this.assertUnique(patch.phone ?? user.phone, patch.email !== undefined ? patch.email : user.email, user.id);
     await this.users.update(id, patch);
     await this.audit.log(actor, 'user.update', 'user', id, { before, after: patch });

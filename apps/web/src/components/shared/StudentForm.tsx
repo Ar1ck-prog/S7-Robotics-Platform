@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { TrialFields, trialDefaults, ready, trialBody } from './TrialFields';
 import { Plus, Trash2, UserPlus } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
@@ -24,10 +25,12 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
   const [fullName, setFullName] = React.useState('');
   const [birthDate, setBirthDate] = React.useState('');
   const [school, setSchool] = React.useState('');
+  const [studentPhone,setStudentPhone]=React.useState('');
   const [notes, setNotes] = React.useState('');
   const [groupId, setGroupId] = React.useState(defaultGroupId ?? '');
   const [branchId, setBranchId] = React.useState('');
   const [status, setStatus] = React.useState<'active' | 'trial'>('active');
+  const [trial,setTrial]=React.useState(()=>trialDefaults());
   const [parents, setParents] = React.useState<ParentDraft[]>([{ fullName: '', phone: '', relation: 'mother' }]);
   const [invites, setInvites] = React.useState<InviteItem[]>([]);
   const [error, setError] = React.useState<string | null>(null);
@@ -36,10 +39,11 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
     setFullName('');
     setBirthDate('');
     setSchool('');
-    setNotes('');
+    setNotes(''); setStudentPhone('');
     setGroupId(defaultGroupId ?? '');
     setBranchId('');
     setStatus('active');
+    setTrial(trialDefaults());
     setParents([{ fullName: '', phone: '', relation: 'mother' }]);
     setError(null);
   };
@@ -52,8 +56,10 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
           fullName,
           birthDate: birthDate || undefined,
           school: school || undefined,
+          phone: studentPhone.trim() || undefined,
           notes: notes || undefined,
           status,
+          ...(status==='trial'?trialBody(trial):{}),
           groupId: groupId || undefined,
           branchId: branchId || undefined,
           parents: parents.filter((p) => p.fullName.trim() && p.phone.trim()),
@@ -86,7 +92,7 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
               <Button variant="secondary" onClick={() => onOpenChange(false)}>
                 {tr('Отмена')}
               </Button>
-              <Button loading={create.isPending} disabled={fullName.trim().length < 2 || (!groupId && !branchId)} onClick={() => create.mutate()}>
+              <Button loading={create.isPending} disabled={fullName.trim().length < 2 || (!groupId && !branchId) || (status==='trial'&&!ready(trial))} onClick={() => create.mutate()}>
                 <UserPlus /> {tr('Добавить')}
               </Button>
             </>
@@ -97,6 +103,9 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
               <Field label={tr('ФИО ребёнка')} htmlFor="s-name" required className="sm:col-span-2">
                 <Input id="s-name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={tr('Алихан Жумабаев')} autoFocus />
               </Field>
+              <Field label="Телефон ученика" className="sm:col-span-2">
+                <Input inputMode="tel" placeholder="+7 701 123 45 67" value={studentPhone} onChange={e=>setStudentPhone(e.target.value)} />
+              </Field>
               <Field label={tr('Дата рождения')} htmlFor="s-bd">
                 <Input id="s-bd" type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
               </Field>
@@ -104,7 +113,7 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
                 <Input id="s-school" value={school} onChange={(e) => setSchool(e.target.value)} placeholder={tr('НИШ, школа №12…')} />
               </Field>
               <Field label={tr('Группа')} htmlFor="s-group">
-                <NativeSelect id="s-group" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+                <NativeSelect id="s-group" value={groupId} onChange={(e) => {setGroupId(e.target.value);setTrial({...trial,lesson:'',scheduled:!!e.target.value})}}>
                   <option value="">{tr('Без группы')}</option>
                   {groups.data?.items.map((g) => (
                     <option key={g.id} value={g.id} disabled={(g.studentsCount ?? 0) >= g.capacity}>
@@ -114,7 +123,7 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
                 </NativeSelect>
               </Field>
               <Field label={tr('Филиал')} htmlFor="s-branch" required={!groupId}>
-                <NativeSelect id="s-branch" value={branchId} onChange={(e) => setBranchId(e.target.value)} disabled={!!groupId}>
+                <NativeSelect id="s-branch" value={branchId} onChange={(e) => {setBranchId(e.target.value);setTrial({...trial,lesson:''})}} disabled={!!groupId}>
                   <option value="">{tr('Выберите филиал')}</option>
                   {branches.data?.filter((b) => b.isActive).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </NativeSelect>
@@ -125,6 +134,7 @@ export function CreateStudentDialog({ open, onOpenChange, defaultGroupId }: { op
                   <option value="trial">{tr('Пробный урок')}</option>
                 </NativeSelect>
               </Field>
+              {status==='trial'&&<TrialFields value={trial} onChange={setTrial} groupId={groupId} branchId={branchId}/>}
             </div>
 
             <div>

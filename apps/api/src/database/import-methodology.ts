@@ -8,13 +8,15 @@
  * Presentations and videos are not in the .docx — upload them per lesson in «Методика».
  */
 import 'reflect-metadata';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { extname } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { DataSource } from 'typeorm';
 import { cardToLesson, docxParagraphs, parseLessonCards } from '../methodology/docx-import';
 import { parseTxtLessonCards } from '../methodology/txt-import';
-import { MethodologyLesson, Program } from '../methodology/methodology.entities';
+import { Material, MaterialKind, MaterialStatus, MethodologyLesson, Program } from '../methodology/methodology.entities';
+import { StorageService } from '../storage/storage.service';
+import { randomUUID } from 'node:crypto';
 import { buildDataSourceOptions } from './data-source';
 
 function arg(name: string) {
@@ -72,6 +74,7 @@ async function main() {
   }
 
   const ds = await new DataSource(buildDataSourceOptions()).initialize();
+  const storage = new StorageService();
   try {
     await ds.transaction(async (m) => {
       const program = await m.getRepository(Program).findOne({ where: { name: programName } });
@@ -90,6 +93,37 @@ async function main() {
           await repo.save(Object.assign(existing, data));
           updated++;
         } else kept++;
+      }
+      const firstLesson = await repo.findOne({ where: { programId: program.id, number: 1 } });
+      if (firstLesson) {
+        const sourceTitle = 'Исходный файл программы — полный план 24 недели';
+        const sourceExists = await m.getRepository(Material).findOne({ where: { lessonId: firstLesson.id, title: sourceTitle } });
+        if (!sourceExists) {
+          await storage.ensureBucket();
+          const sourceId = randomUUID();
+          const sourceKey = `methodology/${program.id}/${firstLesson.id}/${sourceId}/source${extname(file).toLowerCase()}`;
+          await storage.putFile(sourceKey, file, 'text/plain; charset=utf-8');
+          await m.getRepository(Material).save(m.getRepository(Material).create({
+            id: sourceId,
+            lessonId: firstLesson.id,
+            title: sourceTitle,
+            kind: MaterialKind.DOCUMENT,
+            originalName: file.split('/').pop()!.slice(0, 255),
+            originalKey: sourceKey,
+            mimeType: 'text/plain; charset=utf-8',
+            size: statSync(file).size,
+            version: 1,
+            rootId: null,
+            status: MaterialStatus.READY,
+            pages: 0,
+            outputPrefix: null,
+            sortOrder: -1,
+            uploadedById: null,
+          }));
+          console.log('[methodology] original source attached for admin download');
+        } else {
+          console.log('[methodology] original source already attached — kept');
+        }
       }
       console.log(`[methodology] ${program.name}: ${lessons.length} cards read — ${updated} filled, ${created} created, ${kept} kept (edited by hand; --force overwrites)`);
     });

@@ -17,6 +17,9 @@ export enum TaskPriority {
 /** A task an admin gives to a mentor (or another admin), optionally about a group or a child. */
 @Entity('tasks')
 export class Task extends AppBaseEntity {
+  @Column({type:'uuid',nullable:true})
+  eventId: string | null;
+
   /** Branch scope; tasks without a related group remain unassigned until routed. */
   @Index()
   @Column({ type: 'uuid', nullable: true })

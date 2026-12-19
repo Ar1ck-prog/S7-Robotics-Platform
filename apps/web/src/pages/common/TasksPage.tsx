@@ -1,3 +1,4 @@
+import { Events } from './Events';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isToday } from 'date-fns';
 import { AlarmClock, ArrowRight, CheckCircle2, ClipboardList, Flag, LayoutGrid, MessageSquare, Plus, RotateCcw, Trash2, Users } from 'lucide-react';
@@ -9,7 +10,7 @@ import { EmptyState, ErrorState, PageHeader, Segmented } from '@/components/ui/d
 import { Field, Input, NativeSelect, SearchInput, Textarea } from '@/components/ui/form';
 import { ConfirmDialog, Dialog, DialogContent } from '@/components/ui/overlay';
 import { Avatar, Badge, Card, Skeleton } from '@/components/ui/surface';
-import { api, ApiError, type Page } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { useUser } from '@/lib/auth';
 import { dateTime, relativeDay, time } from '@/lib/format';
 import { useGroups } from '@/lib/queries';
@@ -22,6 +23,8 @@ type Status = 'new' | 'in_progress' | 'done';
 type Priority = 'low' | 'normal' | 'high';
 
 interface Task {
+  eventTitle?: string;
+  eventDate?: string;
   id: string;
   title: string;
   description: string | null;
@@ -70,6 +73,7 @@ export default function TasksPage() {
   const user = useUser();
   const isAdmin = user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
   const [params, setParams] = useSearchParams();
+  const events = params.get('view') === 'events';
   const openId = params.get('task');
   const [assignee, setAssignee] = React.useState('');
   const [q, setQ] = React.useState('');
@@ -99,7 +103,7 @@ export default function TasksPage() {
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : tr('Не удалось изменить статус'));
     }
-    void qc.invalidateQueries({ queryKey: ['tasks'] });
+    void qc.invalidateQueries({ queryKey: ['tasks'] }); void qc.invalidateQueries({queryKey:['task-events']});
     void qc.invalidateQueries({ queryKey: ['counters'] });
   };
 
@@ -109,14 +113,14 @@ export default function TasksPage() {
   return (
     <>
       <PageHeader
-        title={isAdmin ? tr('Задачи менторам') : tr('Мои задачи')}
+        title={events ? 'События' : isAdmin ? 'Задачи команды' : tr('Мои задачи')}
         description={
-          tasks.data
+          events ? (isAdmin ? 'Планируйте события и следите за подготовкой команды' : 'Ваши задачи по событиям') : tasks.data
             ? tr('{0} в работе{1}', items.filter((t) => t.status !== 'done').length, overdue ? tr(' · просрочено {0}', overdue) : '')
             : tr('Новые, в работе и выполненные')
         }
         actions={
-          isAdmin && (
+          !events && isAdmin && (
             <Button onClick={() => setCreateOpen(true)}>
               <Plus /> {tr('Новая задача')}
             </Button>
@@ -124,6 +128,11 @@ export default function TasksPage() {
         }
       />
 
+      <div className="mb-5 flex border-b border-line">
+        {['Задачи','События'].map((label,i)=><button key={label} onClick={()=>setParams(i?{view:'events'}:{})}
+          className={'border-b-2 px-5 py-3 text-sm font-bold '+(events===!!i?'border-primary text-primary':'border-transparent text-fg-muted')}>{label}</button>)}
+      </div>
+      {events ? <Events admin={isAdmin} people={people} open={open}/> : <>
       {(isAdmin || items.length > 8) && (
         <div className="mb-4 flex flex-wrap gap-2">
           <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr('Поиск по задачам')} aria-label={tr('Поиск')} className="max-w-xs" />
@@ -200,6 +209,7 @@ export default function TasksPage() {
         </div>
       )}
 
+      </>}
       {isAdmin && <TaskForm open={createOpen} onOpenChange={setCreateOpen} people={people} onSaved={(id) => open(id)} />}
       <TaskDialog id={openId} onClose={() => open(null)} onMove={move} people={people} />
     </>
@@ -211,13 +221,7 @@ function useAssignees(enabled: boolean) {
     queryKey: ['users', 'assignees'],
     enabled,
     staleTime: 60_000,
-    queryFn: async () => {
-      const [m, a] = await Promise.all([
-        api<Page<User>>('/users', { query: { role: 'MENTOR', status: 'active', pageSize: 200 } }),
-        api<Page<User>>('/users', { query: { role: 'ADMIN', status: 'active', pageSize: 50 } }),
-      ]);
-      return [...m.items, ...a.items.map((u) => ({ ...u, fullName: tr('{0} (админ)', u.fullName) }))];
-    },
+    queryFn: () => api<User[]>('/task-events/staff'),
   });
   return q.data ?? [];
 }
@@ -247,6 +251,7 @@ function TaskCard({ t, showAssignee, onOpen, onMove }: { t: Task; showAssignee: 
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <DueChip t={t} />
+          {t.eventTitle && <Badge tone="brand">{t.eventTitle} · {t.eventDate && dateTime(t.eventDate)}</Badge>}
           {t.groupName && (
             <Badge size="sm" tone="outline">
               <LayoutGrid /> {t.groupName}
@@ -314,7 +319,7 @@ function TaskDialog({
       const r = await api<TaskDetails>(`/tasks/${id}/comments`, { method: 'POST', body: { text: comment } });
       qc.setQueryData(['task', id], r);
       setComment('');
-      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['tasks'] }); void qc.invalidateQueries({queryKey:['task-events']});
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : tr('Комментарий не отправлен'));
     } finally {
@@ -326,7 +331,7 @@ function TaskDialog({
     toast.success(tr('Задача удалена'));
     setConfirmDelete(false);
     onClose();
-    void qc.invalidateQueries({ queryKey: ['tasks'] });
+    void qc.invalidateQueries({ queryKey: ['tasks'] }); void qc.invalidateQueries({queryKey:['task-events']});
   };
 
   return (
@@ -350,6 +355,7 @@ function TaskDialog({
                   <Flag /> {PRIORITY[t.priority].label}
                 </Badge>
                 <DueChip t={t} />
+          {t.eventTitle && <Badge tone="brand">{t.eventTitle} · {t.eventDate && dateTime(t.eventDate)}</Badge>}
               </div>
               {t.description && <p className="whitespace-pre-line text-[15px] leading-relaxed">{t.description}</p>}
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-xl bg-surface-2 p-3.5 text-sm">
@@ -520,6 +526,7 @@ function TaskForm({
   const save = async () => {
     const e: Record<string, string> = {};
     if (!f.title.trim()) e.title = tr('Напишите, что нужно сделать');
+    if (initial?.eventTitle && !f.dueAt) return toast.error('Укажите дедлайн');
     if (!f.assigneeId) e.assigneeId = tr('Выберите исполнителя');
     setErrors(e);
     if (Object.keys(e).length) return;
@@ -539,7 +546,7 @@ function TaskForm({
       toast.success(initial ? tr('Задача сохранена') : tr('Задача поставлена'), {
         description: initial ? undefined : tr('{0} получит уведомление', r.assigneeName),
       });
-      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['tasks'] }); void qc.invalidateQueries({queryKey:['task-events']});
       onOpenChange(false);
       onSaved(r.id);
     } catch (err) {

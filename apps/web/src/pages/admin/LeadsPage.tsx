@@ -195,6 +195,7 @@ function LeadCard({
         <Phone className="size-3 shrink-0" />
         <span className="truncate">{l.name}</span>
       </div>
+      {l.status==='trial'&&!l.trialAt&&<div className="mt-2 rounded-lg bg-warning-soft p-2 text-xs font-semibold text-warning">Назначьте урок</div>}
       {l.trialAt && l.status === 'trial' && (
         <div className="mt-2 flex items-center gap-1.5 rounded-lg bg-warning-soft px-2 py-1 text-xs font-semibold text-warning">
           <CalendarCheck className="size-3.5" /> {relativeDay(l.trialAt)}, {time(l.trialAt)}
@@ -529,7 +530,7 @@ function LeadReply({ lead, onBack }: { lead: Lead; onBack: () => void }) {
 }
 
 function TrialPicker({ lead, onBack, onDone }: { lead: Lead; onBack: () => void; onDone: () => void }) {
-  const groups = useGroups({ status: 'active' });
+  const groups = useGroups();
   const [groupId, setGroupId] = React.useState('');
   // the API takes calendar days of the centre, not timestamps
   const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Almaty' });
@@ -538,7 +539,7 @@ function TrialPicker({ lead, onBack, onDone }: { lead: Lead; onBack: () => void;
   const [busy, setBusy] = React.useState<string | null>(null);
   const options = (groups.data?.items ?? []).filter((g) => !lead.courseId || g.courseId === lead.courseId);
   const now = Date.now();
-  const list = (lessons.data ?? []).filter((l) => l.status === 'planned' && new Date(l.startsAt).getTime() > now).slice(0, 8);
+  const list = (lessons.data ?? []).filter((l) => l.status === 'planned' && l.mentorId && new Date(l.startsAt).getTime() > now).slice(0, 12);
   return (
     <div className="grid gap-4">
       <Field label={tr('Группа')} hint={lead.courseName ? tr('Показаны группы курса «{0}»', lead.courseName) : undefined}>
@@ -555,7 +556,7 @@ function TrialPicker({ lead, onBack, onDone }: { lead: Lead; onBack: () => void;
         (lessons.isLoading ? (
           <Skeleton className="h-32" />
         ) : list.length === 0 ? (
-          <p className="text-sm text-fg-subtle">{tr('В ближайшие 3 недели занятий нет.')}</p>
+          <p className="text-sm text-fg-subtle">В ближайшие 3 недели нет занятий с назначенным ментором.</p>
         ) : (
           <ul className="grid gap-2 sm:grid-cols-2">
             {list.map((l) => (
@@ -579,7 +580,7 @@ function TrialPicker({ lead, onBack, onDone }: { lead: Lead; onBack: () => void;
                   <CalendarCheck className="size-5 text-primary" />
                   <span>
                     <span className="block text-sm font-semibold text-fg">{relativeDay(l.startsAt)}</span>
-                    <span className="block text-xs text-fg-subtle">{time(l.startsAt)}</span>
+                    <span className="block text-xs text-fg-subtle">{time(l.startsAt)} · {l.mentorName}</span>
                   </span>
                 </button>
               </li>
