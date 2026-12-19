@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -6,6 +7,7 @@ import {
   Header,
   Module,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -33,10 +35,12 @@ import { MaterialsService, UploadedFile as Upload } from './materials.service';
 import { MethodologyAccessService } from './methodology-access.service';
 import {
   AssignProgramDto,
+  DeleteProgramQuery,
   ImportQuizzesDto,
   MaterialUpdateDto,
   MediaSessionDto,
   MethodologyLessonDto,
+  PickProgramLessonDto,
   ProgramDto,
   SkillDto,
   UpdateProgramDto,
@@ -70,8 +74,8 @@ export class MethodologyAdminController {
   @Patch('programs/:id') update(@Param('id', uuid) id: string, @Body() dto: UpdateProgramDto, @CurrentUser() a: Actor) {
     return this.programs.update(id, dto, a);
   }
-  @Delete('programs/:id') remove(@Param('id', uuid) id: string, @CurrentUser() a: Actor) {
-    return this.programs.remove(id, a);
+  @Delete('programs/:id') remove(@Param('id', uuid) id: string, @Query() q: DeleteProgramQuery, @CurrentUser() a: Actor) {
+    return this.programs.remove(id, a, { moveGroupsTo: q.moveGroupsTo ?? null, detachGroups: q.detachGroups === 'true' });
   }
   @Post('programs/:id/assign') assign(@Param('id', uuid) id: string, @Body() dto: AssignProgramDto, @CurrentUser() a: Actor) {
     return this.programs.assign(id, dto, a);
@@ -88,6 +92,14 @@ export class MethodologyAdminController {
   @UseInterceptors(FilesInterceptor('files', 150, upload))
   bulk(@Param('id', uuid) id: string, @UploadedFiles() files: Upload[], @CurrentUser() a: Actor) {
     return this.materials.bulkUpload(id, files ?? [], a);
+  }
+
+  @ApiConsumes('multipart/form-data')
+  @Post('programs/:id/import-methodology')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 30 * 1024 * 1024 } }))
+  importMethodology(@Param('id', uuid) id: string, @UploadedFile() file: { buffer?: Buffer } | undefined, @Query('force') force: string | undefined, @CurrentUser() a: Actor) {
+    if (!file?.buffer) throw new BadRequestException('Прикрепите файл .docx');
+    return this.programs.importMethodology(id, file.buffer, force === 'true' || force === '1', a);
   }
 
   @Get('methodology/lessons/:id') lesson(@Param('id', uuid) id: string) {
@@ -158,6 +170,26 @@ export class MethodologyViewController {
   @Get('lessons/:id/methodology')
   forLesson(@Param('id', uuid) id: string, @CurrentUser() a: Actor) {
     return this.access.forGroupLesson(a, id);
+  }
+
+  /** Every lesson of the group's program with the scheduled and the chosen one for this session. */
+  @Roles(Role.ADMIN, Role.MENTOR)
+  @Get('lessons/:id/program')
+  program(@Param('id', uuid) id: string, @CurrentUser() a: Actor) {
+    return this.access.programOverview(a, id);
+  }
+
+  @Roles(Role.ADMIN, Role.MENTOR)
+  @Get('lessons/:id/program/:number')
+  programLesson(@Param('id', uuid) id: string, @Param('number', ParseIntPipe) n: number, @CurrentUser() a: Actor) {
+    return this.access.programLessonOutline(a, id, n);
+  }
+
+  /** «Today we teach lesson N instead» (number null — back to the schedule). */
+  @Roles(Role.ADMIN, Role.MENTOR)
+  @Post('lessons/:id/program-pick')
+  pick(@Param('id', uuid) id: string, @Body() dto: PickProgramLessonDto, @CurrentUser() a: Actor) {
+    return this.access.pickProgramLesson(a, id, dto.number ?? null);
   }
 
   @Roles(Role.ADMIN, Role.MENTOR)

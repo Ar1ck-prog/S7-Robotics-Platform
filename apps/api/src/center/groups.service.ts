@@ -153,6 +153,27 @@ export class GroupsService {
     return this.update(id, { status: GroupStatus.ARCHIVED }, actor);
   }
 
+  /**
+   * Deletes a group created by mistake or no longer needed. Kept in the database (soft delete) so held lessons
+   * and attendance stay in reports; its planned lessons are removed and its students leave the group today.
+   * A group that has contracts can only be archived — money history must stay attached to it.
+   */
+  async remove(id: string, actor: Actor) {
+    const group = await this.groups.findOne({ where: { id } });
+    if (!group) throw new NotFoundException('Группа не найдена');
+    await this.access.assertGroup(actor, id);
+    const [c]: { n: number }[] = await this.ds.query(`SELECT count(*)::int AS n FROM contracts WHERE group_id = $1 AND deleted_at IS NULL`, [id]);
+    if (c.n) throw new ConflictException(`У группы есть договоры (${c.n}) — её можно только перенести в архив`);
+    const today = todayLocal();
+    await this.ds.transaction(async (m) => {
+      await m.query(`UPDATE lessons SET deleted_at = now() WHERE group_id = $1 AND deleted_at IS NULL AND status = 'planned' AND starts_at > now()`, [id]);
+      await m.query(`UPDATE group_enrollments SET end_date = GREATEST(start_date, $2::date) WHERE group_id = $1 AND end_date IS NULL AND deleted_at IS NULL`, [id, today]);
+      await m.softDelete(Group, id);
+    });
+    await this.audit.log(actor, 'group.delete', 'group', id, { name: group.name });
+    return { ok: true };
+  }
+
   async enroll(groupId: string, dto: EnrollDto, actor: Actor) {
     const group = await this.groups.findOne({ where: { id: groupId } });
     if (!group) throw new NotFoundException('Группа не найдена');

@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { AttendanceSection } from '@/components/lesson/AttendanceSection';
 import { FeedbackSection } from '@/components/lesson/FeedbackSection';
 import { MethodologySection } from '@/components/lesson/MethodologySection';
+import { ProgramPicker } from '@/components/lesson/ProgramPicker';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState } from '@/components/ui/data';
 import { Badge, Card, Skeleton } from '@/components/ui/surface';
@@ -205,7 +206,10 @@ function Lesson({ lessonId, base }: { lessonId: string; base: string }) {
         </section>
         <section id="methodology" className="scroll-mt-32">
           <h2 className="mb-3 text-lg font-bold">{tr('Методика урока')}</h2>
-          <MethodologySection state={ws.data.methodology} lessonId={lesson.id} />
+          <div className="grid gap-4">
+            <ProgramPicker lessonId={lesson.id} />
+            <MethodologySection state={ws.data.methodology} lessonId={lesson.id} />
+          </div>
         </section>
         <section id="feedback" className="scroll-mt-32">
           <h2 className="mb-3 text-lg font-bold">{tr('Фидбэк')}</h2>

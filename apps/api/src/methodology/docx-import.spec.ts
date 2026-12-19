@@ -1,4 +1,4 @@
-import { cardToLesson, docxParagraphs, parseLessonCards, planStage } from './docx-import';
+import { cardToLesson, docxParagraphs, introText, parseLessonCards, planStage } from './docx-import';
 
 const p = (text: string, style = '') =>
   `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
@@ -112,5 +112,46 @@ describe('methodology .docx import, Kazakh edition', () => {
     expect(l.equipment).toBe('Дайындау: Карточкалар\nНұсқаулық: PDF');
     expect(l.parentSummary).toBe('Алғашқы робот');
     expect(l.homework).toBe('үйден мотор тап.');
+  });
+});
+
+describe('methodology .docx import — 4th edition Kazakh cards', () => {
+  const V4 = [
+    p('S7 Robotics · WeDo 2.0 · Әдістеме', 'Heading1'),
+    p('Не өзгерді', 'Heading2'),
+    p('Әр сабақ квизбен басталады.'),
+    p('1-деңгей', 'Heading1'),
+    p('26-сабақ. Белдікті машина', 'Heading3'),
+    ...['Тақырып', 'Шкивтер', 'Дайындау', 'Скотч'].map((t) => p(t)),
+    p('Хикая (балаларға оқып беріңіз)', 'Heading4'),
+    p('Ақтаудан Жаңаөзенге дейін жарыс өтеді.'),
+    p('Сабақ барысы', 'Heading4'),
+    p('0–5. Жылыну: өткен сабақтың квизі. Көк және Сары командалар, 4 сұрақ, CRM-де немесе файлда.'),
+    p('5–15. Хикая мен зерттеу сұрағы.'),
+    p('15–50. Тәжірибе: болжамды өлшеумен тексереміз.'),
+    p('50–90. Өз жобасы және миссиялар баспалдағы.'),
+    p('Тәжірибе', 'Heading4'),
+    p('Бір метрлік жолда өлшейміз.'),
+    p('Кесте (жұпқа бір парақ):'),
+    p('Шкивтер'),
+    p('Уақыт, сек'),
+    p('Миссиялар баспалдағы', 'Heading4'),
+    p('Қола. Артқа жүргіз.'),
+    p('Ата-аналарға', 'Heading4'),
+    p('Жарыстың бейнесі.'),
+  ].join('');
+  const paras = docxParagraphs(V4);
+  const l = cardToLesson(parseLessonCards(paras)[0]);
+
+  it('puts story, experiment table and mission ladder on their stages; parents text to the parent summary', () => {
+    expect(l.plan.map((s) => s.title)).toEqual(['Жылыну', 'Хикая мен зерттеу сұрағы', 'Тәжірибе: болжамды өлшеумен тексереміз', 'Өз жобасы және миссиялар баспалдағы']);
+    expect(l.plan[1].description).toContain('Хикая (балаларға оқып беріңіз): Ақтаудан');
+    expect(l.plan[2].description).toContain('Кесте (жұпқа бір парақ): Шкивтер | Уақыт, сек');
+    expect(l.plan[3].description).toContain('Миссиялар баспалдағы: Қола. Артқа жүргіз.');
+    expect(l.parentSummary).toBe('Жарыстың бейнесі.');
+  });
+
+  it('keeps the text before the first card as the course description', () => {
+    expect(introText(paras)).toBe('S7 Robotics · WeDo 2.0 · Әдістеме\n\nНе өзгерді\nӘр сабақ квизбен басталады.');
   });
 });

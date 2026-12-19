@@ -1,4 +1,6 @@
 @import '@fontsource-variable/manrope';
+/* Manrope has no ә ғ қ ң ұ: Nunito fills these Kazakh letters (only its cyrillic-ext file loads). */
+@import '@fontsource-variable/nunito';
 @import 'tailwindcss';
 
 /* Dark mode is class-based (.dark on <html>), toggled in the profile menu. */
@@ -9,7 +11,7 @@
  * Change the brand in ONE place: the --brand-* scale below.
  */
 @theme {
-  --font-sans: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Manrope Variable', 'Manrope', 'Nunito Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   /* Brand: blue between sky and blue, slightly closer to sky. 500 = #1E9BE6 [replace with the brandbook HEX] */
   --color-brand-50: #eef8fe;
@@ -272,4 +274,49 @@
 }
 @keyframes confetti {
   to { transform: translateY(110vh) rotate(720deg); }
+}
+
+/* Class quiz stage (projector) */
+.qz-stage {
+  font-family: 'Nunito Variable', 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+  background:
+    radial-gradient(60% 50% at 15% 0%, rgb(61 155 255 / 0.35), transparent 70%),
+    radial-gradient(50% 45% at 100% 100%, rgb(143 99 255 / 0.3), transparent 70%),
+    radial-gradient(2px 2px at 20% 30%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(2px 2px at 70% 20%, rgb(255 255 255 / 0.4), transparent),
+    radial-gradient(1.5px 1.5px at 40% 80%, rgb(255 255 255 / 0.35), transparent),
+    radial-gradient(1.5px 1.5px at 85% 60%, rgb(255 255 255 / 0.35), transparent),
+    linear-gradient(160deg, #0b1a40 0%, #13245c 55%, #1b1650 100%);
+}
+@keyframes qz-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes qz-rise {
+  from { transform: translateY(24px); opacity: 0; }
+}
+@keyframes qz-float {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-40px); opacity: 0; }
+}
+@keyframes qz-bob {
+  50% { transform: translateY(-10px); }
+}
+@keyframes qz-count {
+  0% { transform: scale(2.2); opacity: 0; }
+  40% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.85); opacity: 0.2; }
+}
+@keyframes qz-glow {
+  50% { box-shadow: 0 0 0 0 rgb(255 255 255 / 0), 0 0 36px 6px rgb(255 255 255 / 0.25); }
+}
+.qz-pop { animation: qz-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.qz-rise { animation: qz-rise 0.4s ease-out both; }
+.qz-float { animation: qz-float 1s ease-out forwards; }
+.qz-bob { animation: qz-bob 1.6s ease-in-out infinite; }
+.qz-count { animation: qz-count 0.8s ease-out both; }
+.qz-glow { animation: qz-glow 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .qz-pop, .qz-rise, .qz-float, .qz-bob, .qz-count, .qz-glow { animation: none; }
 }

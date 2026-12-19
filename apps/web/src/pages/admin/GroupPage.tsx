@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import * as React from 'react';
 import { Link, useParams, useNavigate } from 'react-router';
-import { ConfirmDialog } from '@/components/ui/overlay';
 import { toast } from 'sonner';
 import { GroupFormDialog } from '@/components/shared/GroupForm';
 import { LessonActions } from '@/components/shared/LessonActions';
@@ -43,6 +42,16 @@ export default function GroupPage() {
   const [deleting,setDeleting]=React.useState(false);
   const navigate=useNavigate();
   const qc=useQueryClient();
+  const removeForGood=useMutation({
+    mutationFn:()=>api('/groups/'+groupId+'/permanent',{method:'DELETE'}),
+    onSuccess:()=>{
+      setDeleting(false);
+      for(const key of ['groups','group','lessons','mentor-trials','programs']) void qc.invalidateQueries({queryKey:[key]});
+      toast.success(tr('Группа удалена'));
+      navigate('/admin/groups',{replace:true});
+    },
+    onError:(e)=>toast.error((e as Error).message),
+  });
   const archive=useMutation({
     mutationFn:()=>api('/groups/'+groupId,{method:'DELETE'}),
     onSuccess:()=>{
@@ -102,14 +111,20 @@ export default function GroupPage() {
             <Button variant="secondary" onClick={() => setSettings(true)}>
               <Settings2 /> {tr('Настройки')}
             </Button>
-            {g.status!=='archived'&&<Button variant="danger-soft" onClick={()=>setDeleting(true)}><Trash2/> Удалить группу</Button>}
+            <Button variant="danger-soft" onClick={()=>setDeleting(true)}><Trash2/> {tr('Удалить группу')}</Button>
           </>
         }
       />
 
-      <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={'Удалить группу «'+g.name+'»?'}
-        description="Группа переместится в архив. Ученики, история и договоры сохранятся. Запланированные занятия автоматически не отменяются."
-        confirmText="Удалить группу" tone="danger" loading={archive.isPending} onConfirm={()=>archive.mutate()}/>
+      <Dialog open={deleting} onOpenChange={setDeleting}>
+        <DialogContent size="sm" title={tr('Удалить группу «{0}»?', g.name)}
+          description={tr('В архиве группа сохранится вместе с учениками, историей и договорами, её можно вернуть. «Удалить совсем» убирает группу из всех списков и её запланированные занятия; так можно удалить только группу без договоров.')}
+          footer={<>
+            <Button variant="secondary" onClick={()=>setDeleting(false)}>{tr('Отмена')}</Button>
+            {g.status!=='archived'&&<Button variant="secondary" loading={archive.isPending} onClick={()=>archive.mutate()}>{tr('В архив')}</Button>}
+            <Button variant="danger" loading={removeForGood.isPending} onClick={()=>removeForGood.mutate()}>{tr('Удалить совсем')}</Button>
+          </>}/>
+      </Dialog>
       <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <StatTile label={tr('Учеников')} value={`${g.students.length}/${g.capacity}`} icon={<UsersRound />} />
         <StatTile label={tr('Проведено занятий')} value={g.stats.done} icon={<CalendarCheck2 />} tone="success" />

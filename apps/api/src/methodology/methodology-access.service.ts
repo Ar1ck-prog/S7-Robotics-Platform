@@ -1,15 +1,16 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DataSource, In } from 'typeorm';
 import { AccessService } from '../access/access.service';
 import { AuditService } from '../audit/audit.service';
 import { Lesson, LessonStatus } from '../center/center.entities';
+import { renumberLessons } from '../center/lessons.service';
 import { Actor, SYSTEM_ACTOR } from '../common/actor';
 import { loadEnv } from '../config/env';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
 import { Role } from '../users/user.entity';
-import { Material, MaterialStatus, MaterialView, MethodologyLesson, Skill } from './methodology.entities';
+import { Material, MaterialStatus, MaterialView, MethodologyLesson, Program, Skill } from './methodology.entities';
 import { publicMaterial } from './programs.service';
 import { isAdminRole } from '../users/user.entity';
 
@@ -40,6 +41,83 @@ export class MethodologyAccessService {
   async releaseAt(startsAt: Date) {
     const hours = await this.settings.get('methodology.releaseHoursBefore');
     return new Date(startsAt.getTime() - hours * 3600_000);
+  }
+
+  /**
+   * The whole program as the mentor of a session sees it: every lesson (topic only), which numbers the group
+   * has already held, the one the schedule gives this session and the one chosen for it.
+   */
+  async programOverview(actor: Actor, groupLessonId: string) {
+    if (actor.role === Role.PARENT) throw new ForbiddenException('Методика доступна только менторам');
+    const lesson = await this.access.assertLesson(actor, groupLessonId);
+    const programId = lesson.group.programId;
+    if (!programId) return { programId: null, lessons: [], current: null, scheduled: null, manual: null, canPick: false };
+    const program = await this.ds.getRepository(Program).findOne({ where: { id: programId } });
+    const admin = isAdminRole(actor.role);
+    const lessons = await this.ds
+      .getRepository(MethodologyLesson)
+      .find({ where: { programId }, order: { number: 'ASC' }, select: { id: true, number: true, topic: true, isHidden: true, quiz: true } });
+    const sessions: { id: string; starts_at: Date; status: string; program_number: number | null }[] = await this.ds.query(
+      `SELECT id, starts_at, status, program_number FROM lessons
+        WHERE group_id = $1 AND deleted_at IS NULL AND status <> 'cancelled' ORDER BY starts_at, created_at`,
+      [lesson.groupId],
+    );
+    const idx = sessions.findIndex((x) => x.id === lesson.id);
+    const prev = idx > 0 ? sessions[idx - 1].program_number : null;
+    const scheduled = idx < 0 ? null : prev != null ? prev + 1 : (lesson.group.programStartNumber ?? 1);
+    const held = new Map<number, string>();
+    for (const x of sessions)
+      if (x.program_number != null && x.id !== lesson.id && (x.status === LessonStatus.DONE || new Date(x.starts_at) < lesson.startsAt))
+        held.set(x.program_number, new Date(x.starts_at).toISOString());
+    return {
+      programId,
+      programName: program?.name ?? null,
+      description: program?.description ?? null,
+      current: lesson.programNumber,
+      scheduled,
+      manual: lesson.programNumberManual,
+      canPick: lesson.status !== LessonStatus.CANCELLED,
+      lessons: lessons
+        .filter((l) => admin || !l.isHidden)
+        .map((l) => ({ number: l.number, topic: l.topic, hasQuiz: !!l.quiz?.length, heldAt: held.get(l.number) ?? null })),
+    };
+  }
+
+  /** Outline of another program lesson so the mentor can decide what to teach (no materials, no stage texts). */
+  async programLessonOutline(actor: Actor, groupLessonId: string, number: number) {
+    const lesson = await this.access.assertLesson(actor, groupLessonId);
+    if (!lesson.group.programId) throw new NotFoundException('У группы нет программы');
+    const ml = await this.ds.getRepository(MethodologyLesson).findOne({ where: { programId: lesson.group.programId, number } });
+    if (!ml || (ml.isHidden && !isAdminRole(actor.role))) throw new NotFoundException('Урок не найден');
+    return {
+      number: ml.number,
+      topic: ml.topic,
+      goals: ml.goals,
+      plan: (ml.plan ?? []).map((s) => ({ title: s.title, minutes: s.minutes })),
+      hasQuiz: !!ml.quiz?.length,
+    };
+  }
+
+  /**
+   * Teach program lesson `number` at this session (null = back to the schedule). Later sessions follow on from it.
+   * The group's mentor (or the substitute of this session) and admins may do it.
+   */
+  async pickProgramLesson(actor: Actor, groupLessonId: string, number: number | null) {
+    if (actor.role === Role.PARENT) throw new ForbiddenException('Нет доступа');
+    const lesson = await this.access.assertLesson(actor, groupLessonId);
+    if (!lesson.group.programId) throw new BadRequestException('У группы нет программы');
+    if (lesson.status === LessonStatus.CANCELLED) throw new BadRequestException('Занятие отменено');
+    if (number != null) {
+      const ml = await this.ds.getRepository(MethodologyLesson).findOne({ where: { programId: lesson.group.programId, number } });
+      if (!ml || (ml.isHidden && !isAdminRole(actor.role))) throw new BadRequestException(`В программе нет урока ${number}`);
+    }
+    const before = lesson.programNumber;
+    await this.ds.transaction(async (m) => {
+      await m.update(Lesson, lesson.id, { programNumberManual: number });
+      await renumberLessons(m, lesson.groupId);
+    });
+    await this.audit.log(actor, 'lesson.program_pick', 'lesson', lesson.id, { groupId: lesson.groupId, from: before, to: number });
+    return this.programOverview(actor, groupLessonId);
   }
 
   /** Methodology for a group lesson, respecting the release time. */
@@ -75,7 +153,7 @@ export class MethodologyAccessService {
         homework: ml.homework,
         quiz: ml.quiz ?? [],
         skills,
-        program: { id: ml.program.id, name: ml.program.name },
+        program: { id: ml.program.id, name: ml.program.name, description: ml.program.description },
         materials: materials.map(publicMaterial),
       },
     };

@@ -296,6 +296,13 @@ export class Lesson extends AppBaseEntity {
   @Column({ type: 'int', nullable: true })
   programNumber: number | null;
 
+  /**
+   * Program lesson the mentor/admin chose to teach at this session instead of the scheduled one
+   * («11 is weak — today we do 12»). The following sessions continue from it (13, 14, …).
+   */
+  @Column({ type: 'int', nullable: true })
+  programNumberManual: number | null;
+
   /** Set when the lesson was moved; keeps the original slot for history. */
   @Column({ type: 'timestamptz', nullable: true })
   originalStartsAt: Date | null;

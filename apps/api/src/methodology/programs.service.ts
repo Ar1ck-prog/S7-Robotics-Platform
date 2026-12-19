@@ -7,6 +7,8 @@ import { Actor } from '../common/actor';
 import { AssignProgramDto, ImportQuizzesDto, MethodologyLessonDto, ProgramDto, SkillDto, UpdateProgramDto } from './methodology.dto';
 import { Material, MaterialStatus, MethodologyLesson, Program, QuizQuestion, Skill } from './methodology.entities';
 import { WEDO_QUIZZES } from './wedo-quizzes';
+import { cardToLesson, docxParagraphs, introText, parseLessonCards } from './docx-import';
+import { strFromU8, unzipSync } from 'fflate';
 
 @Injectable()
 export class ProgramsService {
@@ -105,12 +107,30 @@ export class ProgramsService {
     return this.get(id);
   }
 
-  async remove(id: string, actor: Actor) {
-    const used = await this.ds.getRepository(Group).count({ where: { programId: id } });
-    if (used) throw new ConflictException('Программу используют группы — сначала назначьте им другую');
-    await this.programs.softDelete(id);
-    await this.audit.log(actor, 'program.delete', 'program', id);
-    return { ok: true };
+  /**
+   * Deletes a program. Groups that follow it are moved to `moveGroupsTo` (renumbered from its lesson 1 on)
+   * or, with `detachGroups`, left without a program; otherwise the delete is refused.
+   */
+  async remove(id: string, actor: Actor, opts: { moveGroupsTo?: string | null; detachGroups?: boolean } = {}) {
+    await this.get(id);
+    const groups = await this.ds.getRepository(Group).find({ where: { programId: id }, select: { id: true, name: true } });
+    if (groups.length && !opts.moveGroupsTo && !opts.detachGroups)
+      throw new ConflictException(`Программу используют группы: ${groups.map((g) => g.name).join(', ')}. Выберите, куда их перевести`);
+    if (opts.moveGroupsTo) {
+      if (opts.moveGroupsTo === id) throw new BadRequestException('Нельзя перевести группы в удаляемую программу');
+      await this.get(opts.moveGroupsTo);
+    }
+    await this.ds.transaction(async (m) => {
+      for (const g of groups) {
+        await m.update(Group, g.id, { programId: opts.moveGroupsTo ?? null });
+        await this.lessons.renumber(g.id, m);
+      }
+      await m.softDelete(Program, id);
+      // the courses that offered it as default no longer do
+      await m.query(`UPDATE courses SET default_program_id = NULL WHERE default_program_id = $1`, [id]);
+    });
+    await this.audit.log(actor, 'program.delete', 'program', id, { groups: groups.map((g) => g.id), moveGroupsTo: opts.moveGroupsTo ?? null });
+    return { ok: true, groupsMoved: groups.length };
   }
 
   /** Creates missing lessons up to `count` (never deletes). */
@@ -198,6 +218,52 @@ export class ProgramsService {
     }
     await this.audit.log(actor, 'methodology.quiz.import', 'program', programId, { filled, skipped, overwrite: !!dto.overwrite });
     return { filled, skipped, total: lessons.length };
+  }
+
+  /**
+   * Fills the program from a methodology .docx (the same «N-сабақ» / «Урок N» cards the CLI importer reads).
+   * Lessons edited by hand are kept unless `force`; quizzes and materials are never touched.
+   * The text before the first card (how lessons run, tips for teachers) becomes the program description.
+   */
+  async importMethodology(programId: string, file: Buffer, force: boolean, actor: Actor) {
+    const program = await this.get(programId);
+    let xml: Uint8Array | undefined;
+    try {
+      xml = unzipSync(new Uint8Array(file), { filter: (f) => f.name === 'word/document.xml' })['word/document.xml'];
+    } catch {
+      xml = undefined;
+    }
+    if (!xml) throw new BadRequestException('Это не файл Word (.docx)');
+    const paras = docxParagraphs(strFromU8(xml));
+    const lessons = parseLessonCards(paras).map(cardToLesson);
+    if (!lessons.length) throw new BadRequestException('В файле нет карточек уроков («1-сабақ. …» или «Урок 1. …»)');
+    const numbers = lessons.map((l) => l.number);
+    const dup = [...new Set(numbers.filter((n, i) => numbers.indexOf(n) !== i))];
+    if (dup.length) throw new BadRequestException(`Номера уроков повторяются: ${dup.join(', ')}`);
+    let created = 0;
+    let updated = 0;
+    let kept = 0;
+    await this.ds.transaction(async (m) => {
+      const repo = m.getRepository(MethodologyLesson);
+      for (const l of lessons) {
+        const existing = await repo.findOne({ where: { programId, number: l.number } });
+        const plan = l.plan.map((st) =>
+          st.title.length <= 160 ? st : { ...st, title: `${st.title.slice(0, 150).replace(/\s+\S*$/, '')}…`, description: [st.title, st.description].filter(Boolean).join('\n\n') },
+        );
+        const data = { topic: l.topic, goals: l.goals, plan, equipment: l.equipment, parentSummary: l.parentSummary, homework: l.homework };
+        if (!existing) {
+          await repo.save(repo.create({ programId, number: l.number, ...data }));
+          created++;
+        } else if (force || (existing.topic === `Урок ${l.number}` && !existing.goals)) {
+          await repo.update(existing.id, data);
+          updated++;
+        } else kept++;
+      }
+      const intro = introText(paras);
+      if (intro && (force || !program.description)) await m.update(Program, programId, { description: intro.slice(0, 20000) });
+    });
+    await this.audit.log(actor, 'methodology.import', 'program', programId, { created, updated, kept, force });
+    return { total: lessons.length, created, updated, kept };
   }
 
   async removeLesson(id: string, actor: Actor) {

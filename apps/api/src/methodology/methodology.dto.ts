@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
 export class ProgramDto {
   @ApiProperty() @IsString() @MinLength(2) @MaxLength(160) name: string;
@@ -14,7 +14,7 @@ export class UpdateProgramDto extends PartialType(ProgramDto) {}
 export class PlanStageDto {
   @ApiProperty() @IsString() @MinLength(1) @MaxLength(160) title: string;
   @ApiProperty() @IsInt() @Min(0) @Max(360) minutes: number;
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) description?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(20000) description?: string;
 }
 
 export class BilingualDto {
@@ -33,6 +33,20 @@ export class QuizQuestionDto {
   options: BilingualDto[];
   @ApiProperty() @IsInt() @Min(0) @Max(3) correct: number;
   @ApiPropertyOptional({ type: BilingualDto }) @IsOptional() @ValidateNested() @Type(() => BilingualDto) fact?: BilingualDto;
+}
+
+export class DeleteProgramQuery {
+  @ApiPropertyOptional({ description: 'Перевести группы программы в эту программу' }) @IsOptional() @IsUUID() moveGroupsTo?: string;
+  @ApiPropertyOptional({ description: '«true» — оставить группы без программы' }) @IsOptional() @IsIn(['true', 'false']) detachGroups?: string;
+}
+
+export class PickProgramLessonDto {
+  @ApiPropertyOptional({ description: 'Номер урока программы; null — вернуть урок по расписанию', nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(400)
+  number?: number | null;
 }
 
 export class ImportQuizzesDto {

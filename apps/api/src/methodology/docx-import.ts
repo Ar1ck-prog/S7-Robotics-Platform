@@ -82,7 +82,23 @@ const KK_FIELDS: Record<string, string> = {
 };
 
 /** Kazakh section headings that the import treats specially → their Russian names. */
-const KK_SECTIONS: Record<string, string> = { 'Сабақ барысы': 'Ход урока', Бағдарлама: 'Программа', 'Өзің жаса': 'Сделай сам', Ойын: 'Игра' };
+const KK_SECTIONS: Record<string, string> = {
+  'Сабақ барысы': 'Ход урока',
+  Бағдарлама: 'Программа',
+  'Өзің жаса': 'Сделай сам',
+  Ойын: 'Игра',
+  // 4th edition cards: story → research → experiment → own project → mission ladder
+  'Хикая (балаларға оқып беріңіз)': 'История',
+  Хикая: 'История',
+  'Зерттеу сұрағы': 'История',
+  'Басты сұрақ': 'История',
+  Тәжірибе: 'Опыт',
+  Сынақ: 'Опыт',
+  'Өз жобасы': 'Сделай сам',
+  Жұмыс: 'Сделай сам',
+  'Миссиялар баспалдағы': 'Миссии',
+  'Ата-аналарға': 'Родителям',
+};
 
 const sectionKey = (card: LessonCard, name: string) => (card.lang === 'kk' ? (KK_SECTIONS[name] ?? name) : name);
 
@@ -127,12 +143,34 @@ export function planStage(line: string): PlanStage | null {
   if (!m) return null;
   const minutes = Math.max(0, Number(m[2]) - Number(m[1]));
   const text = m[3].trim();
+  // «Сергіту: «Белдік»: …» / «Тәжірибе: …» — a short label before a colon is the stage title
+  const label = /^([^:.«»]{2,30}):\s+(.+)$/s.exec(text);
+  if (text.length > 70 && label) return { title: label[1].trim(), minutes, description: label[2].trim() };
   const cut = text.indexOf('. ');
   if (text.length > 70 && cut > 0 && cut < 90) return { title: text.slice(0, cut), minutes, description: text.slice(cut + 2).trim() };
   return { title: text.replace(/\.$/, ''), minutes };
 }
 
 const join = (lines: string[]) => lines.join('\n').trim();
+
+/** A table inside a section comes out one cell per line; «Кесте (…):» + its header cells → one «a | b | c» line. */
+function joinTable(lines: string[]) {
+  const at = lines.findIndex((l) => /^(?:Кесте|Таблица)(?:\s|:).*:$/u.test(l));
+  if (at < 0 || at === lines.length - 1) return join(lines);
+  return join([...lines.slice(0, at), `${lines[at]} ${lines.slice(at + 1).join(' | ')}`]);
+}
+
+/** Text before the first lesson card (how the course works, tips for teachers) — headings kept as lines. */
+export function introText(paras: DocxParagraph[]): string {
+  const out: string[] = [];
+  for (const p of paras) {
+    const level = headingLevel(p.style);
+    if (level === 3 && LESSON_HEADING.test(p.text)) break;
+    if (level === 1 && out.length) break; // the first level/part heading after the intro
+    out.push(level ? `\n${p.text}` : p.text);
+  }
+  return out.join('\n').trim();
+}
 
 /** Which plan stage a free section belongs to (its text is shown under that stage). */
 function stageFor(plan: PlanStage[], section: string, text: string, lang: CardLang): number {
@@ -142,7 +180,10 @@ function stageFor(plan: PlanStage[], section: string, text: string, lang: CardLa
     const byName = name ? plan.findIndex((s) => `${s.title} ${s.description ?? ''}`.includes(name)) : -1;
     return byName >= 0 ? byName : has(lang === 'kk' ? /ойын/iu : /(?<![а-яё])игра(?![а-яё])/iu);
   }
-  if (section === 'Сделай сам') return has(lang === 'kk' ? /Өзің жаса/iu : /Сделай сам/i);
+  if (section === 'Сделай сам') return has(lang === 'kk' ? /Өзің жаса|Өз жобасы|Жұмыс/iu : /Сделай сам/i);
+  if (section === 'История') return has(/Хикая|История/iu);
+  if (section === 'Опыт') return has(/Тәжірибе|Сынақ|Опыт|Испытан/iu);
+  if (section === 'Миссии') return has(/баспалдағ|Миссии/iu);
   if (section === 'Программа') return has(lang === 'kk' ? /бағдарлам/iu : /программ/i);
   return -1;
 }
@@ -183,9 +224,14 @@ export function cardToLesson(card: LessonCard): ImportedLesson {
 
   const extras: string[] = [];
   let homework: string | null = null;
+  let parents: string | null = null;
   for (const s of card.sections) {
     if (s === planSection) continue;
-    const text = join(s.lines);
+    const text = joinTable(s.lines);
+    if (sectionKey(card, s.name) === 'Родителям') {
+      parents = text || null;
+      continue;
+    }
     if (!text) continue;
     const hw = HOMEWORK.exec(text);
     if (hw && !homework) homework = hw[1].trim();
@@ -215,7 +261,7 @@ export function cardToLesson(card: LessonCard): ImportedLesson {
     goals: goals || null,
     plan,
     equipment: equipment || null,
-    parentSummary: f['Тема'] ?? null,
+    parentSummary: parents ?? f['Тема'] ?? null,
     homework,
   };
 }

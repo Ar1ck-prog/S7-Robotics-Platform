@@ -39,16 +39,31 @@ export interface LessonView {
  * (offset by group.programStartNumber). Called after every change of the lesson list.
  */
 export async function renumberLessons(m: EntityManager, groupId: string) {
-  await m.query(
-    `WITH g AS (SELECT program_start_number AS start FROM groups WHERE id = $1),
-          ordered AS (
-            SELECT l.id, row_number() OVER (ORDER BY l.starts_at, l.created_at) AS rn
-              FROM lessons l
-             WHERE l.group_id = $1 AND l.deleted_at IS NULL AND l.status <> 'cancelled')
-     UPDATE lessons SET program_number = ordered.rn + (SELECT start FROM g) - 1
-       FROM ordered WHERE lessons.id = ordered.id`,
+  const [g]: { start: number | null }[] = await m.query(`SELECT program_start_number AS start FROM groups WHERE id = $1`, [groupId]);
+  const rows: { id: string; manual: number | null; number: number | null }[] = await m.query(
+    `SELECT l.id, l.program_number_manual AS manual, l.program_number AS number
+       FROM lessons l
+      WHERE l.group_id = $1 AND l.deleted_at IS NULL AND l.status <> 'cancelled'
+      ORDER BY l.starts_at, l.created_at`,
     [groupId],
   );
+  // n-th held/planned session = program lesson start + n − 1, unless a session was switched to another lesson:
+  // then it gets that lesson and the sessions after it continue from there.
+  let n = (g?.start ?? 1) - 1;
+  const ids: string[] = [];
+  const numbers: number[] = [];
+  for (const r of rows) {
+    n = r.manual ?? n + 1;
+    if (r.number !== n) {
+      ids.push(r.id);
+      numbers.push(n);
+    }
+  }
+  if (ids.length)
+    await m.query(
+      `UPDATE lessons SET program_number = x.n FROM unnest($1::uuid[], $2::int[]) AS x(id, n) WHERE lessons.id = x.id`,
+      [ids, numbers],
+    );
   await m.query(`UPDATE lessons SET program_number = NULL WHERE group_id = $1 AND status = 'cancelled'`, [groupId]);
 }
 

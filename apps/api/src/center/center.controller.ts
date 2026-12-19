@@ -84,6 +84,10 @@ export class GroupsController {
   @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Delete(':id') archive(@Param('id', uuid) id: Id, @CurrentUser() a: Actor) {
     return this.groups.archive(id, a);
   }
+  /** Removes a group for good (it disappears from every list). Groups with contracts can only be archived. */
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Delete(':id/permanent') removeGroup(@Param('id', uuid) id: Id, @CurrentUser() a: Actor) {
+    return this.groups.remove(id, a);
+  }
   @Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.BRANCH_ADMIN) @Post(':id/students') enroll(@Param('id', uuid) id: Id, @Body() dto: EnrollDto, @CurrentUser() a: Actor) {
     return this.groups.enroll(id, dto, a);
   }

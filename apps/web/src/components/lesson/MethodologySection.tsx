@@ -113,7 +113,7 @@ function Plan({ plan }: { plan: { title: string; minutes: number; description?: 
                     {from}–{t} {tr('мин')}
                   </span>
                 </div>
-                {p.description && <p className="mt-0.5 text-sm text-fg-muted">{p.description}</p>}
+                {p.description && <p className="mt-0.5 whitespace-pre-line text-sm leading-relaxed text-fg-muted">{p.description}</p>}
               </div>
             </li>
           );

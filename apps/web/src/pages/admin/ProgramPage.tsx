@@ -6,13 +6,13 @@ import { toast } from 'sonner';
 import { AiProgramOutline } from '@/components/ai/AiProgramOutline';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, PageHeader, StatTile } from '@/components/ui/data';
-import { Checkbox, Field, Input, Label, SearchInput } from '@/components/ui/form';
+import { Checkbox, Field, Input, Label, NativeSelect, SearchInput } from '@/components/ui/form';
 import { ConfirmDialog, Dialog, DialogContent } from '@/components/ui/overlay';
 import { Badge, Card, Progress, Skeleton } from '@/components/ui/surface';
 import { api, uploadWithProgress } from '@/lib/api';
 import { fileSize, lessonNumberFromName, type Material, type ProgramDetails } from '@/lib/domain';
 import { plural } from '@/lib/format';
-import { useGroups } from '@/lib/queries';
+import { useGroups, usePrograms } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 
@@ -33,6 +33,7 @@ export default function ProgramPage() {
   const [bulk, setBulk] = React.useState<File[]>([]);
   const [assign, setAssign] = React.useState(false);
   const [quizImport, setQuizImport] = React.useState(false);
+  const [docImport, setDocImport] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [dragOver, setDragOver] = React.useState(false);
   const fileInput = React.useRef<HTMLInputElement>(null);
@@ -44,8 +45,15 @@ export default function ProgramPage() {
       navigate(`/admin/methodology/lessons/${l.id}`);
     },
   });
+  const [moveTo, setMoveTo] = React.useState('');
+  const programs = usePrograms();
   const remove = useMutation({
-    mutationFn: () => api(`/programs/${programId}`, { method: 'DELETE' }),
+    mutationFn: () =>
+      api(
+        `/programs/${programId}` +
+          (q.data?.groups.length ? (moveTo ? `?moveGroupsTo=${moveTo}` : '?detachGroups=true') : ''),
+        { method: 'DELETE' },
+      ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['programs'] });
       toast.success(tr('Программа удалена'));
@@ -89,6 +97,9 @@ export default function ProgramPage() {
         actions={
           <>
             <AiProgramOutline programId={p.id} lessons={p.lessons} />
+            <Button variant="secondary" onClick={() => setDocImport(true)}>
+              <FileText /> {tr('Методика из Word')}
+            </Button>
             <Button variant="secondary" onClick={() => setQuizImport(true)}>
               <Gamepad2 /> {tr('Квизы WeDo')}
             </Button>
@@ -216,18 +227,102 @@ export default function ProgramPage() {
 
       <BulkUploadDialog program={p} files={bulk} onClose={() => setBulk([])} />
       <AssignDialog program={p} open={assign} onOpenChange={setAssign} />
+      <MethodologyImportDialog programId={p.id} open={docImport} onOpenChange={setDocImport} />
       <QuizImportDialog programId={p.id} withQuiz={p.lessons.filter((l) => l.quiz?.length).length} open={quizImport} onOpenChange={setQuizImport} />
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title={tr('Удалить программу?')}
-        description={tr('Удалить можно только программу, которую не используют группы. Материалы останутся в архиве.')}
+        description={
+          p.groups.length ? (
+            <span className="grid gap-3">
+              <span>{tr('Программу используют группы: {0}. Куда их перевести?', p.groups.map((g) => g.name).join(', '))}</span>
+              <NativeSelect value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
+                <option value="">{tr('Оставить группы без программы')}</option>
+                {(programs.data ?? [])
+                  .filter((x) => x.id !== p.id)
+                  .map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name}
+                    </option>
+                  ))}
+              </NativeSelect>
+              <span>{tr('Уроки, квизы и файлы программы останутся в архиве.')}</span>
+            </span>
+          ) : (
+            tr('Уроки, квизы и файлы программы останутся в архиве.')
+          )
+        }
         tone="danger"
         confirmText={tr('Удалить')}
         loading={remove.isPending}
         onConfirm={() => remove.mutate()}
       />
     </div>
+  );
+}
+
+/** Fills the lessons (topic, goals, timed plan, preparation, parents' text) and the program description from a methodology .docx. */
+function MethodologyImportDialog({ programId, open, onOpenChange }: { programId: string; open: boolean; onOpenChange: (v: boolean) => void }) {
+  const qc = useQueryClient();
+  const [file, setFile] = React.useState<File | null>(null);
+  const [force, setForce] = React.useState(false);
+  const [progress, setProgress] = React.useState<number | null>(null);
+  const input = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => {
+    if (open) {
+      setFile(null);
+      setProgress(null);
+    }
+  }, [open]);
+  const start = async () => {
+    if (!file) return void toast.error(tr('Выберите файл .docx'));
+    const form = new FormData();
+    form.append('file', file, file.name);
+    setProgress(0);
+    try {
+      const r = await uploadWithProgress<{ total: number; created: number; updated: number; kept: number }>(
+        `/programs/${programId}/import-methodology?force=${force}`,
+        form,
+        setProgress,
+      );
+      qc.invalidateQueries({ queryKey: ['program', programId] });
+      qc.invalidateQueries({ queryKey: ['programs'] });
+      toast.success(tr('Методика загружена: обновлено {0}, новых {1}, оставлено как было {2}', r.updated, r.created, r.kept));
+      onOpenChange(false);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setProgress(null);
+    }
+  };
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={tr('Загрузить методику из Word')}
+      description={
+        <span className="grid gap-3">
+          <span>
+            {tr(
+              'Файл .docx с карточками «1-сабақ. …» или «Урок 1. …». В каждый урок лягут тема, цель, план по минутам с историей, опытом и миссиями, подготовка и текст для родителей. Советы учителям из начала файла станут описанием программы. Квизы и файлы уроков не трогаются.',
+            )}
+          </span>
+          <input ref={input} type="file" accept=".docx" hidden onChange={(e) => (setFile(e.target.files?.[0] ?? null), (e.target.value = ''))} />
+          <Button type="button" variant="secondary" onClick={() => input.current?.click()}>
+            <UploadCloud /> {file ? file.name : tr('Выбрать файл .docx')}
+          </Button>
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-fg">
+            <Checkbox checked={force} onCheckedChange={(v) => setForce(v === true)} />
+            {tr('Заменить и уроки, которые уже правили вручную')}
+          </label>
+          {progress !== null && <span className="text-sm text-fg-muted">{tr('Загрузка {0}%', progress)}</span>}
+        </span>
+      }
+      confirmText={tr('Загрузить')}
+      loading={progress !== null}
+      onConfirm={() => void start()}
+    />
   );
 }
 
