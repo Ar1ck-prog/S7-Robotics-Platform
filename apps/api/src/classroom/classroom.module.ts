@@ -16,7 +16,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Throttle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Response } from 'express';
@@ -82,14 +82,19 @@ export class ClassroomController {
   }
 }
 
-/** Tablet side: no user account, a device token in the X-Tablet-Token header. */
+/**
+ * Tablet side: no user account, a device token in the X-Tablet-Token header.
+ * The whole classroom sits behind one public IP, so the per-IP limit would choke 9 tablets: only pairing is limited.
+ */
 @ApiTags('classroom')
+@SkipThrottle()
 @Controller('classroom/device')
 export class ClassroomDeviceController {
   constructor(private readonly svc: ClassroomService) {}
 
   /** 6 digits, 15 minutes: throttled hard against guessing. */
   @Public()
+  @SkipThrottle({ default: false })
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('pair')
   pair(@Body() dto: PairDto) {
@@ -111,6 +116,7 @@ export class ClassroomDeviceController {
 }
 
 @ApiTags('classroom')
+@SkipThrottle()
 @Controller('classroom/media')
 export class ClassroomMediaController {
   constructor(private readonly svc: ClassroomService) {}

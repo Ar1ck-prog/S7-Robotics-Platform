@@ -242,7 +242,7 @@ function TabletMenu({ t }: { t: Tablet }) {
   const makeCode = async () => {
     try {
       const r = await api<{ code: string; expiresAt: string }>(`/classroom/tablets/${t.id}/pair-code`, { method: 'POST' });
-      const qr = await QRCode.toDataURL(`${location.origin}/tablet`, { margin: 1, width: 200 });
+      const qr = await QRCode.toDataURL(`${location.origin}/tablet/`, { margin: 1, width: 200 });
       setCode({ ...r, qr });
     } catch (e) {
       toast.error((e as Error).message);
@@ -280,7 +280,7 @@ function TabletMenu({ t }: { t: Tablet }) {
         <DialogContent title={tr('Подключение: {0}', t.name)} description={tr('Откройте на планшете адрес ниже (или отсканируйте QR) и введите код.')}>
           <div className="grid justify-items-center gap-3 text-center">
             <div className="tabular text-5xl font-extrabold tracking-[0.25em] text-primary">{code?.code}</div>
-            <div className="text-sm font-semibold">{location.origin}/tablet</div>
+            <div className="text-sm font-semibold">{location.origin}/tablet/</div>
             {code && <img src={code.qr} alt={tr('QR-код адреса планшета')} className="size-40" />}
             <div className="text-xs text-fg-subtle">{code && tr('Код действует до {0} и подходит один раз.', time(code.expiresAt))}</div>
           </div>
