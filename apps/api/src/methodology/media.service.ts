@@ -43,6 +43,11 @@ const esc = (s: string) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&g
 export class MediaService {
   private readonly env = loadEnv();
   private readonly secret = `${this.env.JWT_ACCESS_SECRET}:media`;
+  /**
+   * Rendered watermark layers, keyed by size + text. The text carries the minute, so a key lives about a minute;
+   * drawing the SVG pattern was the slowest step, and a lesson's pages share one size.
+   */
+  private readonly overlays = new Map<string, Promise<Buffer>>();
 
   constructor(
     private readonly ds: DataSource,
@@ -104,8 +109,10 @@ export class MediaService {
     const { material } = await this.access.assertMaterial(actor, t.m, t.g);
     this.access.readyMaterialOrThrow(material);
     if (t.p < 1 || t.p > material.pages) throw new NotFoundException();
-    const src = await this.storage.getBuffer(`${material.outputPrefix}/p/${t.p}.webp`);
-    await this.access.logView(actor, material.id, t.g, t.p, ip);
+    const [src] = await Promise.all([
+      this.storage.getBuffer(`${material.outputPrefix}/p/${t.p}.webp`),
+      this.access.logView(actor, material.id, t.g, t.p, ip),
+    ]);
     return this.watermark(src, actor);
   }
 
@@ -166,9 +173,19 @@ export class MediaService {
   <rect x="0" y="${h - fs * 2}" width="${w}" height="${fs * 2}" fill="#000" fill-opacity="0.35"/>
   <text x="${w - fs}" y="${h - fs * 0.65}" text-anchor="end" font-family="DejaVu Sans, Arial, sans-serif" font-size="${Math.round(fs * 0.85)}" fill="#fff" fill-opacity="0.9">${brand} · ${text}</text>
 </svg>`;
+    const key = `${w}x${h}|${brand}|${text}`;
+    let overlay = this.overlays.get(key);
+    if (!overlay) {
+      overlay = sharp(Buffer.from(svg)).png({ compressionLevel: 0 }).toBuffer();
+      overlay.catch(() => this.overlays.delete(key));
+      this.overlays.set(key, overlay);
+      // keep the cache small: the oldest entries go first
+      while (this.overlays.size > 64) this.overlays.delete(this.overlays.keys().next().value!);
+    }
+    // effort 2 encodes about 3x faster than the default with the same size at this quality
     return img
-      .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
-      .webp({ quality: 82 })
+      .composite([{ input: await overlay, top: 0, left: 0 }])
+      .webp({ quality: 80, effort: 2 })
       .toBuffer();
   }
 

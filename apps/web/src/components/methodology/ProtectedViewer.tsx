@@ -37,11 +37,58 @@ export function ProtectedViewer({
   });
   const [page, setPage] = React.useState(1);
   const [full, setFull] = React.useState(false);
+  // bumps when a page failed and fresh links arrived, so the page is drawn again
+  const [retry, setRetry] = React.useState(0);
+  const failures = React.useRef(new Map<number, number>());
   const rootRef = React.useRef<HTMLDivElement>(null);
   const s = session.data;
   const pages = s?.pages ?? 0;
 
   React.useEffect(() => setPage(1), [materialId]);
+
+  // Pages already loaded stay in memory, so flipping back is instant; the next two load ahead of time.
+  // Kept only for this viewer (no disk cache: the server answers no-store), cleared when the material changes.
+  const images = React.useRef(new Map<number, Promise<HTMLImageElement>>());
+  const urls = s?.urls;
+  React.useEffect(() => images.current.clear(), [materialId, groupLessonId]);
+  const loadPage = React.useCallback(
+    (n: number) => {
+      const cached = images.current.get(n);
+      if (cached) return cached;
+      const url = urls?.[n - 1];
+      if (!url) return null;
+      const p = new Promise<HTMLImageElement>((resolve, reject) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('page'));
+        img.src = url;
+      });
+      // a failed page (an expired link, a network blip) is fetched again next time
+      p.catch(() => images.current.delete(n));
+      images.current.set(n, p);
+      return p;
+    },
+    [urls],
+  );
+  React.useEffect(() => {
+    if (!pages) return;
+    const current = loadPage(page);
+    if (!current) return;
+    let alive = true;
+    // warm up the next pages once the current one is on screen (each one is a logged view)
+    void current
+      .then(() => {
+        if (!alive) return;
+        for (const n of [page + 1, page + 2, page - 1]) if (n >= 1 && n <= pages) void loadPage(n)?.catch(() => undefined);
+        // drop pages far from the current one to keep memory low on phones
+        for (const n of images.current.keys()) if (Math.abs(n - page) > 4) images.current.delete(n);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [page, pages, loadPage]);
 
   const go = React.useCallback((delta: number) => setPage((p) => Math.min(Math.max(1, p + delta), Math.max(1, pages))), [pages]);
 
@@ -112,9 +159,16 @@ export function ProtectedViewer({
           <ProtectedVideo src={s.hls} />
         ) : s && pages > 0 ? (
           <>
-            <PageCanvas key={`${materialId}-${page}`} src={s.urls[page - 1]} label={tr('Страница {0} из {1}', page, pages)} onError={() => session.refetch()} />
-            {/* warm up the next page (one extra logged view) */}
-            {page < pages && <link rel="prefetch" href={s.urls[page]} />}
+            <PageCanvas
+              key={`${materialId}-${page}-${retry}`}
+              load={() => loadPage(page)}
+              label={tr('Страница {0} из {1}', page, pages)}
+              onError={() => {
+                const n = (failures.current.get(page) ?? 0) + 1;
+                failures.current.set(page, n);
+                if (n <= 3) void session.refetch().then(() => setRetry((r) => r + 1));
+              }}
+            />
             {/* transparent shield: long-press / right click hit this, not the image */}
             <div className="absolute inset-0" aria-hidden />
             <button
@@ -195,28 +249,45 @@ export function ProtectedViewer({
  * Draws the watermarked page into a <canvas> instead of an <img>: no "Save image as", no drag-out,
  * and the picture is not kept as a separate file in the page.
  */
-export function PageCanvas({ src, label, onError }: { src: string; label: string; onError: () => void }) {
+export function PageCanvas({
+  src,
+  load,
+  label,
+  onError,
+}: {
+  /** a page URL, or a loader that may hand back an image already in memory */
+  src?: string;
+  load?: () => Promise<HTMLImageElement> | null;
+  label: string;
+  onError: () => void;
+}) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const [loading, setLoading] = React.useState(true);
   React.useEffect(() => {
     let alive = true;
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
+    const draw = (img: HTMLImageElement) => {
       const c = ref.current;
       if (!alive || !c) return;
       c.width = img.naturalWidth;
       c.height = img.naturalHeight;
       c.getContext('2d')?.drawImage(img, 0, 0);
-      img.src = '';
       setLoading(false);
     };
-    img.onerror = () => alive && onError();
-    img.src = src;
+    const pending =
+      load?.() ??
+      (src
+        ? new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image();
+            img.decoding = 'async';
+            img.onload = () => resolve(img);
+            img.onerror = reject;
+            img.src = src;
+          })
+        : null);
+    if (!pending) return;
+    pending.then(draw, () => alive && onError());
     return () => {
       alive = false;
-      img.onload = null;
-      img.onerror = null;
     };
     // a new URL for the same page (token renewal) must not redraw
     // eslint-disable-next-line react-hooks/exhaustive-deps
