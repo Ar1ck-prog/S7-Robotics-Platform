@@ -28,6 +28,7 @@ import { StorageModule } from './storage/storage.module';
 import { WhatsAppModule } from './whatsapp/whatsapp.module';
 import { AiAccessModule } from './ai-access/ai-access.module';
 import { CamerasModule } from './cameras/cameras.module';
+import { ClassroomModule } from './classroom/classroom.module';
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { CamerasModule } from './cameras/cameras.module';
     AiModule,
     AiAccessModule,
     CamerasModule,
+    ClassroomModule,
     WhatsAppModule,
   ],
   controllers: [HealthController, MeController],

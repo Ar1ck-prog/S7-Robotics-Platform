@@ -195,7 +195,7 @@ export function ProtectedViewer({
  * Draws the watermarked page into a <canvas> instead of an <img>: no "Save image as", no drag-out,
  * and the picture is not kept as a separate file in the page.
  */
-function PageCanvas({ src, label, onError }: { src: string; label: string; onError: () => void }) {
+export function PageCanvas({ src, label, onError }: { src: string; label: string; onError: () => void }) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const [loading, setLoading] = React.useState(true);
   React.useEffect(() => {
@@ -236,8 +236,13 @@ function PageCanvas({ src, label, onError }: { src: string; label: string; onErr
 
 /** HLS video with a moving personal watermark overlay (video frames are not re-encoded per viewer). */
 function ProtectedVideo({ src }: { src: string }) {
-  const ref = React.useRef<HTMLVideoElement>(null);
   const user = useUser();
+  return <HlsVideo src={src} mark={`${user.fullName} · ${user.phone} · ${new Date().toLocaleString(numberLocale(), { dateStyle: 'short', timeStyle: 'short' })}`} />;
+}
+
+/** HLS player with a floating watermark line (shared with the classroom tablets). */
+export function HlsVideo({ src, mark, autoPlay }: { src: string; mark: string; autoPlay?: boolean }) {
+  const ref = React.useRef<HTMLVideoElement>(null);
   const [pos, setPos] = React.useState({ x: 10, y: 12 });
 
   React.useEffect(() => {
@@ -272,6 +277,7 @@ function ProtectedVideo({ src }: { src: string }) {
       <video
         ref={ref}
         controls
+        autoPlay={autoPlay}
         playsInline
         controlsList="nodownload noplaybackrate"
         disablePictureInPicture
@@ -283,7 +289,7 @@ function ProtectedVideo({ src }: { src: string }) {
         style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
         aria-hidden
       >
-        {user.fullName} · {user.phone} · {new Date().toLocaleString(numberLocale(), { dateStyle: 'short', timeStyle: 'short' })}
+        {mark}
       </div>
     </div>
   );

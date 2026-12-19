@@ -8,7 +8,10 @@ export type WhatsAppJob =
   { kind: 'event'; eventId: string } | { kind: 'ai-reply'; conversationId: string; messageId: string } | { kind: 'send'; messageId: string };
 
 export interface ConversionJob {
+  /** row id in `table` */
   materialId: string;
+  /** methodology materials (default) or files mentors show on classroom tablets */
+  table?: 'materials' | 'class_files';
   sourceKey: string;
   mimeType: string;
   kind: 'document' | 'image' | 'video';

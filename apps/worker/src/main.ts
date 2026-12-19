@@ -15,7 +15,7 @@ const conversion = new Worker<ConversionJob>(
   async (job) => {
     const started = Date.now();
     const r = await convert(job.data);
-    console.log(`[worker] material ${job.data.materialId} (${job.data.kind}) → ${r.pages} pages in ${Math.round((Date.now() - started) / 1000)}s`);
+    console.log(`[worker] ${job.data.table ?? 'materials'} ${job.data.materialId} (${job.data.kind}) → ${r.pages} pages in ${Math.round((Date.now() - started) / 1000)}s`);
     return r;
   },
   { connection, concurrency: env.CONCURRENCY, lockDuration: 600_000 },
