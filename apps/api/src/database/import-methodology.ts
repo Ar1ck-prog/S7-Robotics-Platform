@@ -1,10 +1,12 @@
 /**
  * Fills a methodology program's lessons from a .docx or .txt with lesson cards:
- *   npm run db:import-methodology -- "<path to .docx|.txt>" --program "LEGO WeDo" [--force] [--dry-run] [--expect-lessons N]
+ *   npm run db:import-methodology -- "<path to .docx|.txt>" --program "LEGO WeDo" [--force] [--quizzes] [--dry-run] [--expect-lessons N]
  *   npm run db:import-methodology:prod -- ...
  *
  * Lesson N of the document goes to lesson N of the program (created if missing). Lessons that were already
  * edited by hand (topic is not the placeholder «Урок N» or goals are filled) are kept unless --force.
+ * The text before the first card (tips for teachers) becomes the program description (kept if set, unless --force).
+ * --quizzes also fills lesson quizzes from the built-in WeDo set (overwrites existing ones).
  * Presentations and videos are not in the .docx — upload them per lesson in «Методика».
  */
 import 'reflect-metadata';
@@ -12,7 +14,8 @@ import { readFileSync, statSync } from 'node:fs';
 import { extname } from 'node:path';
 import { unzipSync, strFromU8 } from 'fflate';
 import { DataSource } from 'typeorm';
-import { cardToLesson, docxParagraphs, parseLessonCards } from '../methodology/docx-import';
+import { cardToLesson, docxParagraphs, introText, parseLessonCards } from '../methodology/docx-import';
+import { wedoQuizFor } from '../methodology/programs.service';
 import { parseTxtLessonCards } from '../methodology/txt-import';
 import { Material, MaterialKind, MaterialStatus, MethodologyLesson, Program } from '../methodology/methodology.entities';
 import { StorageService } from '../storage/storage.service';
@@ -54,11 +57,14 @@ async function main() {
   }
   const extension = extname(file).toLowerCase();
   let cards;
+  let intro = '';
   if (extension === '.docx') {
     const zip = unzipSync(readFileSync(file), { filter: (f) => f.name === 'word/document.xml' });
     const xml = zip['word/document.xml'];
     if (!xml) throw new Error('not a .docx: word/document.xml is missing');
-    cards = parseLessonCards(docxParagraphs(strFromU8(xml)));
+    const paras = docxParagraphs(strFromU8(xml));
+    cards = parseLessonCards(paras);
+    intro = introText(paras);
   } else if (extension === '.txt') {
     cards = parseTxtLessonCards(readFileSync(file, 'utf8'));
   } else {
@@ -85,7 +91,10 @@ async function main() {
       let kept = 0;
       for (const l of lessons) {
         const existing = await repo.findOne({ where: { programId: program.id, number: l.number } });
-        const data = { topic: l.topic, goals: l.goals, plan: l.plan, equipment: l.equipment, parentSummary: l.parentSummary, homework: l.homework };
+        const plan = l.plan.map((st) =>
+          st.title.length <= 160 ? st : { ...st, title: `${st.title.slice(0, 150).replace(/\s+\S*$/, '')}…`, description: [st.title, st.description].filter(Boolean).join('\n\n') },
+        );
+        const data = { topic: l.topic, goals: l.goals, plan, equipment: l.equipment, parentSummary: l.parentSummary, homework: l.homework };
         if (!existing) {
           await repo.save(repo.create({ programId: program.id, number: l.number, ...data }));
           created++;
@@ -93,6 +102,20 @@ async function main() {
           await repo.save(Object.assign(existing, data));
           updated++;
         } else kept++;
+      }
+      if (intro && (force || !program.description)) {
+        await m.update(Program, program.id, { description: intro.slice(0, 20000) });
+        console.log('[methodology] teacher tips saved as the program description');
+      }
+      if (process.argv.includes('--quizzes')) {
+        let quizzes = 0;
+        for (const l of await repo.find({ where: { programId: program.id } })) {
+          const quiz = wedoQuizFor(l.number);
+          if (!quiz.length) continue;
+          await repo.update(l.id, { quiz });
+          quizzes++;
+        }
+        console.log(`[methodology] WeDo quizzes filled: ${quizzes}`);
       }
       const firstLesson = await repo.findOne({ where: { programId: program.id, number: 1 } });
       if (firstLesson) {
