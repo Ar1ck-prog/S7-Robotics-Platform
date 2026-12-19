@@ -42,6 +42,7 @@ import {
   MediaSessionDto,
   MethodologyLessonDto,
   PickProgramLessonDto,
+  PickStudentLessonDto,
   ProgramDto,
   SkillDto,
   UpdateProgramDto,
@@ -172,8 +173,10 @@ export class MethodologyViewController {
   /** Methodology of a group lesson for its mentor (locked until the release time). */
   @Roles(Role.ADMIN, Role.MENTOR)
   @Get('lessons/:id/methodology')
-  forLesson(@Param('id', uuid) id: string, @CurrentUser() a: Actor) {
-    return this.access.forGroupLesson(a, id);
+  forLesson(@Param('id', uuid) id: string, @Query('number') number: string | undefined, @CurrentUser() a: Actor) {
+    const n = number ? Number(number) : undefined;
+    if (n !== undefined && (!Number.isInteger(n) || n < 1 || n > 400)) throw new BadRequestException('Неверный номер урока');
+    return this.access.forGroupLesson(a, id, n);
   }
 
   /** Every lesson of the group's program with the scheduled and the chosen one for this session. */
@@ -194,6 +197,13 @@ export class MethodologyViewController {
   @Post('lessons/:id/program-pick')
   pick(@Param('id', uuid) id: string, @Body() dto: PickProgramLessonDto, @CurrentUser() a: Actor) {
     return this.access.pickProgramLesson(a, id, dto.number ?? null);
+  }
+
+  /** A child (new or catching up) goes through another lesson than the group. */
+  @Roles(Role.ADMIN, Role.MENTOR)
+  @Post('lessons/:id/program-pick-student')
+  pickStudent(@Param('id', uuid) id: string, @Body() dto: PickStudentLessonDto, @CurrentUser() a: Actor) {
+    return this.access.pickStudentLesson(a, id, dto.studentId, dto.number ?? null);
   }
 
   @Roles(Role.ADMIN, Role.MENTOR)

@@ -122,7 +122,8 @@ export class Group extends AppBaseEntity {
   @Column({ type: 'varchar', length: 60, nullable: true })
   room: string | null;
 
-  @Column({ type: 'int', default: 10 })
+  /** Centre rule: at most 5 children per group (admins may change it per group). */
+  @Column({ type: 'int', default: 5 })
   capacity: number;
 
   @Column({ type: 'enum', enum: GroupStatus, enumName: 'group_status', default: GroupStatus.ACTIVE })
@@ -251,6 +252,14 @@ export class GroupEnrollment extends AppBaseEntity {
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   endReason: string | null;
+
+  /**
+   * The child's own place in the group's program: their lesson at a session = the session's program number + shift.
+   * 0 = in step with the group; −11 = a newcomer who started from lesson 1 while the group was at 12.
+   * Set by the mentor on the lesson screen; absences do not change it (the group's numbering does not wait either).
+   */
+  @Column({ type: 'int', default: 0 })
+  programShift: number;
 }
 
 export enum LessonStatus {

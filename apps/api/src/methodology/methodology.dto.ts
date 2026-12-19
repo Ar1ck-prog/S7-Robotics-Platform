@@ -49,6 +49,16 @@ export class PickProgramLessonDto {
   number?: number | null;
 }
 
+export class PickStudentLessonDto {
+  @ApiProperty() @IsUUID() studentId: string;
+  @ApiPropertyOptional({ description: 'Номер урока для ребёнка; null — вместе с группой', nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(400)
+  number?: number | null;
+}
+
 export class ImportQuizzesDto {
   @ApiPropertyOptional({ description: 'Перезаписать уже заполненные квизы' }) @IsOptional() @IsBoolean() overwrite?: boolean;
 }
