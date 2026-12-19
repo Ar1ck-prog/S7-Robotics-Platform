@@ -480,18 +480,19 @@ function AssignDialog({ program, open, onOpenChange }: { program: ProgramDetails
     if (open) setSelected(program.groups.map((g) => g.id));
   }, [open, program.groups]);
   const items = (groups.data?.items ?? []).filter((g) => g.status !== 'archived');
+  const added = selected.filter((id) => !program.groups.some((g) => g.id === id));
+  const removed = program.groups.filter((g) => !selected.includes(g.id)).map((g) => g.id);
   const m = useMutation({
-    mutationFn: () =>
-      api(`/programs/${program.id}/assign`, {
-        method: 'POST',
-        body: { groupIds: selected.filter((id) => !program.groups.some((g) => g.id === id)), startNumber: start },
-      }),
+    mutationFn: async () => {
+      if (removed.length) await api(`/programs/${program.id}/detach`, { method: 'POST', body: { groupIds: removed } });
+      if (added.length) await api(`/programs/${program.id}/assign`, { method: 'POST', body: { groupIds: added, startNumber: start } });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['program', program.id] });
       qc.invalidateQueries({ queryKey: ['programs'] });
       qc.invalidateQueries({ queryKey: ['groups'] });
       qc.invalidateQueries({ queryKey: ['lessons'] });
-      toast.success(tr('Программа назначена. Номера уроков пересчитаны.'));
+      toast.success(added.length ? tr('Программа назначена. Номера уроков пересчитаны.') : tr('Группы убраны из программы.'));
       onOpenChange(false);
     },
   });
@@ -501,7 +502,7 @@ function AssignDialog({ program, open, onOpenChange }: { program: ProgramDetails
         title={tr('Группы, которые идут по программе')}
         description={tr('Каждое проведённое занятие группы получает следующий урок программы. Отменённые занятия номер не занимают.')}
         footer={
-          <Button loading={m.isPending} onClick={() => m.mutate()}>
+          <Button loading={m.isPending} disabled={!added.length && !removed.length} onClick={() => m.mutate()}>
             {tr('Сохранить')}
           </Button>
         }
@@ -516,14 +517,18 @@ function AssignDialog({ program, open, onOpenChange }: { program: ProgramDetails
                   <label className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 hover:bg-surface-2">
                     <Checkbox
                       checked={selected.includes(g.id)}
-                      disabled={already}
                       onCheckedChange={(v) => setSelected((s) => (v === true ? [...s, g.id] : s.filter((x) => x !== g.id)))}
                     />
                     <span className="size-2.5 rounded-full" style={{ background: g.course.color }} />
                     <span className="flex-1 text-sm font-semibold">{g.name}</span>
-                    {already && (
+                    {already && selected.includes(g.id) && (
                       <Badge size="sm" tone="success">
                         {tr('уже по программе')}
+                      </Badge>
+                    )}
+                    {already && !selected.includes(g.id) && (
+                      <Badge size="sm" tone="danger">
+                        {tr('уберём из программы')}
                       </Badge>
                     )}
                     {other && !already && (
@@ -539,7 +544,7 @@ function AssignDialog({ program, open, onOpenChange }: { program: ProgramDetails
           <Field label={tr('С какого урока начинают новые группы')} hint={tr('Например, если группа уже прошла 20 уроков по старой системе — укажите 21')}>
             <Input type="number" min={1} value={start} onChange={(e) => setStart(Math.max(1, Number(e.target.value)))} className="w-32" />
           </Field>
-          <Label className="text-[13px] font-normal text-fg-subtle">{tr('Убрать программу у группы можно в настройках группы.')}</Label>
+          <Label className="text-[13px] font-normal text-fg-subtle">{tr('Снимите галочку, чтобы убрать группу из программы: её занятия останутся, номера уроков программы с них снимутся.')}</Label>
         </div>
       </DialogContent>
     </Dialog>

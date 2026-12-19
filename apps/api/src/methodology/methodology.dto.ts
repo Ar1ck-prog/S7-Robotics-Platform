@@ -93,6 +93,10 @@ export class AssignProgramDto {
   @ApiPropertyOptional({ description: 'С какого урока программы начинает группа' }) @IsOptional() @IsInt() @Min(1) startNumber?: number;
 }
 
+export class DetachGroupsDto {
+  @ApiProperty({ type: [String], description: 'Группы, которые больше не идут по программе' }) @IsArray() @ArrayMaxSize(500) @IsUUID('all', { each: true }) groupIds: string[];
+}
+
 export class MediaSessionDto {
   @ApiProperty() @IsUUID() materialId: string;
   @ApiPropertyOptional({ description: 'Занятие группы, в контексте которого открыта методика (для ментора обязательно)' })

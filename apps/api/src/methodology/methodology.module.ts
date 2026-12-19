@@ -35,6 +35,7 @@ import { MaterialsService, UploadedFile as Upload } from './materials.service';
 import { MethodologyAccessService } from './methodology-access.service';
 import {
   AssignProgramDto,
+  DetachGroupsDto,
   DeleteProgramQuery,
   ImportQuizzesDto,
   MaterialUpdateDto,
@@ -79,6 +80,9 @@ export class MethodologyAdminController {
   }
   @Post('programs/:id/assign') assign(@Param('id', uuid) id: string, @Body() dto: AssignProgramDto, @CurrentUser() a: Actor) {
     return this.programs.assign(id, dto, a);
+  }
+  @Post('programs/:id/detach') detach(@Param('id', uuid) id: string, @Body() dto: DetachGroupsDto, @CurrentUser() a: Actor) {
+    return this.programs.detach(id, dto, a);
   }
   @Post('programs/:id/quizzes/wedo') importQuizzes(@Param('id', uuid) id: string, @Body() dto: ImportQuizzesDto, @CurrentUser() a: Actor) {
     return this.programs.importWedoQuizzes(id, dto, a);
