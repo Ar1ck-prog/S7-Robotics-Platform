@@ -36,6 +36,8 @@ export async function buildCenter(ctx: TestCtx) {
         branchId: branch.id,
         mentorId: mentorB.user.id,
         capacity: 2,
+        // group A still has places; the centre allows a second schedule on purpose
+        allowWithFreePlaces: true,
         schedule: [{ weekday: 2, startTime: '17:00', durationMin: 90 }],
       })
       .expect(201)

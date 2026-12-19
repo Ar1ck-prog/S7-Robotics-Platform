@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { IsDay } from '../common/validators';
 import { Type } from 'class-transformer';
 import {
@@ -68,9 +68,13 @@ export class CreateGroupDto {
   @ApiPropertyOptional({ enum: GroupStatus }) @IsOptional() @IsEnum(GroupStatus) status?: GroupStatus;
   @ApiPropertyOptional() @IsOptional() @IsDateString() startDate?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsDateString() endDate?: string | null;
+  @ApiPropertyOptional({ description: 'Создать, даже если в группах этого курса и филиала ещё есть места' })
+  @IsOptional()
+  @IsBoolean()
+  allowWithFreePlaces?: boolean;
 }
 
-export class UpdateGroupDto extends PartialType(CreateGroupDto) {}
+export class UpdateGroupDto extends PartialType(OmitType(CreateGroupDto, ['allowWithFreePlaces'] as const)) {}
 
 export class GroupQuery extends PageQuery {
   @IsOptional() @IsEnum(GroupStatus) status?: GroupStatus;

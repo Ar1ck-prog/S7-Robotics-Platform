@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck2, Check, ChevronDown, Clock, Gamepad2, Lightbulb, ListOrdered, RotateCcw, Search } from 'lucide-react';
+import { CalendarCheck2, Check, ChevronDown, Clock, Gamepad2, Lightbulb, ListOrdered, RotateCcw, Search, Sparkles, Users } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,16 @@ import { api } from '@/lib/api';
 import { tr } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
-interface ProgramOverview {
+export interface SessionStudent {
+  studentId: string;
+  fullName: string;
+  /** The child's own program lesson at this session (group's + shift). */
+  number: number | null;
+  shift: number;
+  isNew: boolean;
+}
+
+export interface ProgramOverview {
   programId: string | null;
   programName: string | null;
   description: string | null;
@@ -18,6 +27,7 @@ interface ProgramOverview {
   manual: number | null;
   canPick: boolean;
   lessons: { number: number; topic: string; hasQuiz: boolean; heldAt: string | null }[];
+  students?: SessionStudent[];
 }
 
 interface Outline {
@@ -32,9 +42,14 @@ interface Outline {
  * The group's whole program on the mentor's lesson screen: held lessons ticked, the one the schedule gives today
  * marked, and «teach this one today» on any lesson — the following sessions continue from the chosen one.
  */
+export const programQuery = (lessonId: string) => ({
+  queryKey: ['lesson-program', lessonId],
+  queryFn: () => api<ProgramOverview>(`/lessons/${lessonId}/program`),
+});
+
 export function ProgramPicker({ lessonId }: { lessonId: string }) {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['lesson-program', lessonId], queryFn: () => api<ProgramOverview>(`/lessons/${lessonId}/program`) });
+  const q = useQuery(programQuery(lessonId));
   const [open, setOpen] = React.useState<number | null>(null);
   const [filter, setFilter] = React.useState('');
   const [expanded, setExpanded] = React.useState(false);
@@ -45,6 +60,7 @@ export function ProgramPicker({ lessonId }: { lessonId: string }) {
     onSuccess: (data, number) => {
       qc.setQueryData(['lesson-program', lessonId], data);
       qc.invalidateQueries({ queryKey: ['workspace', lessonId] });
+      qc.invalidateQueries({ queryKey: ['lesson-methodology', lessonId] });
       qc.invalidateQueries({ queryKey: ['day'] });
       setOpen(null);
       toast.success(number == null ? tr('Вернули урок по расписанию: {0}', data.current ?? '—') : tr('Сегодня проводим урок {0}. Следующие занятия пойдут дальше по порядку', number));
@@ -88,6 +104,8 @@ export function ProgramPicker({ lessonId }: { lessonId: string }) {
           </Button>
         )}
       </div>
+
+      <StudentLessons lessonId={lessonId} d={d} />
 
       {d.description && (
         <details className="group border-b border-line px-4 py-3 sm:px-5">
@@ -171,6 +189,93 @@ export function ProgramPicker({ lessonId }: { lessonId: string }) {
         />
       )}
     </Card>
+  );
+}
+
+/**
+ * Each child of the session with the program lesson they go through today. A new child can start from lesson 1
+ * (or any other) while the group keeps its own; the choice carries on to the following sessions.
+ */
+function StudentLessons({ lessonId, d }: { lessonId: string; d: ProgramOverview }) {
+  const qc = useQueryClient();
+  const kids = d.students ?? [];
+  const pick = useMutation({
+    mutationFn: (v: { studentId: string; number: number | null }) =>
+      api<ProgramOverview>(`/lessons/${lessonId}/program-pick-student`, { method: 'POST', body: v }),
+    onSuccess: (data, v) => {
+      qc.setQueryData(['lesson-program', lessonId], data);
+      qc.invalidateQueries({ queryKey: ['lesson-methodology', lessonId] });
+      const name = data.students?.find((k) => k.studentId === v.studentId)?.fullName ?? '';
+      toast.success(v.number == null ? tr('{0} снова идёт вместе с группой', name) : tr('{0} сегодня проходит урок {1}, дальше пойдёт по порядку', name, v.number));
+    },
+    onError: (e) => toast.error((e as Error).message),
+  });
+  if (!kids.length || d.current == null || !d.canPick) return null;
+
+  const tracks = new Map<number, number>();
+  for (const k of kids) if (k.number != null) tracks.set(k.number, (tracks.get(k.number) ?? 0) + 1);
+  const split = tracks.size > 1;
+  const fresh = kids.filter((k) => k.isNew && k.shift === 0).length;
+
+  return (
+    <details className="group border-b border-line px-4 py-3 sm:px-5" open={split || fresh > 0}>
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 text-sm font-semibold text-fg [&::-webkit-details-marker]:hidden">
+        <Users className="size-4 text-primary" /> {tr('Уроки учеников')}
+        {split && (
+          <span className="font-normal text-fg-muted">
+            ·{' '}
+            {[...tracks]
+              .sort((a, b) => a[0] - b[0])
+              .map(([n, c]) => tr('урок {0}: {1} уч.', n, c))
+              .join(' · ')}
+          </span>
+        )}
+        {fresh > 0 && (
+          <Badge tone="warning" size="sm">
+            <Sparkles /> {tr('новеньких: {0}', fresh)}
+          </Badge>
+        )}
+        <ChevronDown className="ml-auto size-4 text-fg-subtle transition-transform group-open:rotate-180" />
+      </summary>
+      <p className="mt-2 text-xs text-fg-muted">
+        {tr('Новенький может начать с первого урока, пока группа идёт дальше. Выбор сохранится и на следующие занятия.')}
+      </p>
+      <ul className="mt-3 grid gap-2">
+        {kids.map((k) => {
+          const busy = pick.isPending && pick.variables?.studentId === k.studentId;
+          return (
+            <li key={k.studentId} className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 flex-[1_1_160px] truncate text-sm font-medium">
+                {k.fullName}
+                {k.isNew && (
+                  <Badge tone="warning" size="sm" className="ml-2 align-middle">
+                    {tr('новенький')}
+                  </Badge>
+                )}
+              </span>
+              <select
+                aria-label={tr('Урок для {0}', k.fullName)}
+                disabled={busy}
+                value={k.shift === 0 ? '' : String(k.number ?? '')}
+                onChange={(e) => pick.mutate({ studentId: k.studentId, number: e.target.value ? Number(e.target.value) : null })}
+                className={cn(
+                  'h-9 max-w-full flex-[1_1_220px] rounded-xl border border-line bg-surface px-2 text-sm outline-none focus:border-brand-500',
+                  k.shift !== 0 && 'border-warning font-semibold',
+                  busy && 'opacity-60',
+                )}
+              >
+                <option value="">{tr('С группой · урок {0}', d.current ?? '—')}</option>
+                {d.lessons.map((l) => (
+                  <option key={l.number} value={l.number}>
+                    {l.number}. {l.topic}
+                  </option>
+                ))}
+              </select>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 

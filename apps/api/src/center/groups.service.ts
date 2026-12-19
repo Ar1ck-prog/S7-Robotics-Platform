@@ -120,12 +120,38 @@ export class GroupsService {
     }
   }
 
-  async create(dto: CreateGroupDto, actor: Actor) {
+  async create({ allowWithFreePlaces, ...dto }: CreateGroupDto, actor: Actor) {
     this.access.assertBranch(actor, dto.branchId);
     await this.validateRefs(dto);
+    // centre rule: a new group opens only when the running ones of this course and branch are full
+    if (!allowWithFreePlaces) {
+      const open = await this.withFreePlaces(dto.courseId, dto.branchId);
+      if (open.length)
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'GROUPS_HAVE_FREE_PLACES',
+          message: `Сначала заполните группы: ${open.map((g) => `«${g.name}» (свободно ${g.free})`).join(', ')}`,
+          groups: open,
+        });
+    }
     const g = await this.groups.save(this.groups.create({ ...dto, mentorId: dto.mentorId ?? null, programId: dto.programId ?? null }));
     await this.audit.log(actor, 'group.create', 'group', g.id, { ...dto });
     return this.get(actor, g.id);
+  }
+
+  /** Recruiting or active groups of the course in the branch that still have places. */
+  private async withFreePlaces(courseId: string, branchId: string): Promise<{ id: string; name: string; free: number }[]> {
+    const rows: { id: string; name: string; free: number }[] = await this.ds.query(
+      `SELECT g.id, g.name, (g.capacity - count(e.id))::int AS free
+         FROM groups g
+         LEFT JOIN group_enrollments e ON e.group_id = g.id AND e.deleted_at IS NULL AND e.end_date IS NULL
+        WHERE g.course_id = $1 AND g.branch_id = $2 AND g.deleted_at IS NULL AND g.status IN ('recruiting', 'active')
+        GROUP BY g.id
+       HAVING count(e.id) < g.capacity
+        ORDER BY g.name`,
+      [courseId, branchId],
+    );
+    return rows;
   }
 
   async update(id: string, dto: UpdateGroupDto, actor: Actor) {

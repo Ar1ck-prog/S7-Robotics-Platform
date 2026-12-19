@@ -3,7 +3,7 @@ import * as React from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { AttendanceSection } from '@/components/lesson/AttendanceSection';
 import { FeedbackSection } from '@/components/lesson/FeedbackSection';
-import { MethodologySection } from '@/components/lesson/MethodologySection';
+import { LessonMethodology } from '@/components/lesson/LessonMethodology';
 import { ProgramPicker } from '@/components/lesson/ProgramPicker';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState } from '@/components/ui/data';
@@ -208,7 +208,7 @@ function Lesson({ lessonId, base }: { lessonId: string; base: string }) {
           <h2 className="mb-3 text-lg font-bold">{tr('Методика урока')}</h2>
           <div className="grid gap-4">
             <ProgramPicker lessonId={lesson.id} />
-            <MethodologySection state={ws.data.methodology} lessonId={lesson.id} />
+            <LessonMethodology state={ws.data.methodology} lessonId={lesson.id} />
           </div>
         </section>
         <section id="feedback" className="scroll-mt-32">

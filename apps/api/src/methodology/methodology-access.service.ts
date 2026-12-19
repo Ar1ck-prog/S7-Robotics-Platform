@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service';
 import { Lesson, LessonStatus } from '../center/center.entities';
 import { renumberLessons } from '../center/lessons.service';
 import { Actor, SYSTEM_ACTOR } from '../common/actor';
+import { localDate } from '../common/time';
 import { loadEnv } from '../config/env';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
@@ -69,6 +70,7 @@ export class MethodologyAccessService {
     for (const x of sessions)
       if (x.program_number != null && x.id !== lesson.id && (x.status === LessonStatus.DONE || new Date(x.starts_at) < lesson.startsAt))
         held.set(x.program_number, new Date(x.starts_at).toISOString());
+    const kids = await this.sessionStudents(lesson);
     return {
       programId,
       programName: program?.name ?? null,
@@ -80,7 +82,65 @@ export class MethodologyAccessService {
       lessons: lessons
         .filter((l) => admin || !l.isHidden)
         .map((l) => ({ number: l.number, topic: l.topic, hasQuiz: !!l.quiz?.length, heldAt: held.get(l.number) ?? null })),
+      students: kids.map((k) => ({ studentId: k.studentId, fullName: k.fullName, number: k.number, shift: k.shift, isNew: k.isNew })),
     };
+  }
+
+  /**
+   * Children of the session's group on its date with their own program lesson: the session's number + their shift.
+   * `isNew` — not yet marked present at any earlier session of this group (the mentor decides where they start).
+   */
+  private async sessionStudents(lesson: Lesson) {
+    const rows: { studentId: string; fullName: string; shift: number; isNew: boolean }[] = await this.ds.query(
+      `SELECT e.student_id AS "studentId", s.full_name AS "fullName", e.program_shift AS shift,
+              NOT EXISTS (SELECT 1 FROM attendance a JOIN lessons l2 ON l2.id = a.lesson_id
+                           WHERE a.student_id = e.student_id AND l2.group_id = e.group_id AND l2.deleted_at IS NULL
+                             AND l2.starts_at < $3 AND a.status IN ('present', 'late')) AS "isNew"
+         FROM group_enrollments e JOIN students s ON s.id = e.student_id AND s.deleted_at IS NULL
+        WHERE e.group_id = $1 AND e.deleted_at IS NULL AND e.start_date <= $2 AND (e.end_date IS NULL OR e.end_date >= $2)
+        ORDER BY s.full_name`,
+      [lesson.groupId, localDate(lesson.startsAt), lesson.startsAt],
+    );
+    return rows.map((r) => ({ ...r, number: lesson.programNumber != null ? Math.max(1, lesson.programNumber + r.shift) : null }));
+  }
+
+  /** Program numbers taught at this session: the group's one and every child's own one. */
+  private async sessionNumbers(lesson: Lesson) {
+    const set = new Set<number>();
+    if (lesson.programNumber != null) set.add(lesson.programNumber);
+    for (const k of await this.sessionStudents(lesson)) if (k.number != null) set.add(k.number);
+    return set;
+  }
+
+  /**
+   * «This child does lesson N today» — sets the child's shift in the group so the following sessions continue
+   * from N + 1 for them while the group keeps its own order. number null — back in step with the group.
+   */
+  async pickStudentLesson(actor: Actor, groupLessonId: string, studentId: string, number: number | null) {
+    if (actor.role === Role.PARENT) throw new ForbiddenException('Нет доступа');
+    const lesson = await this.access.assertLesson(actor, groupLessonId);
+    if (!lesson.group.programId) throw new BadRequestException('У группы нет программы');
+    if (lesson.status === LessonStatus.CANCELLED) throw new BadRequestException('Занятие отменено');
+    if (lesson.programNumber == null) throw new BadRequestException('У занятия нет номера урока программы');
+    const kid = (await this.sessionStudents(lesson)).find((k) => k.studentId === studentId);
+    if (!kid) throw new NotFoundException('Ученик не числится в группе на дату занятия');
+    if (number != null) {
+      const ml = await this.ds.getRepository(MethodologyLesson).findOne({ where: { programId: lesson.group.programId, number } });
+      if (!ml || (ml.isHidden && !isAdminRole(actor.role))) throw new BadRequestException(`В программе нет урока ${number}`);
+    }
+    const shift = number == null ? 0 : number - lesson.programNumber;
+    await this.ds.query(
+      `UPDATE group_enrollments SET program_shift = $3, updated_at = now()
+        WHERE group_id = $1 AND student_id = $2 AND deleted_at IS NULL AND start_date <= $4 AND (end_date IS NULL OR end_date >= $4)`,
+      [lesson.groupId, studentId, shift, localDate(lesson.startsAt)],
+    );
+    await this.audit.log(actor, 'lesson.program_pick_student', 'student', studentId, {
+      groupId: lesson.groupId,
+      lessonId: lesson.id,
+      from: kid.number,
+      to: number ?? lesson.programNumber,
+    });
+    return this.programOverview(actor, groupLessonId);
   }
 
   /** Outline of another program lesson so the mentor can decide what to teach (no materials, no stage texts). */
@@ -112,29 +172,46 @@ export class MethodologyAccessService {
       if (!ml || (ml.isHidden && !isAdminRole(actor.role))) throw new BadRequestException(`В программе нет урока ${number}`);
     }
     const before = lesson.programNumber;
+    // children who go through the program on their own keep today's lesson when the group's one changes
+    const ownPace = (await this.sessionStudents(lesson)).filter((k) => k.shift !== 0 && k.number != null);
     await this.ds.transaction(async (m) => {
       await m.update(Lesson, lesson.id, { programNumberManual: number });
       await renumberLessons(m, lesson.groupId);
+      const [{ program_number: now }]: { program_number: number | null }[] = await m.query(`SELECT program_number FROM lessons WHERE id = $1`, [lesson.id]);
+      if (now == null) return;
+      for (const k of ownPace)
+        await m.query(
+          `UPDATE group_enrollments SET program_shift = $3, updated_at = now()
+            WHERE group_id = $1 AND student_id = $2 AND deleted_at IS NULL AND start_date <= $4 AND (end_date IS NULL OR end_date >= $4)`,
+          [lesson.groupId, k.studentId, k.number! - now, localDate(lesson.startsAt)],
+        );
     });
     await this.audit.log(actor, 'lesson.program_pick', 'lesson', lesson.id, { groupId: lesson.groupId, from: before, to: number });
     return this.programOverview(actor, groupLessonId);
   }
 
-  /** Methodology for a group lesson, respecting the release time. */
-  async forGroupLesson(actor: Actor, groupLessonId: string): Promise<MethodologyState> {
+  /**
+   * Methodology for a group lesson, respecting the release time. `number` — another program lesson taught at this
+   * session to some of the children (their own lesson); only numbers that a child of the group has today are allowed.
+   */
+  async forGroupLesson(actor: Actor, groupLessonId: string, number?: number | null): Promise<MethodologyState> {
     if (actor.role === Role.PARENT) throw new ForbiddenException('Методика доступна только менторам');
     const lesson = await this.access.assertLesson(actor, groupLessonId);
     const releaseAt = await this.releaseAt(lesson.startsAt);
     if (lesson.status === LessonStatus.CANCELLED) return { state: 'cancelled', programNumber: null };
     if (!lesson.group.programId) return { state: 'no_program', programNumber: lesson.programNumber };
     if (!lesson.programNumber) return { state: 'no_number', programNumber: null };
-    if (!isAdminRole(actor.role) && Date.now() < releaseAt.getTime())
-      return { state: 'locked', releaseAt: releaseAt.toISOString(), programNumber: lesson.programNumber };
+    let n = lesson.programNumber;
+    if (number != null && number !== n) {
+      if (!(await this.sessionNumbers(lesson)).has(number)) throw new ForbiddenException('На этом занятии никто не проходит этот урок');
+      n = number;
+    }
+    if (!isAdminRole(actor.role) && Date.now() < releaseAt.getTime()) return { state: 'locked', releaseAt: releaseAt.toISOString(), programNumber: n };
     const ml = await this.ds
       .getRepository(MethodologyLesson)
-      .findOne({ where: { programId: lesson.group.programId, number: lesson.programNumber }, relations: { program: true } });
-    if (!ml) return { state: 'missing', programNumber: lesson.programNumber };
-    if (ml.isHidden && !isAdminRole(actor.role)) return { state: 'hidden', programNumber: lesson.programNumber };
+      .findOne({ where: { programId: lesson.group.programId, number: n }, relations: { program: true } });
+    if (!ml) return { state: 'missing', programNumber: n };
+    if (ml.isHidden && !isAdminRole(actor.role)) return { state: 'hidden', programNumber: n };
     const materials = await this.ds
       .getRepository(Material)
       .find({ where: { lessonId: ml.id, isCurrent: true }, order: { sortOrder: 'ASC', createdAt: 'ASC' } });
@@ -165,7 +242,12 @@ export class MethodologyAccessService {
     if (!material) throw new NotFoundException('Материал не найден');
     if (isAdminRole(actor.role)) return { material, groupLessonId: groupLessonId ?? null };
     if (actor.role !== Role.MENTOR || !groupLessonId) throw new ForbiddenException('Нет доступа к материалу');
-    const state = await this.forGroupLesson(actor, groupLessonId);
+    // the material may belong to a child's own lesson at this session, not only to the group's one
+    const own = await this.ds.getRepository(MethodologyLesson).findOne({ where: { id: material.lessonId }, select: { id: true, number: true } });
+    const state = await this.forGroupLesson(actor, groupLessonId, own?.number ?? null).catch((e) => {
+      if (e instanceof ForbiddenException) throw new ForbiddenException('Материал не относится к этому уроку');
+      throw e;
+    });
     if (state.state !== 'open') throw new ForbiddenException(state.state === 'locked' ? 'Методика ещё закрыта' : 'Нет доступа к материалу');
     if ((state.lesson.id as string) !== material.lessonId) throw new ForbiddenException('Материал не относится к этому уроку');
     if (!material.isCurrent) throw new ForbiddenException('Это старая версия материала');

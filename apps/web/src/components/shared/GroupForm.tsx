@@ -4,8 +4,8 @@ import * as React from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox, Field, Input, Label, NativeSelect } from '@/components/ui/form';
-import { Dialog, DialogContent } from '@/components/ui/overlay';
-import { api } from '@/lib/api';
+import { ConfirmDialog, Dialog, DialogContent } from '@/components/ui/overlay';
+import { ApiError, api } from '@/lib/api';
 import { GROUP_STATUS, type Group, type GroupStatus, type ScheduleSlot } from '@/lib/domain';
 import { WEEKDAYS_FULL } from '@/lib/format';
 import { useBranches, useCourses, useMentors, usePrograms } from '@/lib/queries';
@@ -40,7 +40,7 @@ function fromGroup(g?: Group): Draft {
     branchId: g?.branchId ?? '',
     mentorId: g?.mentorId ?? '',
     room: g?.room ?? '',
-    capacity: g?.capacity ?? 10,
+    capacity: g?.capacity ?? 5,
     status: g?.status ?? 'recruiting',
     programId: g?.programId ?? '',
     programStartNumber: g?.programStartNumber ?? 1,
@@ -82,10 +82,13 @@ export function GroupFormDialog({
     setError(null);
   }, [open, group, courses.data, branches.data]);
 
+  // centre rule: a new group opens only when the others of the course and branch are full; the admin may override
+  const [freePlaces, setFreePlaces] = React.useState<string | null>(null);
   const save = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (force: boolean = false) => {
       const body = {
         ...d,
+        ...(force && !group ? { allowWithFreePlaces: true } : {}),
         mentorId: d.mentorId || null,
         programId: d.programId || null,
         room: d.room || undefined,
@@ -109,10 +112,18 @@ export function GroupFormDialog({
       qc.invalidateQueries({ queryKey: ['group', saved.id] });
       qc.invalidateQueries({ queryKey: ['lessons'] });
       toast.success(group ? tr('Группа сохранена') : created ? tr('Группа создана, занятий в календаре: {0}', created) : tr('Группа создана'));
+      setFreePlaces(null);
       onSaved?.(saved);
       onOpenChange(false);
     },
-    onError: (e) => setError((e as Error).message),
+    onError: (e) => {
+      if (e instanceof ApiError && e.status === 409 && (e.details as { code?: string } | undefined)?.code === 'GROUPS_HAVE_FREE_PLACES') {
+        setFreePlaces(e.message);
+        return;
+      }
+      setFreePlaces(null);
+      setError((e as Error).message);
+    },
   });
 
   const setSlot = (i: number, patch: Partial<ScheduleSlot>) =>
@@ -130,7 +141,7 @@ export function GroupFormDialog({
             <Button variant="secondary" onClick={() => onOpenChange(false)}>
               {tr('Отмена')}
             </Button>
-            <Button loading={save.isPending} disabled={d.name.trim().length < 2 || !d.courseId || !d.branchId} onClick={() => save.mutate()}>
+            <Button loading={save.isPending} disabled={d.name.trim().length < 2 || !d.courseId || !d.branchId} onClick={() => save.mutate(false)}>
               {group ? tr('Сохранить') : tr('Создать группу')}
             </Button>
           </>
@@ -297,6 +308,21 @@ export function GroupFormDialog({
           )}
         </div>
       </DialogContent>
+      <ConfirmDialog
+        open={freePlaces != null}
+        onOpenChange={(v) => !v && setFreePlaces(null)}
+        title={tr('В группах ещё есть места')}
+        description={
+          <>
+            {freePlaces}
+            <br />
+            {tr('Правило центра: не больше 5 детей в группе, новая группа открывается, когда старые заполнены. Всё равно создать?')}
+          </>
+        }
+        confirmText={tr('Создать всё равно')}
+        loading={save.isPending}
+        onConfirm={() => save.mutate(true)}
+      />
     </Dialog>
   );
 }
