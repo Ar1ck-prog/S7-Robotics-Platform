@@ -1,0 +1,725 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AppWindow,
+  BookOpen,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  FileUp,
+  Globe,
+  KeyRound,
+  Link2,
+  Loader2,
+  MessageSquareText,
+  MoreVertical,
+  MonitorOff,
+  Pencil,
+  Plus,
+  Send,
+  Tablet as TabletIcon,
+  Trash2,
+  Unplug,
+} from 'lucide-react';
+import QRCode from 'qrcode';
+import * as React from 'react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { EmptyState, PageHeader, Segmented } from '@/components/ui/data';
+import { Field, Input, NativeSelect, Textarea } from '@/components/ui/form';
+import { ConfirmDialog, Dialog, DialogContent, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/overlay';
+import { Badge, Card, CardBody } from '@/components/ui/surface';
+import { api } from '@/lib/api';
+import { isAdminRole, useUser } from '@/lib/auth';
+import { useBranchId } from '@/lib/branch';
+import {
+  CLASS_APPS,
+  type ClassApp,
+  type ShowCommand,
+  SPIKE_WEB_URL,
+  type Tablet,
+  type TabletScreen,
+  screenLabel,
+  showOnTablets,
+  useClassFiles,
+  useClassroomLive,
+  useTablets,
+} from '@/lib/classroom';
+import { useDay } from '@/lib/classwork';
+import type { MethodologyState } from '@/lib/domain';
+import { time } from '@/lib/format';
+import { tr } from '@/lib/i18n';
+import { useBranches } from '@/lib/queries';
+import { cn } from '@/lib/utils';
+
+type Tab = 'methodology' | 'files' | 'apps' | 'message';
+
+/**
+ * «Класс»: the mentor's computer controls the classroom tablets.
+ * Pick tablets (or all), then show a methodology slide, an uploaded instruction, an app or a link on all of them at once.
+ */
+export default function ClassroomPage() {
+  const user = useUser();
+  const admin = isAdminRole(user.role);
+  const connected = useClassroomLive();
+  const tablets = useTablets();
+  const [selected, setSelected] = React.useState<Set<string>>(new Set());
+  const [tab, setTab] = React.useState<Tab>('methodology');
+  const [busy, setBusy] = React.useState(false);
+  const [addOpen, setAddOpen] = React.useState(false);
+
+  const list = tablets.data ?? [];
+  const targets = selected.size ? list.filter((t) => selected.has(t.id)) : list;
+  const onlineCount = list.filter((t) => t.online).length;
+
+  const show = async (cmd: ShowCommand, quiet = false) => {
+    if (!targets.length) return toast.error(tr('Сначала добавьте планшеты'));
+    setBusy(true);
+    try {
+      const r = await showOnTablets(
+        cmd,
+        targets.map((t) => t.id),
+      );
+      if (quiet) return;
+      if (r.online) toast.success(tr('Открыто на планшетах онлайн: {0}', r.online));
+      else toast.warning(tr('Сейчас ни один планшет не на связи. Они откроют это, как только подключатся.'));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+
+  // what the chosen tablets show now (taken from the first one): drives the page arrows
+  const current = targets.find((t) => t.screen?.type !== 'idle')?.screen;
+
+  return (
+    <>
+      <PageHeader
+        title={tr('Класс')}
+        description={tr('Откройте инструкцию, файл, приложение или ссылку сразу на всех планшетах класса')}
+        actions={
+          <>
+            <Badge tone={connected ? 'success' : 'warning'} dot>
+              {connected ? tr('На связи') : tr('Подключение…')}
+            </Badge>
+            {admin && (
+              <Button onClick={() => setAddOpen(true)}>
+                <Plus /> {tr('Добавить планшет')}
+              </Button>
+            )}
+          </>
+        }
+      />
+
+      {/* tablets */}
+      <Card className="mb-4">
+        <CardBody className="grid gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-bold">{tr('Планшеты')}</h2>
+            <span className="text-sm text-fg-muted">{tr('онлайн {0} из {1}', onlineCount, list.length)}</span>
+            <div className="ml-auto flex gap-1">
+              <Button size="sm" variant={selected.size === 0 ? 'soft' : 'ghost'} onClick={() => setSelected(new Set())}>
+                {tr('Все')}
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set(list.filter((t) => t.online).map((t) => t.id)))} disabled={!onlineCount}>
+                {tr('Только онлайн')}
+              </Button>
+            </div>
+          </div>
+          {tablets.isLoading ? (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              {Array.from({ length: 9 }, (_, i) => (
+                <div key={i} className="skeleton h-20 rounded-xl" />
+              ))}
+            </div>
+          ) : !list.length ? (
+            <EmptyState
+              compact
+              icon={<TabletIcon />}
+              title={tr('Планшетов пока нет')}
+              description={admin ? tr('Добавьте планшет и введите на нём код подключения.') : tr('Попросите администратора подключить планшеты класса.')}
+            />
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              {list.map((t) => (
+                <TabletTile key={t.id} t={t} selected={selected.has(t.id)} anySelected={selected.size > 0} onToggle={() => toggle(t.id)} admin={admin} />
+              ))}
+            </div>
+          )}
+          <p className="text-xs text-fg-subtle">
+            {selected.size
+              ? tr('Команды уйдут на выбранные планшеты: {0}. Нажмите «Все», чтобы снова управлять всеми.', selected.size)
+              : tr('Команды уйдут на все планшеты. Нажмите на планшет, чтобы выбрать только некоторые.')}
+          </p>
+        </CardBody>
+      </Card>
+
+      {/* now showing */}
+      {current && current.type !== 'idle' && <NowShowing screen={current} busy={busy} onShow={show} />}
+
+      {/* what to show */}
+      <Card>
+        <CardBody className="grid gap-4">
+          <Segmented<Tab>
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: 'methodology', label: tr('Методика') },
+              { value: 'files', label: tr('Мои файлы') },
+              { value: 'apps', label: tr('Приложения') },
+              { value: 'message', label: tr('Сообщение') },
+            ]}
+          />
+          {tab === 'methodology' && <MethodologyPanel busy={busy} onShow={show} />}
+          {tab === 'files' && <FilesPanel busy={busy} onShow={show} />}
+          {tab === 'apps' && <AppsPanel busy={busy} onShow={show} />}
+          {tab === 'message' && <MessagePanel busy={busy} onShow={show} />}
+        </CardBody>
+      </Card>
+
+      {admin && <AddTabletDialog open={addOpen} onOpenChange={setAddOpen} count={list.length} />}
+    </>
+  );
+}
+
+/* ───────────── tablets ───────────── */
+
+function TabletTile({
+  t,
+  selected,
+  anySelected,
+  onToggle,
+  admin,
+}: {
+  t: Tablet;
+  selected: boolean;
+  anySelected: boolean;
+  onToggle: () => void;
+  admin: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        'relative rounded-xl border p-3 text-left transition-colors',
+        selected ? 'border-primary bg-primary-soft' : 'border-line bg-surface hover:bg-surface-2',
+        anySelected && !selected && 'opacity-60',
+      )}
+    >
+      <button type="button" onClick={onToggle} className="absolute inset-0 rounded-xl" aria-pressed={selected} aria-label={tr('Выбрать {0}', t.name)} />
+      <div className="pointer-events-none flex items-center gap-2">
+        <span className={cn('size-2.5 shrink-0 rounded-full', t.online ? 'bg-success' : 'bg-fg-subtle/40')} aria-hidden />
+        <span className="truncate font-semibold">{t.name}</span>
+        {selected && <Check className="ml-auto size-4 text-primary" />}
+      </div>
+      <div className="pointer-events-none mt-1 truncate text-xs text-fg-muted">
+        {!t.paired ? tr('Не подключён') : t.online ? screenLabel(t.screen) : t.lastSeenAt ? tr('Был в сети в {0}', time(t.lastSeenAt)) : tr('Офлайн')}
+      </div>
+      {admin && (
+        <div className="absolute right-1 top-1 z-10">
+          <TabletMenu t={t} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TabletMenu({ t }: { t: Tablet }) {
+  const qc = useQueryClient();
+  const [code, setCode] = React.useState<{ code: string; expiresAt: string; qr: string } | null>(null);
+  const [rename, setRename] = React.useState(false);
+  const [name, setName] = React.useState(t.name);
+  const [confirm, setConfirm] = React.useState<'unpair' | 'delete' | null>(null);
+  const reload = () => qc.invalidateQueries({ queryKey: ['classroom-tablets'] });
+
+  const makeCode = async () => {
+    try {
+      const r = await api<{ code: string; expiresAt: string }>(`/classroom/tablets/${t.id}/pair-code`, { method: 'POST' });
+      const qr = await QRCode.toDataURL(`${location.origin}/tablet`, { margin: 1, width: 200 });
+      setCode({ ...r, qr });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  return (
+    <>
+      <Menu>
+        <MenuTrigger asChild>
+          <Button size="icon-sm" variant="ghost" aria-label={tr('Действия с планшетом')}>
+            <MoreVertical />
+          </Button>
+        </MenuTrigger>
+        <MenuContent>
+          <MenuItem onSelect={makeCode}>
+            <KeyRound /> {t.paired ? tr('Подключить заново') : tr('Код подключения')}
+          </MenuItem>
+          <MenuItem onSelect={() => (setName(t.name), setRename(true))}>
+            <Pencil /> {tr('Переименовать')}
+          </MenuItem>
+          {t.paired && (
+            <MenuItem onSelect={() => setConfirm('unpair')}>
+              <Unplug /> {tr('Отключить')}
+            </MenuItem>
+          )}
+          <MenuSeparator />
+          <MenuItem danger onSelect={() => setConfirm('delete')}>
+            <Trash2 /> {tr('Удалить')}
+          </MenuItem>
+        </MenuContent>
+      </Menu>
+
+      <Dialog open={!!code} onOpenChange={(v) => !v && setCode(null)}>
+        <DialogContent title={tr('Подключение: {0}', t.name)} description={tr('Откройте на планшете адрес ниже (или отсканируйте QR) и введите код.')}>
+          <div className="grid justify-items-center gap-3 text-center">
+            <div className="tabular text-5xl font-extrabold tracking-[0.25em] text-primary">{code?.code}</div>
+            <div className="text-sm font-semibold">{location.origin}/tablet</div>
+            {code && <img src={code.qr} alt={tr('QR-код адреса планшета')} className="size-40" />}
+            <div className="text-xs text-fg-subtle">{code && tr('Код действует до {0} и подходит один раз.', time(code.expiresAt))}</div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={rename} onOpenChange={setRename}>
+        <DialogContent
+          size="sm"
+          title={tr('Название планшета')}
+          footer={
+            <Button
+              disabled={!name.trim()}
+              onClick={async () => {
+                await api(`/classroom/tablets/${t.id}`, { method: 'PATCH', body: { name } }).catch((e) => toast.error((e as Error).message));
+                setRename(false);
+                void reload();
+              }}
+            >
+              {tr('Сохранить')}
+            </Button>
+          }
+        >
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!confirm}
+        onOpenChange={(v) => !v && setConfirm(null)}
+        tone="danger"
+        title={confirm === 'delete' ? tr('Удалить «{0}»?', t.name) : tr('Отключить «{0}»?', t.name)}
+        description={
+          confirm === 'delete'
+            ? tr('Планшет пропадёт из списка и выйдет из режима «Класс».')
+            : tr('Планшет выйдет из режима «Класс». Чтобы вернуть его, понадобится новый код.')
+        }
+        confirmText={confirm === 'delete' ? tr('Удалить') : tr('Отключить')}
+        onConfirm={async () => {
+          try {
+            if (confirm === 'delete') await api(`/classroom/tablets/${t.id}`, { method: 'DELETE' });
+            else await api(`/classroom/tablets/${t.id}/unpair`, { method: 'POST' });
+          } catch (e) {
+            toast.error((e as Error).message);
+          }
+          setConfirm(null);
+          void reload();
+        }}
+      />
+    </>
+  );
+}
+
+function AddTabletDialog({ open, onOpenChange, count }: { open: boolean; onOpenChange: (v: boolean) => void; count: number }) {
+  const qc = useQueryClient();
+  const branches = useBranches();
+  const branchId = useBranchId();
+  const active = branches.data?.filter((b) => b.isActive) ?? [];
+  const [name, setName] = React.useState('');
+  const [branch, setBranch] = React.useState('');
+  React.useEffect(() => {
+    if (open) {
+      setName(tr('Планшет {0}', count + 1));
+      setBranch(branchId || (active.length === 1 ? active[0].id : ''));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const save = async () => {
+    try {
+      await api('/classroom/tablets', { method: 'POST', body: { name, branchId: branch || null } });
+      toast.success(tr('Планшет добавлен. Откройте его меню, чтобы получить код подключения.'));
+      onOpenChange(false);
+      void qc.invalidateQueries({ queryKey: ['classroom-tablets'] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title={tr('Новый планшет')}
+        description={tr('Назовите его так, как подписан сам планшет, например «Планшет 3».')}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => onOpenChange(false)}>
+              {tr('Отмена')}
+            </Button>
+            <Button onClick={save} disabled={!name.trim()}>
+              {tr('Добавить')}
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-4">
+          <Field label={tr('Название')}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+          </Field>
+          {active.length > 1 && (
+            <Field label={tr('Филиал')} hint={tr('Менторы видят планшеты своего филиала.')}>
+              <NativeSelect value={branch} onChange={(e) => setBranch(e.target.value)}>
+                <option value="">{tr('Все филиалы')}</option>
+                {active.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ───────────── now showing ───────────── */
+
+function NowShowing({ screen, busy, onShow }: { screen: TabletScreen; busy: boolean; onShow: (c: ShowCommand, quiet?: boolean) => void }) {
+  const isDoc = screen.type === 'material' && screen.kind === 'document';
+  const flip = (delta: number) => {
+    if (screen.type !== 'material') return;
+    onShow(
+      { type: 'material', source: screen.source, id: screen.id, groupLessonId: screen.groupLessonId ?? undefined, page: Math.max(1, screen.page + delta) },
+      true,
+    );
+  };
+  return (
+    <Card className="mb-4 border-primary/40 bg-primary-soft/40">
+      <CardBody className="flex flex-wrap items-center gap-3">
+        <div className="grid size-10 place-items-center rounded-xl bg-primary text-primary-fg">
+          <TabletIcon className="size-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-semibold uppercase tracking-wide text-primary">{tr('Сейчас на планшетах')}</div>
+          <div className="truncate font-bold">{screenLabel(screen)}</div>
+        </div>
+        {isDoc && (
+          <div className="flex items-center gap-1">
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label={tr('Предыдущая страница на всех')}
+              disabled={busy || (screen.type === 'material' && screen.page <= 1)}
+              onClick={() => flip(-1)}
+            >
+              <ChevronLeft />
+            </Button>
+            <Button variant="secondary" size="icon" aria-label={tr('Следующая страница на всех')} disabled={busy} onClick={() => flip(1)}>
+              <ChevronRight />
+            </Button>
+          </div>
+        )}
+        <Button variant="secondary" disabled={busy} onClick={() => onShow({ type: 'idle' })}>
+          <MonitorOff /> {tr('Убрать с экранов')}
+        </Button>
+      </CardBody>
+    </Card>
+  );
+}
+
+/* ───────────── panels ───────────── */
+
+type PanelProps = { busy: boolean; onShow: (c: ShowCommand, quiet?: boolean) => void };
+
+/** Today's lessons → the program lesson's materials (same access rules as the lesson page). */
+function MethodologyPanel({ busy, onShow }: PanelProps) {
+  const day = useDay();
+  const lessons = (day.data?.lessons ?? []).filter((l) => l.status !== 'cancelled');
+  const [lessonId, setLessonId] = React.useState('');
+  React.useEffect(() => {
+    if (lessonId || !lessons.length) return;
+    // the lesson running now, else the next one, else the first of the day
+    const now = Date.now();
+    const pick =
+      lessons.find((l) => new Date(l.startsAt).getTime() - 15 * 60_000 <= now && new Date(l.endsAt).getTime() >= now) ??
+      lessons.find((l) => new Date(l.startsAt).getTime() > now) ??
+      lessons[0];
+    setLessonId(pick.id);
+  }, [lessons, lessonId]);
+
+  const m = useQuery({
+    queryKey: ['classroom-methodology', lessonId],
+    queryFn: () => api<MethodologyState>(`/lessons/${lessonId}/methodology`),
+    enabled: !!lessonId,
+  });
+
+  if (day.isLoading) return <Loader2 className="mx-auto size-6 animate-spin text-fg-subtle" />;
+  if (!lessons.length)
+    return (
+      <EmptyState compact icon={<BookOpen />} title={tr('Сегодня занятий нет')} description={tr('Покажите файл из «Мои файлы» или откройте приложение.')} />
+    );
+
+  const state = m.data;
+  const materials = state?.state === 'open' ? state.lesson.materials.filter((x) => x.status === 'ready') : [];
+  return (
+    <div className="grid gap-3">
+      <Field label={tr('Занятие')}>
+        <NativeSelect value={lessonId} onChange={(e) => setLessonId(e.target.value)}>
+          {lessons.map((l) => (
+            <option key={l.id} value={l.id}>
+              {time(l.startsAt)} · {l.groupName} · {l.courseName}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      {m.isLoading ? (
+        <Loader2 className="mx-auto size-6 animate-spin text-fg-subtle" />
+      ) : m.isError ? (
+        <p className="text-sm text-danger">{(m.error as Error).message}</p>
+      ) : state?.state !== 'open' ? (
+        <p className="text-sm text-fg-muted">
+          {state?.state === 'locked'
+            ? tr('Методика к этому занятию ещё закрыта — откроется в {0}.', time(state.releaseAt))
+            : tr('К этому занятию нет методики.')}
+        </p>
+      ) : !materials.length ? (
+        <p className="text-sm text-fg-muted">{tr('В уроке «{0}» нет готовых материалов.', state.lesson.topic)}</p>
+      ) : (
+        <>
+          <div className="text-sm text-fg-muted">
+            {tr('Урок {0}', state.lesson.number)} · <span className="font-semibold text-fg">{state.lesson.topic}</span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {materials.map((x) => (
+              <ShowRow
+                key={x.id}
+                icon={<BookOpen />}
+                title={x.title}
+                meta={x.kind === 'video' ? tr('Видео') : x.kind === 'image' ? tr('Картинка') : tr('{0} стр.', x.pages)}
+                busy={busy}
+                onShow={() => onShow({ type: 'material', source: 'methodology', id: x.id, groupLessonId: lessonId })}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function FilesPanel({ busy, onShow }: PanelProps) {
+  const qc = useQueryClient();
+  const files = useClassFiles();
+  const input = React.useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = React.useState(false);
+  const [remove, setRemove] = React.useState<string | null>(null);
+
+  const upload = async (list: FileList | null) => {
+    if (!list?.length) return;
+    setUploading(true);
+    try {
+      for (const f of Array.from(list)) {
+        const form = new FormData();
+        form.append('file', f);
+        await api('/classroom/files', { form });
+      }
+      toast.success(tr('Файл загружен. Через несколько секунд он будет готов к показу.'));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setUploading(false);
+      if (input.current) input.current.value = '';
+      void qc.invalidateQueries({ queryKey: ['classroom-files'] });
+    }
+  };
+
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <input
+          ref={input}
+          type="file"
+          multiple
+          hidden
+          accept=".pdf,.ppt,.pptx,.doc,.docx,.odp,.odt,.png,.jpg,.jpeg,.webp,.gif,.mp4,.mov,.webm"
+          onChange={(e) => upload(e.target.files)}
+        />
+        <Button variant="secondary" loading={uploading} onClick={() => input.current?.click()}>
+          <FileUp /> {tr('Загрузить файл')}
+        </Button>
+        <span className="text-xs text-fg-subtle">{tr('PDF, PowerPoint, Word, картинки, видео. На планшетах — только просмотр, без скачивания.')}</span>
+      </div>
+      {files.isLoading ? (
+        <Loader2 className="mx-auto size-6 animate-spin text-fg-subtle" />
+      ) : !files.data?.length ? (
+        <p className="text-sm text-fg-muted">{tr('Загрузите инструкцию по сборке или рабочий лист — и откройте его на всех планшетах.')}</p>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {files.data.map((f) => (
+            <ShowRow
+              key={f.id}
+              icon={<FileUp />}
+              title={f.title}
+              meta={
+                f.status === 'ready'
+                  ? f.kind === 'video'
+                    ? tr('Видео')
+                    : f.kind === 'image'
+                      ? tr('Картинка')
+                      : tr('{0} стр.', f.pages)
+                  : f.status === 'failed'
+                    ? tr('Ошибка обработки')
+                    : tr('Обработка…')
+              }
+              busy={busy || f.status !== 'ready'}
+              onShow={() => onShow({ type: 'material', source: 'upload', id: f.id })}
+              onRemove={() => setRemove(f.id)}
+            />
+          ))}
+        </div>
+      )}
+      <ConfirmDialog
+        open={!!remove}
+        onOpenChange={(v) => !v && setRemove(null)}
+        tone="danger"
+        title={tr('Удалить файл?')}
+        confirmText={tr('Удалить')}
+        onConfirm={async () => {
+          await api(`/classroom/files/${remove}`, { method: 'DELETE' }).catch((e) => toast.error((e as Error).message));
+          setRemove(null);
+          void qc.invalidateQueries({ queryKey: ['classroom-files'] });
+        }}
+      />
+    </div>
+  );
+}
+
+function AppsPanel({ busy, onShow }: PanelProps) {
+  const [url, setUrl] = React.useState('');
+  const [title, setTitle] = React.useState('');
+  return (
+    <div className="grid gap-4">
+      <div className="grid gap-2 sm:grid-cols-3">
+        {(Object.keys(CLASS_APPS) as ClassApp[]).map((k) => (
+          <button
+            key={k}
+            type="button"
+            disabled={busy}
+            onClick={() => onShow({ type: 'app', app: k })}
+            className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
+          >
+            <span className="grid size-11 place-items-center rounded-xl text-white" style={{ background: CLASS_APPS[k].color }}>
+              <AppWindow className="size-5" />
+            </span>
+            <span>
+              <span className="block font-bold">{CLASS_APPS[k].title}</span>
+              <span className="block text-xs text-fg-muted">{tr('Приложение на планшете')}</span>
+            </span>
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onShow({ type: 'link', url: SPIKE_WEB_URL, title: tr('SPIKE в браузере') })}
+          className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 text-left transition-colors hover:bg-surface-2 disabled:opacity-50"
+        >
+          <span className="grid size-11 place-items-center rounded-xl bg-slate-800 text-white">
+            <Globe className="size-5" />
+          </span>
+          <span>
+            <span className="block font-bold">{tr('SPIKE в браузере')}</span>
+            <span className="block text-xs text-fg-muted">spike.legoeducation.com</span>
+          </span>
+        </button>
+      </div>
+      <p className="text-xs text-fg-subtle">
+        {tr('Браузер не может сам запустить приложение. На планшетах появится большая кнопка — ребёнок нажимает её, и открывается SPIKE или WeDo.')}
+      </p>
+      <div className="grid gap-2 sm:grid-cols-[1fr_200px_auto] sm:items-end">
+        <Field label={tr('Своя ссылка')}>
+          <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" inputMode="url" />
+        </Field>
+        <Field label={tr('Подпись')}>
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr('Например, «Видео урока»')} maxLength={120} />
+        </Field>
+        <Button
+          disabled={busy || !/^https?:\/\/\S+/.test(url.trim())}
+          onClick={() => onShow({ type: 'link', url: url.trim(), title: title.trim() || undefined })}
+        >
+          <Link2 /> {tr('Открыть')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+const QUICK = [tr('Все смотрим на ментора 👀'), tr('Собираем модель по инструкции 🧱'), tr('Перерыв 5 минут ⏸'), tr('Убираем конструктор в коробку 📦')];
+
+function MessagePanel({ busy, onShow }: PanelProps) {
+  const [text, setText] = React.useState('');
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap gap-2">
+        {QUICK.map((q) => (
+          <Button key={q} size="sm" variant="soft" disabled={busy} onClick={() => onShow({ type: 'message', text: q })}>
+            {q}
+          </Button>
+        ))}
+      </div>
+      <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={300} rows={2} placeholder={tr('Текст крупно на всех экранах')} />
+      <div>
+        <Button disabled={busy || !text.trim()} onClick={() => onShow({ type: 'message', text: text.trim() })}>
+          <MessageSquareText /> {tr('Показать')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ShowRow({
+  icon,
+  title,
+  meta,
+  busy,
+  onShow,
+  onRemove,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  meta: string;
+  busy: boolean;
+  onShow: () => void;
+  onRemove?: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-2.5">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary [&_svg]:size-4">{icon}</span>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-semibold">{title}</div>
+        <div className="text-xs text-fg-muted">{meta}</div>
+      </div>
+      {onRemove && (
+        <Button size="icon-sm" variant="ghost" aria-label={tr('Удалить')} onClick={onRemove}>
+          <Trash2 />
+        </Button>
+      )}
+      <Button size="sm" disabled={busy} onClick={onShow}>
+        <Send /> {tr('Показать')}
+      </Button>
+    </div>
+  );
+}

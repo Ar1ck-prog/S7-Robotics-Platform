@@ -31,6 +31,8 @@ const router = createBrowserRouter([
   { path: '/invite/:token', element: <InvitePage /> },
   { path: '/reset/:token', element: <InvitePage /> },
   { path: '/camera-pair', element: P(() => import('@/pages/auth/CameraPairPage')) },
+  // classroom tablet: no account, paired once with a code
+  { path: '/tablet', element: P(() => import('@/pages/classroom/TabletPage')) },
   { path: '/', element: <HomeRedirect /> },
   {
     element: <RequireAuth />,
@@ -54,6 +56,7 @@ const router = createBrowserRouter([
               { path: '/admin/lessons/:lessonId', element: P(() => import('@/pages/mentor/LessonPage')) },
               { path: '/admin/mentors', element: P(() => import('@/pages/admin/MentorsPage')) },
               { path: '/admin/tasks', element: P(() => import('@/pages/common/TasksPage')) },
+              { path: '/admin/class', element: P(() => import('@/pages/classroom/ClassroomPage')) },
               { path: '/admin/methodology', element: P(() => import('@/pages/admin/MethodologyPage')) },
               { path: '/admin/methodology/:programId', element: P(() => import('@/pages/admin/ProgramPage')) },
               { path: '/admin/methodology/lessons/:lessonId', element: P(() => import('@/pages/admin/MethodologyLessonPage')) },
@@ -96,6 +99,7 @@ const router = createBrowserRouter([
               { path: '/mentor', element: P(() => import('@/pages/mentor/TodayPage')) },
               { path: '/mentor/lesson', element: P(() => import('@/pages/mentor/LessonPage')) },
               { path: '/mentor/lesson/:lessonId', element: P(() => import('@/pages/mentor/LessonPage')) },
+              { path: '/mentor/class', element: P(() => import('@/pages/classroom/ClassroomPage')) },
               { path: '/mentor/schedule', element: P(() => import('@/pages/mentor/MentorSchedulePage')) },
               { path: '/mentor/groups', element: P(() => import('@/pages/mentor/MyGroupsPage')) },
               { path: '/mentor/students/:studentId', element: P(() => import('@/pages/mentor/MentorStudentPage')) },

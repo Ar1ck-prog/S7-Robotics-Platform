@@ -22,6 +22,7 @@ import {
   Settings,
   Sparkles,
   Sun,
+  Tablet,
   TrendingUp,
   UserCog,
   Users,
@@ -67,6 +68,7 @@ export const NAV: Record<Role, NavSection[]> = {
         { to: '/admin/mentors', label: tr('Менторы'), icon: GraduationCap },
         { to: '/admin/tasks', label: tr('Задачи и события'), icon: ListChecks, badge: 'tasks' },
         { to: '/admin/methodology', label: tr('Методика'), icon: BookOpenCheck },
+        { to: '/admin/class', label: tr('Класс · планшеты'), short: tr('Класс'), icon: Tablet },
       ],
     },
     {
@@ -98,6 +100,7 @@ export const NAV: Record<Role, NavSection[]> = {
       items: [
         { to: '/mentor', label: tr('Сегодня'), icon: Sun, end: true },
         { to: '/mentor/lesson', label: tr('Урок'), icon: PlayCircle },
+        { to: '/mentor/class', label: tr('Класс · планшеты'), short: tr('Класс'), icon: Tablet },
         { to: '/mentor/schedule', label: tr('Расписание'), icon: CalendarDays },
         { to: '/mentor/groups', label: tr('Мои группы'), short: tr('Группы'), icon: Users },
         { to: '/mentor/tasks', label: tr('Задачи'), icon: ClipboardList, badge: 'tasks' },

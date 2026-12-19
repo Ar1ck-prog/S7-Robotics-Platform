@@ -8,6 +8,8 @@ import { db, download, uploadBuffer, uploadFile } from './infra';
 
 export interface ConversionJob {
   materialId: string;
+  /** keep in sync with apps/api/src/queue/queues.ts */
+  table?: 'materials' | 'class_files';
   sourceKey: string;
   mimeType: string;
   kind: 'document' | 'image' | 'video';
@@ -46,9 +48,11 @@ const toWebp = (input: string | Buffer) =>
 
 /** Converts one uploaded material into pages (document/image) or HLS (video) and updates its row. */
 export async function convert(job: ConversionJob) {
+  // whitelisted: the name goes into SQL
+  const table = job.table === 'class_files' ? 'class_files' : 'materials';
   const prefix = `${job.sourceKey.replace(/\/[^/]+$/, '')}/out`;
   const dir = await mkdtemp(join(tmpdir(), 's7-conv-'));
-  await db.query(`UPDATE materials SET status = 'processing', error = NULL, updated_at = now() WHERE id = $1`, [job.materialId]);
+  await db.query(`UPDATE ${table} SET status = 'processing', error = NULL, updated_at = now() WHERE id = $1`, [job.materialId]);
   try {
     const src = join(dir, `src${extname(job.sourceKey).toLowerCase()}`);
     await download(job.sourceKey, src);
@@ -111,14 +115,14 @@ export async function convert(job: ConversionJob) {
       }
     }
 
-    await db.query(`UPDATE materials SET status = 'ready', pages = $2, output_prefix = $3, error = NULL, updated_at = now() WHERE id = $1`, [
+    await db.query(`UPDATE ${table} SET status = 'ready', pages = $2, output_prefix = $3, error = NULL, updated_at = now() WHERE id = $1`, [
       job.materialId,
       pages,
       prefix,
     ]);
     return { pages };
   } catch (e) {
-    await db.query(`UPDATE materials SET status = 'failed', error = $2, updated_at = now() WHERE id = $1`, [
+    await db.query(`UPDATE ${table} SET status = 'failed', error = $2, updated_at = now() WHERE id = $1`, [
       job.materialId,
       (e as Error).message.slice(0, 1000),
     ]);
