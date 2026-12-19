@@ -4,7 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import { Group } from '../center/center.entities';
 import { LessonsService } from '../center/lessons.service';
 import { Actor } from '../common/actor';
-import { AssignProgramDto, ImportQuizzesDto, MethodologyLessonDto, ProgramDto, SkillDto, UpdateProgramDto } from './methodology.dto';
+import { AssignProgramDto, DetachGroupsDto, ImportQuizzesDto, MethodologyLessonDto, ProgramDto, SkillDto, UpdateProgramDto } from './methodology.dto';
 import { Material, MaterialStatus, MethodologyLesson, Program, QuizQuestion, Skill } from './methodology.entities';
 import { WEDO_QUIZZES } from './wedo-quizzes';
 import { cardToLesson, docxParagraphs, introText, parseLessonCards } from './docx-import';
@@ -282,6 +282,22 @@ export class ProgramsService {
       }
     });
     await this.audit.log(actor, 'program.assign', 'program', programId, dto);
+    return this.get(programId);
+  }
+
+  /** Admin takes groups off the program: they keep their lessons, the lessons lose their program numbers. */
+  async detach(programId: string, dto: DetachGroupsDto, actor: Actor) {
+    await this.get(programId);
+    const groups = await this.ds
+      .getRepository(Group)
+      .find({ where: { id: In(dto.groupIds), programId }, select: { id: true, name: true } });
+    await this.ds.transaction(async (m) => {
+      for (const g of groups) {
+        await m.update(Group, g.id, { programId: null });
+        await this.lessons.renumber(g.id, m);
+      }
+    });
+    if (groups.length) await this.audit.log(actor, 'program.detach', 'program', programId, { groupIds: groups.map((g) => g.id) });
     return this.get(programId);
   }
 
