@@ -1,0 +1,8 @@
+// «S7 Планшет»: kiosk home screen for the classroom tablets. Plain Java, no third-party libraries (builds offline).
+buildscript {
+    repositories { google(); jcenter() }
+    dependencies { classpath 'com.android.tools.build:gradle:8.9.1' }
+}
+allprojects {
+    repositories { google(); jcenter() }
+}

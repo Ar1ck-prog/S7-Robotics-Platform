@@ -200,6 +200,10 @@
     var fallback = 'https://play.google.com/store/apps/details?id=' + pkg + '&launch=true';
     return 'intent://launch?id=' + pkg + '#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
   }
+  /* Inside the «S7 Планшет» app (apps/tablet-android) the page gets window.S7Android: WeDo/SPIKE start directly,
+     no Play Market, and the app itself is already full screen. In ordinary Chrome nothing changes. */
+  var native = window.S7Android || null;
+  function openNative(pkg) { try { return !!(native && native.openApp(pkg)); } catch (e) { return false; } }
   function show(id) {
     for (var i = 0; i < SCREENS.length; i++) $(SCREENS[i]).className = $(SCREENS[i]).className.replace(/\s*hidden/g, '') + (SCREENS[i] === id ? '' : ' hidden');
     $('bar').className = id === 'pair' ? 'hidden' : '';
@@ -360,7 +364,10 @@
       $('appTitle').textContent = a.title;
       $('appBtn').style.background = a.color;
       $('appBtn').href = appLink(a.pkg);
-      return show('app');
+      $('app').querySelector('.hint').style.display = native ? 'none' : '';
+      show('app');
+      if (native) openNative(a.pkg); // the mentor pressed «open»: start it right away, the button stays for a second try
+      return;
     }
     if (s.type === 'material') {
       if (sameMaterial(prev, s) && session) { page = s.page; return drawPage(); } // the mentor flipped the page
@@ -477,7 +484,7 @@
      from WeDo/SPIKE) switches the whole page to full screen */
   function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
   function goFull() {
-    if (isFull()) return;
+    if (native || isFull()) return;
     var d = document.documentElement;
     var f = d.requestFullscreen || d.webkitRequestFullscreen || d.webkitRequestFullScreen;
     if (f) { try { var r = f.call(d); if (r && r['catch']) r['catch'](function () {}); } catch (e) { /* ignore */ } }
@@ -494,10 +501,15 @@
       if (me && (!current || me.screen.seq > current.seq)) apply(me.screen);
     });
   }, false);
+  $('appBtn').addEventListener('click', function (e) {
+    var a = current && current.type === 'app' && APPS[current.app];
+    if (native && a) { e.preventDefault(); openNative(a.pkg); }
+  }, false);
   $('full').onclick = function () { goFull(); wake(); };
-  function fsChange() { $('full').style.display = isFull() ? 'none' : ''; }
+  function fsChange() { $('full').style.display = native || isFull() ? 'none' : ''; }
   document.addEventListener('fullscreenchange', fsChange, false);
   document.addEventListener('webkitfullscreenchange', fsChange, false);
+  fsChange();
 
   applyLang();
   start();
