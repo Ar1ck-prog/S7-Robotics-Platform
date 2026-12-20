@@ -1,0 +1,2 @@
+rootProject.name = 's7-tablet'
+include ':app'
