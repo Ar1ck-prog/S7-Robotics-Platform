@@ -1,0 +1,169 @@
+<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Дозор · Наблюдение</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1300px;padding:3vw;background:#101c2b;color:#edf6ff;font:15px/1.55 system-ui}header,nav,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #354454;padding-bottom:16px}b{color:#72e4c2;letter-spacing:2px}h1{font-size:34px;margin-bottom:12px}nav,article,.row{padding:18px;background:#1a2a3d;border-radius:14px;margin-bottom:12px}button,select{color:white;background:#30465c;border:none;border-radius:8px;font:inherit;padding:9px 14px;cursor:pointer;max-width:100%}button:hover{background:#426685}.primary{background:#72e4c2;color:#091f25;font-weight:600}small,p{color:#b7c7da}#grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr));gap:16px}video,article canvas{width:100%;aspect-ratio:16/9;background:#07111c;border-radius:10px}#alarm:not(:empty){background:#bf2037;padding:20px;border-radius:12px;font-size:22px;font-weight:bold;position:sticky;top:0;z-index:1}.row span,footer span{flex:1}input{accent-color:#72e4c2}
+</style>
+<header><b>◉　ДОЗОР</b>Образовательный центр<button id=exitBtn>Выйти</button></header>
+<div id=alarm role=alert></div><h1>Видеонаблюдение</h1>
+<nav><button class=primary id=office>▶ Камера центра · IP</button><button class=primary id=hall>▶ Hall · V380 Pro</button><button id=v380>Выбрать окно вручную</button><select id=source></select><button id=grant>Разрешить доступ</button><button id=refresh>Обновить список</button><button class=primary id=add>＋ Подключить</button><button id=sound>Проверить звук</button></nav>
+<p id=hint>Для IP-камеры нажмите «Камера центра». Разрешение браузера нужно только для USB-камер. Если список пуст, разрешите доступ к камере для этого сайта в настройках браузера и macOS. Оставьте вкладку открытой и активной.</p>
+<p role=status id=guide>Откройте прямой эфир Hall в V380 Pro и нажмите «▶ Hall · V380 Pro». Не меняйте размер окна. Перед вводом пароля остановите показ.</p>
+<div id=grid></div>
+<nav><label><input id=enabled type=checkbox checked> Видеоанализ</label>Чувствительность <input type=range min=1 max=25 value=10 id=sensitivity><span id=threshold></span><small>VideoMAE · 3 последовательные оценки · пауза 45 с</small></nav>
+<h2>Журнал происшествий</h2><section id=log></section>
+<script>
+const $=id=>document.getElementById(id), cams=new Map(), media=navigator.mediaDevices
+async function api(path,body){
+ let r=await fetch('/'+path,body===undefined?{}:{method:'POST',body,headers:{'X-Watch':'1'}})
+ if(r.status===401)location.reload()
+ if(!r.ok)throw Error(r.status)
+ return r
+}
+$('exitBtn').onclick=async()=>{await api('logout','');location.reload()}
+let audio
+function enableAudio(){audio??=new AudioContext();audio.resume()}
+function beep(){if(!audio)return;for(let i=0;i<3;i++){let osc=audio.createOscillator(),g=audio.createGain();g.gain.value=.09;osc.frequency.value=740;osc.connect(g).connect(audio.destination);osc.start(audio.currentTime+i*.32);osc.stop(audio.currentTime+i*.32+.18)}}
+$('sound').onclick=()=>{enableAudio();beep()}
+async function scan(){
+ let old=$('source').value
+ $('source').replaceChildren(new Option('Выберите камеру',''))
+ for(let d of await media.enumerateDevices())if(d.kind==='videoinput'&&d.deviceId&&d.deviceId!=='default'&&d.label)$('source').add(new Option(d.label,d.deviceId))
+ $('source').value=old||''
+}
+$('grant').onclick=async()=>{
+ if(!confirm('Браузер может на мгновение включить камеру по умолчанию для получения списка. Кадры не анализируются. Продолжить?'))return
+ try{
+ let s=await media.getUserMedia({video:true,audio:false})
+ try{await scan()}finally{s.getTracks().forEach(t=>t.stop())}
+ }catch{$('hint').textContent='Проверьте разрешения камеры в браузере и macOS.'}
+}
+$('refresh').onclick=scan;media.ondevicechange=scan;scan()
+function reset(c){c.frames=[];c.run=crypto.randomUUID();c.ai.textContent=$('enabled').checked?'ИИ · ожидание кадров':'ИИ выключен'}
+function settings(){
+ $('threshold').textContent='Порог '+(100-$('sensitivity').value)+'%'
+ cams.forEach(reset)
+}
+$('sensitivity').oninput=$('enabled').onchange=settings;settings()
+async function receive(c){
+ if(c.closed)return
+ let delay=45
+ try{
+  let r=await fetch('/'+c.id+'?prev='+(c.stamp||''),{headers:{'X-Watch':'1'},signal:AbortSignal.timeout(4000)})
+  if(r.status===401){location.reload();return}
+  if(!r.ok)throw Error()
+  if(r.status===200){
+   let bitmap=await createImageBitmap(await r.blob())
+   c.video.getContext('2d').drawImage(bitmap,0,0);bitmap.close()
+   c.stamp=r.headers.get('X-Frame')
+  }else if(!c.stamp)delay=250
+ }catch{c.status.textContent='Ошибка подключения';delay=1000}
+ if(c.id==='hall'&&!c.stamp)c.status.textContent='Ожидание окна Hall · откройте эфир V380 Pro'
+ if(!c.closed)setTimeout(()=>receive(c),delay)
+}
+async function connect(c){
+ if(c.ip||c.shared)return
+ if(c.busy||c.closed||c.video.srcObject?.active)return
+ c.busy=true
+ try{
+ let s=await media.getUserMedia({audio:false,video:{deviceId:{exact:c.id},width:{ideal:1280},frameRate:{ideal:30}}})
+ if(c.closed){s.getTracks().forEach(t=>t.stop());return}
+ c.video.srcObject=s;await c.video.play();c.status.textContent='● В сети'
+ s.getVideoTracks()[0].onended=()=>{c.status.textContent='Обрыв · повтор подключения';reset(c)}
+ }catch(e){c.status.textContent=e.name==='NotAllowedError'?'Нет разрешения':'Нет сигнала · повтор через 5 с'}
+ finally{c.busy=false}
+}
+$('hall').onclick=()=>start('hall')
+$('office').onclick=()=>start('office')
+$('add').onclick=()=>start($('source').value)
+$('v380').onclick=async()=>{
+ const guide=$('guide')
+ if(cams.has('v380'))return
+ if(!media?.getDisplayMedia){guide.textContent='Для передачи окна откройте эту панель в Google Chrome.';return}
+ if(!confirm('В V380 Pro уже открыто видео второй камеры? Выберите только окно с видео. Пока показ включён, его содержимое будет доступно локальному анализу.'))return
+ let stream
+ try{
+  enableAudio()
+  stream=await media.getDisplayMedia({video:{displaySurface:'window',frameRate:{ideal:15}},audio:false,monitorTypeSurfaces:'exclude',selfBrowserSurface:'exclude',surfaceSwitching:'exclude'})
+  let t=stream.getVideoTracks()[0]
+  if(t.getSettings().displaySurface!=='window'||!t.label.toLowerCase().includes('v380')){
+   guide.textContent='Показ отменён. Нужно выбрать отдельное окно V380 Pro с видео.';return
+  }
+  start('v380',stream)
+  if(cams.get('v380')?.video.srcObject===stream){
+   stream=null;guide.textContent='Окно V380 Pro подключено. Остановите показ перед переходом в настройки или вводом пароля.'
+  }
+ }catch{guide.textContent='Окно не подключено. Проверьте разрешение записи экрана для Chrome в macOS.'}
+ finally{stream?.getTracks().forEach(t=>t.stop())}
+}
+function start(id,shared=null){
+ let ip=id==='office'||id==='hall';if(!id||cams.has(id))return
+ enableAudio()
+ let ids=JSON.parse(localStorage.ids||'[]');if(!ip&&!ids.includes(id)&&ids.length<62)ids.push(id);if(!ip&&!ids.includes(id))return;localStorage.ids=JSON.stringify(ids)
+ let n=id==='hall'?63:ip?64:ids.indexOf(id)+1,el=document.createElement('article')
+ el.innerHTML='<header><strong></strong><small>Подключение…</small></header><video autoplay muted playsinline></video><footer><span></span><button>Отключить</button></footer>'
+ if(ip)el.querySelector('video').outerHTML='<canvas width=1280 height=720></canvas>'
+ el.querySelector('strong').textContent='Камера '+n+' · '+(id==='hall'?'Hall · V380 Pro':ip?'Центр · IP':shared?'V380 Pro · окно':$('source').selectedOptions[0].text)
+ $('grid').append(el)
+ let c={id,n,ip,shared,video:el.querySelector('video,canvas'),status:el.querySelector('small'),ai:el.querySelector('span')}
+ if(id==='office'){
+  const pad=document.createElement('nav'),msg=document.createElement('small')
+  pad.setAttribute('aria-label','Управление камерой центра')
+  for(const [cmd,label,title] of [['left','←','Влево'],['up','↑','Вверх'],['stop','■','Стоп'],['down','↓','Вниз'],['right','→','Вправо'],['in','＋','Приблизить'],['out','−','Отдалить']]){
+   const b=document.createElement('button')
+   b.textContent=label;b.title=title;b.setAttribute('aria-label',title)
+   b.onclick=async()=>{
+    if(cmd!=='stop'&&(!c.last||Date.now()-c.last>1800)){msg.textContent='Дождитесь видео';return}
+    b.disabled=true
+    try{await api('ptz',cmd);msg.textContent='Команда принята · '+title}
+    catch{msg.textContent='Нет подтверждения. Проверьте положение камеры.'}
+    finally{b.disabled=false}
+   }
+   pad.append(b)
+  }
+  pad.append(msg);el.append(pad)
+ }else if(id==='hall'){
+  const note=document.createElement('small');note.textContent='Поворот камеры — в V380 Pro → ПТЗ';el.append(note)
+ }
+ cams.set(id,c);reset(c);if(ip)receive(c);else connect(c)
+ let canvas=document.createElement('canvas');canvas.width=canvas.height=224
+ let ctx=canvas.getContext('2d',{willReadFrequently:true})
+ let retry=setInterval(()=>connect(c),5000)
+ let timer=setInterval(async()=>{
+ let v=c.video
+ if(ip?(!c.stamp||c.prev===c.stamp):!v.srcObject?.active||v.readyState<2||v.srcObject.getVideoTracks()[0].muted||c.prev===v.currentTime){
+ if(c.last&&Date.now()-c.last>2500){if(ip)v.getContext('2d').clearRect(0,0,v.width,v.height);if(shared){el.querySelector("button").click();return}c.status.textContent='Нет кадров';reset(c);v.srcObject?.getTracks().forEach(t=>t.stop());c.last=0}
+ return}
+ c.prev=ip?c.stamp:v.currentTime;c.last=Date.now();c.status.textContent='● В сети'
+ if(!$('enabled').checked)return
+ ctx.drawImage(v,0,0,224,224)
+ let p=ctx.getImageData(0,0,224,224).data,a=new Uint8Array(224*224*3)
+ for(let i=0,j=0;i<p.length;i+=4){a[j++]=p[i];a[j++]=p[i+1];a[j++]=p[i+2]}
+ c.frames.push(a);if(c.frames.length>16)c.frames.shift()
+ if(c.frames.length<16||c.pending||Date.now()-c.sent<900)return
+ c.pending=true;c.sent=Date.now();let run=c.run
+ try{
+ let r=await (await api('clip/'+n+'?limit='+(100-$('sensitivity').value)+'&run='+run,new Blob(c.frames))).json()
+ if(r.fire){beep();events()}
+ if(run===c.run)c.ai.textContent='ИИ · '+r.device.toUpperCase()+' · оценка '+r.score+'%'
+ }catch{c.ai.textContent='Ошибка анализа'}finally{c.pending=false}
+ },125)
+ el.querySelector('button').onclick=()=>{c.closed=true;clearInterval(timer);clearInterval(retry);c.video.srcObject?.getTracks().forEach(t=>t.stop());cams.delete(id);el.remove();if(shared)$('guide').textContent='Показ остановлен. Для подключения снова выберите окно V380 Pro.'}
+ if(shared){
+  c.video.srcObject=shared
+  const stop=()=>el.querySelector('button').click()
+  shared.getVideoTracks()[0].onended=stop
+  c.video.play().catch(stop)
+ }
+
+}
+async function events(){
+ let rows=await (await api('events')).json(),pending=rows.filter(x=>!x.verdict)
+ $('alarm').textContent=pending.length?'Возможная драка · Камера '+pending[0].cam+' · Проверить событий: '+pending.length:''
+ $('log').textContent=rows.length?'':'Событий пока нет'
+ for(let x of rows){
+ let el=document.createElement('div');el.className='row'
+ let s=document.createElement('span');s.textContent='Камера '+x.cam+' · '+new Date(x.stamp).toLocaleString('ru')+' · '+x.score.toFixed(1)+'% '+x.tg+' '+x.verdict;el.append(s)
+ if(!x.verdict)for(let v of ['Подтверждено','Ложная тревога']){let b=document.createElement('button');b.textContent=v;b.onclick=async()=>{await api('review/'+x.id,v);events()};el.append(b)}
+ $('log').append(el)
+ }}
+events();setInterval(events,5000)
+</script></html>

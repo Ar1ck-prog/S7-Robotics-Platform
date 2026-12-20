@@ -1,0 +1,4 @@
+<!doctype html><html lang=ru><meta charset=utf-8><title>Дозор · Вход</title>
+<style>body{background:#101c2b;color:white;font:16px system-ui;display:grid;place-items:center;height:95vh}form{width:320px}input,button{padding:15px;border:0;border-radius:9px;width:100%;box-sizing:border-box;margin:8px 0;font:inherit}button{background:#73e4c2;cursor:pointer}</style>
+<form><small>ДОЗОР　/　ОБРАЗОВАТЕЛЬНЫЙ ЦЕНТР</small><h1>Вход администратора</h1><input type=password placeholder="Ключ доступа" required autocomplete=current-password><button>Открыть панель</button><output></output></form>
+<script>document.querySelector('form').onsubmit=async e=>{e.preventDefault();let r=await fetch('/login',{method:'POST',headers:{'X-Watch':1},body:document.querySelector('input').value});if(r.ok)location.reload();else document.querySelector('output').value='Проверьте ключ доступа'}</script></html>

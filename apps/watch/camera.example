@@ -1,0 +1,6 @@
+# Local shell assignments. Never commit the populated file.
+WATCH_RTSP=''
+WATCH_PTZ=''
+WATCH_PROFILE='PROFILE_000'
+TG_TOKEN=''
+TG_CHAT_ID=''
