@@ -12,7 +12,14 @@ import { numberLocale, tr } from '@/lib/i18n';
  * Protected methodology viewer.
  * Pages arrive as watermarked images through personal URLs that expire in ~60 s; the viewer silently renews them.
  * No download button, no context menu, no drag, not printable. The original file never reaches the browser.
+ * On tablets (touch screens) the viewer goes full screen by itself: on the first tap, or right away when it was
+ * opened by a tap (switching materials). Browsers allow full screen only from a tap, so a page load alone can't.
  */
+const isTouchScreen = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+
+type FsElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+type FsDocument = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => Promise<void> | void };
+const fsElement = () => document.fullscreenElement ?? (document as FsDocument).webkitFullscreenElement ?? null;
 export function ProtectedViewer({
   materialId,
   groupLessonId,
@@ -37,6 +44,9 @@ export function ProtectedViewer({
   });
   const [page, setPage] = React.useState(1);
   const [full, setFull] = React.useState(false);
+  // no Fullscreen API (iPhone Safari): the viewer covers the window instead
+  const [pseudo, setPseudo] = React.useState(false);
+  const touchScreen = React.useMemo(isTouchScreen, []);
   // bumps when a page failed and fresh links arrived, so the page is drawn again
   const [retry, setRetry] = React.useState(0);
   const failures = React.useRef(new Map<number, number>());
@@ -106,15 +116,53 @@ export function ProtectedViewer({
   }, [go]);
 
   React.useEffect(() => {
-    const onFs = () => setFull(document.fullscreenElement === rootRef.current);
+    const onFs = () => setFull(fsElement() === rootRef.current);
     document.addEventListener('fullscreenchange', onFs);
-    return () => document.removeEventListener('fullscreenchange', onFs);
+    document.addEventListener('webkitfullscreenchange', onFs);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFs);
+      document.removeEventListener('webkitfullscreenchange', onFs);
+    };
   }, []);
 
+  const entering = React.useRef(false);
+  const enterFull = React.useCallback(() => {
+    const el = rootRef.current as FsElement | null;
+    if (!el || fsElement() || entering.current) return;
+    const req = el.requestFullscreen ?? el.webkitRequestFullscreen;
+    if (!req) return setPseudo(true);
+    entering.current = true;
+    Promise.resolve(req.call(el))
+      .finally(() => (entering.current = false))
+      .then(() => {
+        // slides and LEGO instructions are landscape: turn the tablet's picture sideways where the browser allows it
+        const o = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+        if (touchScreen) void o?.lock?.('landscape').catch(() => undefined);
+      })
+      .catch(() => setPseudo(true));
+  }, [touchScreen]);
+
   const toggleFull = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void rootRef.current?.requestFullscreen?.();
+    if (pseudo) return setPseudo(false);
+    const d = document as FsDocument;
+    if (fsElement()) void (d.exitFullscreen ?? d.webkitExitFullscreen)?.call(d);
+    else enterFull();
   };
+
+  // opened by a tap on a tablet (a material tab): the tap still counts, so go full screen at once
+  React.useEffect(() => {
+    const ua = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+    if (touchScreen && ua?.isActive) enterFull();
+  }, [touchScreen, enterFull]);
+
+  React.useEffect(() => {
+    if (!pseudo) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPseudo(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [pseudo]);
+
+  const big = full || pseudo;
 
   // swipe on phones
   const touch = React.useRef<number | null>(null);
@@ -125,6 +173,10 @@ export function ProtectedViewer({
       tabIndex={0}
       onContextMenu={(e) => e.preventDefault()}
       onDragStart={(e) => e.preventDefault()}
+      onClickCapture={() => {
+        // tablets: the first tap on the material opens it full screen
+        if (touchScreen && !fsElement() && !pseudo) enterFull();
+      }}
       onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
       onTouchEnd={(e) => {
         if (touch.current === null) return;
@@ -134,12 +186,13 @@ export function ProtectedViewer({
       }}
       className={cn(
         'protected group/viewer relative flex flex-col overflow-hidden rounded-2xl bg-slate-950 text-white outline-none ring-brand-500 focus-visible:ring-2',
-        full && 'rounded-none',
+        big && 'rounded-none',
+        pseudo && 'fixed inset-0 z-[100]',
         className,
       )}
       aria-label={title ? tr('Методика: {0}', title) : tr('Методика')}
     >
-      <div className={cn('relative flex min-h-56 flex-1 items-center justify-center', full ? 'h-full' : 'aspect-video')}>
+      <div className={cn('relative flex min-h-56 flex-1 items-center justify-center', big ? 'h-full' : 'aspect-video')}>
         {session.isLoading ? (
           <Loader2 className="size-7 animate-spin text-white/60" />
         ) : session.isError ? (
@@ -234,10 +287,13 @@ export function ProtectedViewer({
             size="icon-sm"
             variant="ghost"
             className="text-white hover:bg-white/10 hover:text-white"
-            aria-label={full ? tr('Выйти из полноэкранного режима') : tr('Во весь экран')}
-            onClick={toggleFull}
+            aria-label={big ? tr('Выйти из полноэкранного режима') : tr('Во весь экран')}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleFull();
+            }}
           >
-            {full ? <Minimize2 /> : <Maximize2 />}
+            {big ? <Minimize2 /> : <Maximize2 />}
           </Button>
         </div>
       </div>
