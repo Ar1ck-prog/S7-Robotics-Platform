@@ -67,8 +67,9 @@ export const CLASS_APPS: Record<ClassApp, { title: string; pkg: string; color: s
 
 export const appIntent = (app: ClassApp) => {
   const { pkg } = CLASS_APPS[app];
-  const fallback = encodeURIComponent(`https://play.google.com/store/apps/details?id=${pkg}`);
-  return `intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${pkg};S.browser_fallback_url=${fallback};end`;
+  // Chrome only opens browsable activities from a page, so go through Google Play's «launch» handler (see tablet/index.html)
+  const fallback = encodeURIComponent(`https://play.google.com/store/apps/details?id=${pkg}&launch=true`);
+  return `intent://launch?id=${pkg}#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=${fallback};end`;
 };
 
 export const SPIKE_WEB_URL = 'https://spike.legoeducation.com/';

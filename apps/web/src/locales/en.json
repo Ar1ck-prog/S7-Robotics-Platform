@@ -2767,5 +2767,7 @@
  "Проверьте название и исполнителя каждой задачи": "Check the name and assignee of each task",
  "Укажите срок задачи события": "Set the due date for the event task",
  "Нельзя создать ментора с именем действующего администратора": "You cannot create a mentor with the name of an active administrator",
- "Задачи и события": "Tasks and events"
+ "Задачи и события": "Tasks and events",
+ "Язык фраз на планшетах:": "Phrase language on tablets:",
+ "SPIKE в браузере на Android-планшете не видит хаб («Не подключено») — для работы с роботом открывайте приложение SPIKE.": "SPIKE in the browser on an Android tablet cannot see the hub («Not connected») — open the SPIKE app to work with the robot."
 }
