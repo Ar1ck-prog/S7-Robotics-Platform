@@ -19,6 +19,7 @@ import {
   Tablet as TabletIcon,
   Trash2,
   Unplug,
+  Youtube,
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import * as React from 'react';
@@ -48,6 +49,7 @@ import { useDay } from '@/lib/classwork';
 import type { MethodologyState } from '@/lib/domain';
 import { time } from '@/lib/format';
 import { tr } from '@/lib/i18n';
+import { lessonLinks } from '@/lib/lessonLinks';
 import { useBranches } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -475,6 +477,7 @@ function MethodologyPanel({ busy, onShow }: PanelProps) {
 
   const state = m.data;
   const materials = state?.state === 'open' ? state.lesson.materials.filter((x) => x.status === 'ready') : [];
+  const links = state?.state === 'open' ? lessonLinks(state.lesson.equipment) : [];
   return (
     <div className="grid gap-3">
       <Field label={tr('Занятие')}>
@@ -496,13 +499,27 @@ function MethodologyPanel({ busy, onShow }: PanelProps) {
             ? tr('Методика к этому занятию ещё закрыта — откроется в {0}.', time(state.releaseAt))
             : tr('К этому занятию нет методики.')}
         </p>
-      ) : !materials.length ? (
+      ) : !materials.length && !links.length ? (
         <p className="text-sm text-fg-muted">{tr('В уроке «{0}» нет готовых материалов.', state.lesson.topic)}</p>
       ) : (
         <>
           <div className="text-sm text-fg-muted">
             {tr('Урок {0}', state.lesson.number)} · <span className="font-semibold text-fg">{state.lesson.topic}</span>
           </div>
+          {!!links.length && (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {links.map((x) => (
+                <ShowRow
+                  key={x.url}
+                  icon={x.youtube ? <Youtube /> : <Globe />}
+                  title={x.title}
+                  meta={x.youtube ? tr('YouTube: видео на весь экран планшета') : new URL(x.url).hostname.replace(/^www\./, '')}
+                  busy={busy}
+                  onShow={() => onShow({ type: 'link', url: x.url, title: x.title })}
+                />
+              ))}
+            </div>
+          )}
           <div className="grid gap-2 sm:grid-cols-2">
             {materials.map((x) => (
               <ShowRow
