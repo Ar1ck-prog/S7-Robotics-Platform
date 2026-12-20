@@ -647,7 +647,8 @@ function AppsPanel({ busy, onShow }: PanelProps) {
         </button>
       </div>
       <p className="text-xs text-fg-subtle">
-        {tr('Браузер не может сам запустить приложение. На планшетах появится большая кнопка — ребёнок нажимает её, и открывается SPIKE или WeDo.')}
+        {tr('Браузер не может сам запустить приложение. На планшетах появится большая кнопка — ребёнок нажимает её, и открывается SPIKE или WeDo.')}{' '}
+        {tr('SPIKE в браузере на Android-планшете не видит хаб («Не подключено») — для работы с роботом открывайте приложение SPIKE.')}
       </p>
       <div className="grid gap-2 sm:grid-cols-[1fr_200px_auto] sm:items-end">
         <Field label={tr('Своя ссылка')}>
@@ -667,16 +668,38 @@ function AppsPanel({ busy, onShow }: PanelProps) {
   );
 }
 
-const QUICK = [tr('Все смотрим на ментора 👀'), tr('Собираем модель по инструкции 🧱'), tr('Перерыв 5 минут ⏸'), tr('Убираем конструктор в коробку 📦')];
+/** Ready phrases in the language the children read: tablets of Kazakh groups get Kazakh text. */
+const QUICK: { kk: string; ru: string }[] = [
+  { kk: 'Бәрі менторға қараймыз 👀', ru: 'Все смотрим на ментора 👀' },
+  { kk: 'Нұсқаулық бойынша модель құрастырамыз 🧱', ru: 'Собираем модель по инструкции 🧱' },
+  { kk: 'Роботты бағдарламалаймыз 💻', ru: 'Программируем робота 💻' },
+  { kk: '5 минут үзіліс ⏸', ru: 'Перерыв 5 минут ⏸' },
+  { kk: 'Конструкторды қорапқа жинаймыз 📦', ru: 'Убираем конструктор в коробку 📦' },
+  { kk: 'Жарайсыңдар! 🎉', ru: 'Молодцы! 🎉' },
+];
+const QUICK_LANG_KEY = 's7.classroom.quickLang';
 
 function MessagePanel({ busy, onShow }: PanelProps) {
   const [text, setText] = React.useState('');
+  const [qlang, setQlang] = React.useState<'kk' | 'ru'>(() => (localStorage.getItem(QUICK_LANG_KEY) === 'ru' ? 'ru' : 'kk'));
+  const pick = (l: 'kk' | 'ru') => {
+    setQlang(l);
+    localStorage.setItem(QUICK_LANG_KEY, l);
+  };
   return (
     <div className="grid gap-3">
+      <div className="flex items-center gap-2 text-xs text-fg-muted">
+        {tr('Язык фраз на планшетах:')}
+        {(['kk', 'ru'] as const).map((l) => (
+          <Button key={l} size="sm" variant={qlang === l ? 'primary' : 'ghost'} onClick={() => pick(l)}>
+            {l === 'kk' ? 'Қазақша' : 'Русский'}
+          </Button>
+        ))}
+      </div>
       <div className="flex flex-wrap gap-2">
         {QUICK.map((q) => (
-          <Button key={q} size="sm" variant="soft" disabled={busy} onClick={() => onShow({ type: 'message', text: q })}>
-            {q}
+          <Button key={q.ru} size="sm" variant="soft" disabled={busy} onClick={() => onShow({ type: 'message', text: q[qlang] })}>
+            {q[qlang]}
           </Button>
         ))}
       </div>

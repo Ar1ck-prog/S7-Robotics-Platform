@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="kk">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -65,18 +65,24 @@
   .dot.off { background: #fbbf24; }
   #full { float: right; border: 0; background: rgba(255,255,255,.12); color: #fff; border-radius: 6px; font-size: 12px; padding: 4px 10px; margin-top: 6px; }
   #brand { float: right; margin-right: 12px; }
+  .langs { position: absolute; top: 14px; right: 14px; }
+  .lang { border: 0; border-radius: 10px; background: rgba(255,255,255,.12); color: #fff; font-size: 15px; font-weight: 800; padding: 8px 14px; margin-left: 6px; }
+  .lang.on { background: #0ea5e9; }
+  #bar .lang { float: right; font-size: 12px; padding: 4px 10px; margin: 6px 0 0 6px; border-radius: 6px; }
+  .hint { font-size: 18px; margin-top: 14px; max-width: 520px; }
 </style>
 </head>
 <body>
 
 <!-- 1. pairing -->
 <div id="pair" class="screen center bg hidden" style="bottom:0">
-  <div class="kicker">S7 Robotics · Класс</div>
-  <h1>Подключение планшета</h1>
-  <div class="muted">Введите 6-значный код, который показал администратор</div>
+  <div class="langs" id="langs1"></div>
+  <div class="kicker" data-t="brand">S7 Robotics · Класс</div>
+  <h1 data-t="pairTitle">Подключение планшета</h1>
+  <div class="muted" data-t="pairHint">Введите 6-значный код, который показал администратор</div>
   <div class="cells" id="cells"></div>
   <div class="pad" id="pad"></div>
-  <button class="btn" id="pairBtn" disabled>Подключить</button>
+  <button class="btn" id="pairBtn" disabled data-t="pairBtn">Подключить</button>
   <div class="error" id="pairErr"></div>
 </div>
 
@@ -85,18 +91,19 @@
 <div id="idle" class="screen center bg hidden">
   <img src="/logo.svg" alt="" width="110" onerror="this.style.display='none'">
   <div class="name" id="idleName"></div>
-  <div class="muted" style="font-size:20px;margin-top:8px">Ждём ментора…</div>
+  <div class="muted" style="font-size:20px;margin-top:8px" data-t="waiting">Ждём ментора…</div>
 </div>
 <div id="message" class="screen center msg hidden"><div class="big" id="msgText"></div></div>
 <div id="link" class="screen center bg hidden">
-  <div class="muted">Ментор открыл ссылку</div>
+  <div class="muted" data-t="linkOpened">Ментор открыл ссылку</div>
   <div class="big" id="linkTitle" style="font-size:36px;margin-top:10px"></div>
-  <a class="btn" id="linkBtn" target="_blank" rel="noopener noreferrer" style="font-size:26px;padding:20px 56px;margin-top:28px">Открыть ↗</a>
+  <a class="btn" id="linkBtn" target="_blank" rel="noopener noreferrer" style="font-size:26px;padding:20px 56px;margin-top:28px" data-t="open">Открыть ↗</a>
 </div>
 <div id="app" class="screen center bg hidden">
-  <div class="muted">Открываем приложение</div>
-  <a class="app" id="appBtn"><span id="appTitle"></span><small>нажми</small></a>
-  <div style="font-size:24px;font-weight:700">Нажми на кнопку 👆</div>
+  <div class="muted" data-t="appOpening">Открываем приложение</div>
+  <a class="app" id="appBtn"><span id="appTitle"></span><small data-t="tap">нажми</small></a>
+  <div style="font-size:24px;font-weight:700" data-t="tapButton">Нажми на кнопку 👆</div>
+  <div class="muted hint" data-t="playHint">Если откроется Play Market — нажми там «Открыть»</div>
 </div>
 <div id="view" class="screen hidden">
   <canvas id="canvas"></canvas>
@@ -113,9 +120,10 @@
 </div>
 
 <div id="bar" class="hidden">
-  <b id="barName"></b><span id="barState"><span class="dot off"></span>подключаемся…</span>
-  <button id="full">⤢ Во весь экран</button>
-  <span id="brand">S7 Robotics · Класс</span>
+  <b id="barName"></b><span id="barState"><span class="dot off"></span>…</span>
+  <span id="langs2"></span>
+  <button id="full" data-t="full">⤢ Во весь экран</button>
+  <span id="brand" data-t="brand">S7 Robotics · Класс</span>
 </div>
 
 <script src="socket.io.min.js"></script>
@@ -129,7 +137,58 @@
   };
   var SCREENS = ['pair', 'loading', 'idle', 'message', 'link', 'app', 'view', 'vid'];
 
+  /* ───── language: Қазақша (default) / Русский, remembered on this tablet ───── */
+  var TEXT = {
+    kk: { brand: 'S7 Robotics · Сынып', pairTitle: 'Планшетті қосу', pairHint: 'Әкімші көрсеткен 6 таңбалы кодты енгізіңіз', pairBtn: 'Қосу',
+      waiting: 'Менторды күтеміз…', linkOpened: 'Ментор сілтеме ашты', open: 'Ашу ↗', appOpening: 'Қосымшаны ашамыз', tap: 'бас',
+      tapButton: 'Батырманы бас 👆', playHint: 'Play Market ашылса, онда «Ашу» батырмасын бас', full: '⤢ Толық экран',
+      connecting: 'қосылып жатыр…', online: 'байланыста', offline: 'байланыс жоқ, қайта қосыламыз…', serverError: 'Сервер қатесі',
+      noServer: 'Сервермен байланыс жоқ', retry: ' — қайталаймыз…', noPages: 'Беттер жоқ' },
+    ru: { brand: 'S7 Robotics · Класс', pairTitle: 'Подключение планшета', pairHint: 'Введите 6-значный код, который показал администратор', pairBtn: 'Подключить',
+      waiting: 'Ждём ментора…', linkOpened: 'Ментор открыл ссылку', open: 'Открыть ↗', appOpening: 'Открываем приложение', tap: 'нажми',
+      tapButton: 'Нажми на кнопку 👆', playHint: 'Если откроется Play Market — нажми там «Открыть»', full: '⤢ Во весь экран',
+      connecting: 'подключаемся…', online: 'на связи', offline: 'нет связи, переподключаемся…', serverError: 'Ошибка сервера',
+      noServer: 'Нет связи с сервером', retry: ' — повторяем…', noPages: 'Нет страниц' }
+  };
+  var LANG_KEY = 's7.tablet.lang';
+  var lang = 'kk';
+  try { if (localStorage.getItem(LANG_KEY) === 'ru') lang = 'ru'; } catch (e) { /* private mode */ }
+  var online = false;
+  function t(k) { return TEXT[lang][k] || TEXT.ru[k] || k; }
+  function drawLangs() {
+    var ids = ['langs1', 'langs2'];
+    for (var i = 0; i < ids.length; i++) {
+      $(ids[i]).innerHTML = '<button class="lang' + (lang === 'ru' ? ' on' : '') + '" data-l="ru">РУС</button>' +
+        '<button class="lang' + (lang === 'kk' ? ' on' : '') + '" data-l="kk">ҚАЗ</button>';
+      var bs = $(ids[i]).getElementsByTagName('button');
+      for (var j = 0; j < bs.length; j++) bs[j].onclick = function () { setLang(this.getAttribute('data-l')); };
+    }
+  }
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.title = t('brand');
+    var els = document.querySelectorAll('[data-t]');
+    for (var i = 0; i < els.length; i++) els[i].textContent = t(els[i].getAttribute('data-t'));
+    drawLangs();
+    if ($('barState')) setOnline(online);
+  }
+  function setLang(l) {
+    lang = l === 'ru' ? 'ru' : 'kk';
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) { /* private mode */ }
+    applyLang();
+  }
+
   function $(id) { return document.getElementById(id); }
+  /*
+   * Chrome adds CATEGORY_BROWSABLE to every intent: link, so an app's ordinary launcher screen can't be opened from a
+   * web page — that's why the old link always fell through to the Play Market page. Google Play itself is browsable
+   * and has a «launch» handler that starts an installed app directly; if even that fails, the fallback is the Play
+   * page with launch=true, where the child taps «Open».
+   */
+  function appLink(pkg) {
+    var fallback = 'https://play.google.com/store/apps/details?id=' + pkg + '&launch=true';
+    return 'intent://launch?id=' + pkg + '#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
+  }
   function show(id) {
     for (var i = 0; i < SCREENS.length; i++) $(SCREENS[i]).className = $(SCREENS[i]).className.replace(/\s*hidden/g, '') + (SCREENS[i] === id ? '' : ' hidden');
     $('bar').className = id === 'pair' ? 'hidden' : '';
@@ -150,7 +209,7 @@
       if (x.status >= 200 && x.status < 300) return cb(null, data);
       var m = data && data.message;
       if (m && m.join) m = m.join('\n');
-      cb({ status: x.status, message: m || (x.status ? 'Ошибка сервера' : 'Нет связи с сервером') });
+      cb({ status: x.status, message: m || (x.status ? t('serverError') : t('noServer')) });
     };
     x.send(body ? JSON.stringify(body) : null);
   }
@@ -203,7 +262,8 @@
   var imgSeq = 0;
 
   function setOnline(on) {
-    $('barState').innerHTML = on ? '<span class="dot"></span>на связи' : '<span class="dot off"></span>нет связи, переподключаемся…';
+    online = on;
+    $('barState').innerHTML = on ? '<span class="dot"></span>' + t('online') : '<span class="dot off"></span>' + (socket ? t('offline') : t('connecting'));
   }
   function setName(n) {
     name = n || '';
@@ -274,8 +334,7 @@
       if (!a) return show('idle');
       $('appTitle').textContent = a.title;
       $('appBtn').style.background = a.color;
-      $('appBtn').href = 'intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=' + a.pkg +
-        ';S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=' + a.pkg) + ';end';
+      $('appBtn').href = appLink(a.pkg);
       return show('app');
     }
     if (s.type === 'material') {
@@ -302,7 +361,7 @@
       if (err) {
         if (err.status === 401) return unpaired();
         if (err.status === 403) return; // the mentor switched; the new screen is on its way
-        viewMessage(err.message + ' — повторяем…');
+        viewMessage(err.message + t('retry'));
         renewTimer = setTimeout(loadSession, 5000);
         return;
       }
@@ -334,7 +393,7 @@
     $('prev').disabled = page <= 1;
     $('next').disabled = page >= pages;
     var url = session.urls[page - 1];
-    if (!url) return viewMessage('Нет страниц');
+    if (!url) return viewMessage(t('noPages'));
     var my = ++imgSeq;
     var img = new Image();
     img.onload = function () {
@@ -409,6 +468,7 @@
   document.addEventListener('fullscreenchange', fsChange, false);
   document.addEventListener('webkitfullscreenchange', fsChange, false);
 
+  applyLang();
   start();
 })();
 </script>

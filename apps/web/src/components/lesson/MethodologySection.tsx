@@ -9,6 +9,24 @@ import { relativeDay, time } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 
+/** Plain text with http(s) links made clickable (build videos and LEGO instructions in «Оборудование»). */
+function Linkify({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s)]+)/g);
+  return (
+    <>
+      {parts.map((p, i) =>
+        i % 2 ? (
+          <a key={i} href={p} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary underline underline-offset-2">
+            {p.replace(/^https?:\/\/(www\.)?/, '').slice(0, 48)}
+          </a>
+        ) : (
+          <React.Fragment key={i}>{p}</React.Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
 /** Goals, skills, timed plan, equipment and the protected slides of today's program lesson. */
 export function MethodologySection({ state, lessonId }: { state: MethodologyState; lessonId: string }) {
   if (state.state !== 'open') return <ClosedState state={state} />;
@@ -45,7 +63,9 @@ export function MethodologySection({ state, lessonId }: { state: MethodologyStat
         {l.plan.length > 0 && <Plan plan={l.plan} />}
         {l.equipment && (
           <Block icon={<Wrench />} title={tr('Оборудование')}>
-            <p className="whitespace-pre-line">{l.equipment}</p>
+            <p className="whitespace-pre-line break-words">
+              <Linkify text={l.equipment} />
+            </p>
           </Block>
         )}
         {l.homework && (
