@@ -85,6 +85,14 @@ export const useDay = (date?: string) =>
     refetchInterval: 60_000,
   });
 
+/** Mentor's «lesson of the week»: programs that open a new lesson every Saturday morning. */
+export const useWeek = () =>
+  useQuery({
+    queryKey: ['classwork-week'],
+    queryFn: () => api<{ lessons: DayLesson[] }>('/classwork/week'),
+    refetchInterval: 300_000,
+  });
+
 export const useWorkspace = (lessonId?: string) =>
   useQuery({
     queryKey: ['workspace', lessonId],

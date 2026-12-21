@@ -30,6 +30,12 @@ export class ClassworkController {
     return this.classwork.day(a, q.date);
   }
 
+  /** Mentor: the current lesson of programs that open a new one every Saturday. */
+  @Get('classwork/week')
+  week(@CurrentUser() a: Actor) {
+    return this.classwork.week(a);
+  }
+
   /** Everything for the lesson screen in one request. */
   @Get('lessons/:id/workspace')
   workspace(@Param('id', uuid) id: string, @CurrentUser() a: Actor) {

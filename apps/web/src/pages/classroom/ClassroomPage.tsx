@@ -45,7 +45,7 @@ import {
   useClassroomLive,
   useTablets,
 } from '@/lib/classroom';
-import { useDay } from '@/lib/classwork';
+import { useDay, useWeek } from '@/lib/classwork';
 import type { MethodologyState } from '@/lib/domain';
 import { time } from '@/lib/format';
 import { tr } from '@/lib/i18n';
@@ -447,21 +447,23 @@ function NowShowing({ screen, busy, onShow }: { screen: TabletScreen; busy: bool
 
 type PanelProps = { busy: boolean; onShow: (c: ShowCommand, quiet?: boolean) => void };
 
-/** Today's lessons → the program lesson's materials (same access rules as the lesson page). */
+/** Today's lessons and the lesson of the week → the program lesson's materials (same access rules as the lesson page). */
 function MethodologyPanel({ busy, onShow }: PanelProps) {
   const day = useDay();
-  const lessons = (day.data?.lessons ?? []).filter((l) => l.status !== 'cancelled');
+  const week = useWeek();
+  const today = (day.data?.lessons ?? []).filter((l) => l.status !== 'cancelled');
+  const lessons = [...today, ...(week.data?.lessons ?? []).filter((w) => !today.some((l) => l.id === w.id))];
   const [lessonId, setLessonId] = React.useState('');
   React.useEffect(() => {
-    if (lessonId || !lessons.length) return;
+    if (lessonId || day.isLoading || !lessons.length) return;
     // the lesson running now, else the next one, else the first of the day
     const now = Date.now();
     const pick =
       lessons.find((l) => new Date(l.startsAt).getTime() - 15 * 60_000 <= now && new Date(l.endsAt).getTime() >= now) ??
-      lessons.find((l) => new Date(l.startsAt).getTime() > now) ??
+      today.find((l) => new Date(l.startsAt).getTime() > now) ??
       lessons[0];
     setLessonId(pick.id);
-  }, [lessons, lessonId]);
+  }, [lessons, today, lessonId, day.isLoading]);
 
   const m = useQuery({
     queryKey: ['classroom-methodology', lessonId],
@@ -469,7 +471,7 @@ function MethodologyPanel({ busy, onShow }: PanelProps) {
     enabled: !!lessonId,
   });
 
-  if (day.isLoading) return <Loader2 className="mx-auto size-6 animate-spin text-fg-subtle" />;
+  if (day.isLoading || week.isLoading) return <Loader2 className="mx-auto size-6 animate-spin text-fg-subtle" />;
   if (!lessons.length)
     return (
       <EmptyState compact icon={<BookOpen />} title={tr('Сегодня занятий нет')} description={tr('Покажите файл из «Мои файлы» или откройте приложение.')} />
@@ -484,7 +486,7 @@ function MethodologyPanel({ busy, onShow }: PanelProps) {
         <NativeSelect value={lessonId} onChange={(e) => setLessonId(e.target.value)}>
           {lessons.map((l) => (
             <option key={l.id} value={l.id}>
-              {time(l.startsAt)} · {l.groupName} · {l.courseName}
+              {today.includes(l) ? `${time(l.startsAt)} · ${l.groupName} · ${l.courseName}` : `${tr('Методика недели')} · ${l.groupName} · ${tr('Урок {0}', l.programNumber ?? '')}`}
             </option>
           ))}
         </NativeSelect>

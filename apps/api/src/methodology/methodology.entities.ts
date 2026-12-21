@@ -23,6 +23,10 @@ export class Program extends AppBaseEntity {
   @Column({ type: 'boolean', default: true })
   isActive: boolean;
 
+  /** One lesson a week: the next one opens every Saturday morning (see release.ts). */
+  @Column({ type: 'boolean', default: false })
+  weeklyRelease: boolean;
+
   @OneToMany(() => MethodologyLesson, (l) => l.program)
   lessons: MethodologyLesson[];
 }

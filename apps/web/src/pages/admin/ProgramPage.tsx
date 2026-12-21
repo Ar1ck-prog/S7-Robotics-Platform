@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { AiProgramOutline } from '@/components/ai/AiProgramOutline';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, PageHeader, StatTile } from '@/components/ui/data';
-import { Checkbox, Field, Input, Label, NativeSelect, SearchInput } from '@/components/ui/form';
+import { Checkbox, Field, Input, Label, NativeSelect, SearchInput, Switch } from '@/components/ui/form';
 import { ConfirmDialog, Dialog, DialogContent } from '@/components/ui/overlay';
 import { Badge, Card, Progress, Skeleton } from '@/components/ui/surface';
 import { api, uploadWithProgress } from '@/lib/api';
@@ -47,6 +47,11 @@ export default function ProgramPage() {
   });
   const [moveTo, setMoveTo] = React.useState('');
   const programs = usePrograms();
+  const weekly = useMutation({
+    mutationFn: (weeklyRelease: boolean) => api(`/programs/${programId}`, { method: 'PATCH', body: { weeklyRelease } }),
+    onSuccess: () => q.refetch(),
+    onError: (e) => toast.error((e as Error).message),
+  });
   const remove = useMutation({
     mutationFn: () =>
       api(
@@ -141,6 +146,16 @@ export default function ProgramPage() {
           tone={p.groups.length ? 'brand' : 'warning'}
         />
       </div>
+
+      <Card className="mb-5 flex items-center gap-4 p-4">
+        <label htmlFor="weekly-release" className="min-w-0 flex-1 cursor-pointer">
+          <span className="block font-bold">{tr('Один урок в неделю')}</span>
+          <span className="block text-sm text-fg-subtle">
+            {tr('Следующий урок открывается ментору в субботу в 8:00 и доступен всю неделю. Выключено — методика открывается перед занятием.')}
+          </span>
+        </label>
+        <Switch id="weekly-release" checked={weekly.isPending ? weekly.variables : p.weeklyRelease} disabled={weekly.isPending} onCheckedChange={(v) => weekly.mutate(v)} />
+      </Card>
 
       <button
         type="button"

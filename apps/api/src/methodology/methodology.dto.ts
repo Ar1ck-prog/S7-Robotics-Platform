@@ -8,6 +8,7 @@ export class ProgramDto {
   @ApiPropertyOptional() @IsOptional() @IsString() description?: string | null;
   @ApiPropertyOptional({ description: 'Сразу создать уроки 1..N с пустыми темами' }) @IsOptional() @IsInt() @Min(0) @Max(400) lessonsCount?: number;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
+  @ApiPropertyOptional({ description: 'Один урок в неделю: следующий открывается в субботу утром' }) @IsOptional() @IsBoolean() weeklyRelease?: boolean;
 }
 export class UpdateProgramDto extends PartialType(ProgramDto) {}
 
