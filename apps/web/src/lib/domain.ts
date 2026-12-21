@@ -252,6 +252,7 @@ export interface ProgramSummary {
   courseId: string | null;
   course: Course | null;
   isActive: boolean;
+  weeklyRelease: boolean;
   lessonsCount: number;
   lessonsWithMaterials: number;
   materialsCount: number;

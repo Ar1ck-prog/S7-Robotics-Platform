@@ -2770,5 +2770,10 @@
  "Задачи и события": "Tasks and events",
  "Язык фраз на планшетах:": "Phrase language on tablets:",
  "SPIKE в браузере на Android-планшете не видит хаб («Не подключено») — для работы с роботом открывайте приложение SPIKE.": "SPIKE in the browser on an Android tablet cannot see the hub («Not connected») — open the SPIKE app to work with the robot.",
- "YouTube: видео на весь экран планшета": "YouTube: full-screen video on the tablets"
+ "YouTube: видео на весь экран планшета": "YouTube: full-screen video on the tablets",
+ "Методика недели": "Lesson of the week",
+ "Следующий урок открывается в субботу в 8:00": "The next lesson opens on Saturday at 8:00",
+ "Открыть методику": "Open methodology",
+ "Один урок в неделю": "One lesson a week",
+ "Следующий урок открывается ментору в субботу в 8:00 и доступен всю неделю. Выключено — методика открывается перед занятием.": "The next lesson opens for the mentor on Saturday at 8:00 and stays available all week. When off, the methodology opens shortly before the session."
 }

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState } from '@/components/ui/data';
 import { Badge, Card, Skeleton } from '@/components/ui/surface';
 import { useUser } from '@/lib/auth';
-import { type DayLesson, useAttendanceSync, useDay } from '@/lib/classwork';
+import { type DayLesson, useAttendanceSync, useDay, useWeek } from '@/lib/classwork';
 import { date, plural, relativeDay, time } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
@@ -25,10 +25,12 @@ export default function TodayPage() {
   const trials=useTrialDays();
   const hasTrial=trials.data?.some(t=>dayKz(Date.parse(t.startsAt))===dayKz());
   const next = useDay(tomorrow());
+  const week = useWeek();
   useAttendanceSync(); // sends marks left offline
   const lessons = day.data?.lessons ?? [];
   const now = Date.now();
   const active = lessons.filter((l) => l.status !== 'cancelled');
+  const weekly = (week.data?.lessons ?? []).filter((w) => !lessons.some((l) => l.id === w.id));
   const current = active.find((l) => new Date(l.endsAt).getTime() > now);
 
   return (
@@ -45,6 +47,13 @@ export default function TodayPage() {
         )}
       </div>
 
+      {weekly.length > 0 && (
+        <section className="mb-6 grid gap-3">
+          {weekly.map((l) => (
+            <WeekCard key={l.id} l={l} />
+          ))}
+        </section>
+      )}
       <TrialList rows={trials.data} failed={trials.isError} retry={trials.refetch}/>
       {day.isLoading ? (
         <div className="grid gap-3">
@@ -88,6 +97,31 @@ export default function TodayPage() {
         </section>
       )}
     </div>
+  );
+}
+
+/** The lesson open this week: reachable on any day, not only on the day of the session. */
+function WeekCard({ l }: { l: DayLesson }) {
+  return (
+    <Link
+      to={`/mentor/lesson/${l.id}#methodology`}
+      className="group block rounded-2xl bg-brand-950 p-5 text-white shadow-pop transition-transform active:scale-[0.99] sm:p-6"
+    >
+      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-brand-200">
+        <BookOpen className="size-4" /> {tr('Методика недели')}
+      </div>
+      <h2 className="mt-2 text-2xl font-extrabold tracking-tight">
+        {tr('Урок {0}', l.programNumber ?? '')}
+        {l.topic && ` · ${l.topic}`}
+      </h2>
+      <p className="mt-0.5 text-[15px] text-brand-100/80">{l.groupName}</p>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-[13px] text-brand-100/70">{tr('Следующий урок открывается в субботу в 8:00')}</span>
+        <span className="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-brand-950 transition-transform group-hover:translate-x-0.5">
+          {tr('Открыть методику')} <ArrowRight className="size-4" />
+        </span>
+      </div>
+    </Link>
   );
 }
 

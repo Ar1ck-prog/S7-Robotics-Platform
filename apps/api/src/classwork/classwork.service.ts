@@ -12,6 +12,7 @@ import { Actor } from '../common/actor';
 import { loadEnv } from '../config/env';
 import { Skill } from '../methodology/methodology.entities';
 import { MethodologyAccessService } from '../methodology/methodology-access.service';
+import { RELEASE_COLUMNS, releaseOfRow, type ReleaseRow } from '../methodology/release';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
 import { StorageService } from '../storage/storage.service';
@@ -64,9 +65,32 @@ export class ClassworkService {
   async day(actor: Actor, date?: string) {
     const day = date ?? almatyDate(new Date());
     const params: unknown[] = [day];
-    let mentorFilter = '';
-    if (actor.role === Role.MENTOR) mentorFilter = `AND COALESCE(l.mentor_id, g.mentor_id) = $${params.push(actor.id)}`;
-    const rows: Record<string, unknown>[] = await this.ds.query(
+    let where = `(l.starts_at AT TIME ZONE '${ALMATY}')::date = $1::date`;
+    if (actor.role === Role.MENTOR) where += ` AND COALESCE(l.mentor_id, g.mentor_id) = $${params.push(actor.id)}`;
+    return { date: day, lessons: await this.lessonCards(actor, where, params) };
+  }
+
+  /**
+   * «Lesson of the week» for programs that open a new lesson every Saturday: for each group of the mentor, the
+   * session whose methodology opened last. It stays here all week (and over holidays), not only on the lesson day.
+   */
+  async week(actor: Actor) {
+    if (actor.role !== Role.MENTOR) return { lessons: [] };
+    const cards = await this.lessonCards(
+      actor,
+      `COALESCE(l.mentor_id, g.mentor_id) = $1 AND l.status <> 'cancelled' AND l.program_number IS NOT NULL
+         AND g.deleted_at IS NULL AND g.status <> 'archived' AND l.starts_at > now() - interval '14 days'
+         AND EXISTS (SELECT 1 FROM programs wp WHERE wp.id = g.program_id AND wp.weekly_release)`,
+      [actor.id],
+    );
+    const latest = new Map<string, (typeof cards)[number]>();
+    for (const c of cards) if (new Date(c.methodologyAt).getTime() <= Date.now()) latest.set(c.groupId, c);
+    return { lessons: [...latest.values()] };
+  }
+
+  /** Lesson cards for the mentor's lists, ordered by start. */
+  private async lessonCards(actor: Actor, where: string, params: unknown[]) {
+    const rows: (ReleaseRow & { groupId: string; mentorId: string | null; groupMentorId: string | null; topic: string | null; topicHidden: boolean | null })[] = await this.ds.query(
       `SELECT l.id, l.starts_at AS "startsAt", l.ends_at AS "endsAt", l.status, l.program_number AS "programNumber", l.room,
               l.feedback_sent_at AS "feedbackSentAt", l.mentor_id AS "mentorId",
               g.id AS "groupId", g.name AS "groupName", g.mentor_id AS "groupMentorId", g.program_id AS "programId",
@@ -74,29 +98,28 @@ export class ClassworkService {
               m.full_name AS "mentorName",
               ml.topic AS "topic", ml.is_hidden AS "topicHidden",
               (SELECT count(*)::int FROM group_enrollments e
-                 WHERE e.group_id = g.id AND e.deleted_at IS NULL AND e.start_date <= $1::date AND (e.end_date IS NULL OR e.end_date >= $1::date)) AS "studentsCount",
+                 WHERE e.group_id = g.id AND e.deleted_at IS NULL AND e.start_date <= (l.starts_at AT TIME ZONE '${ALMATY}')::date
+                   AND (e.end_date IS NULL OR e.end_date >= (l.starts_at AT TIME ZONE '${ALMATY}')::date)) AS "studentsCount",
               (SELECT count(*)::int FROM attendance a WHERE a.lesson_id = l.id) AS "markedCount",
-              (SELECT count(*)::int FROM attendance a WHERE a.lesson_id = l.id AND a.status IN ('present','late')) AS "presentCount"
+              (SELECT count(*)::int FROM attendance a WHERE a.lesson_id = l.id AND a.status IN ('present','late')) AS "presentCount",
+              ${RELEASE_COLUMNS}
          FROM lessons l
          JOIN groups g ON g.id = l.group_id
          JOIN courses c ON c.id = g.course_id
          LEFT JOIN branches b ON b.id = g.branch_id
          LEFT JOIN users m ON m.id = COALESCE(l.mentor_id, g.mentor_id)
          LEFT JOIN methodology_lessons ml ON ml.program_id = g.program_id AND ml.number = l.program_number AND ml.deleted_at IS NULL
-        WHERE l.deleted_at IS NULL AND (l.starts_at AT TIME ZONE '${ALMATY}')::date = $1::date ${mentorFilter}
+        WHERE l.deleted_at IS NULL AND ${where}
         ORDER BY l.starts_at`,
       params,
     );
     const hours = await this.settings.get('methodology.releaseHoursBefore');
-    return {
-      date: day,
-      lessons: rows.map((r) => ({
-        ...r,
-        substitution: !!r.mentorId && r.mentorId !== r.groupMentorId,
-        topic: r.topicHidden && !isAdminRole(actor.role) ? null : r.topic,
-        methodologyAt: new Date(new Date(r.startsAt as string).getTime() - hours * 3600_000).toISOString(),
-      })),
-    };
+    return rows.map(({ prevStartsAt, ...r }) => ({
+      ...r,
+      substitution: !!r.mentorId && r.mentorId !== r.groupMentorId,
+      topic: r.topicHidden && !isAdminRole(actor.role) ? null : r.topic,
+      methodologyAt: releaseOfRow({ startsAt: r.startsAt, weeklyRelease: r.weeklyRelease, prevStartsAt }, hours).toISOString(),
+    }));
   }
 
   // ---------- lesson workspace ----------

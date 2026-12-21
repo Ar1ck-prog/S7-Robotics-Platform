@@ -83,6 +83,12 @@ function Lesson({ lessonId, base }: { lessonId: string; base: string }) {
     return () => obs.disconnect();
   }, [ws.data]);
 
+  // «Методика недели» opens the lesson right at the methodology
+  const loaded = !!ws.data;
+  React.useEffect(() => {
+    if (loaded && window.location.hash === '#methodology') document.getElementById('methodology')?.scrollIntoView();
+  }, [loaded]);
+
   if (ws.isLoading) return <LessonSkeleton />;
   if (ws.isError || !ws.data) return <ErrorState error={ws.error} onRetry={() => ws.refetch()} />;
   const { lesson, group, nav } = ws.data;

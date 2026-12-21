@@ -13,6 +13,7 @@ import { SettingsService } from '../settings/settings.service';
 import { Role } from '../users/user.entity';
 import { Material, MaterialStatus, MaterialView, MethodologyLesson, Program, Skill } from './methodology.entities';
 import { publicMaterial } from './programs.service';
+import { RELEASE_COLUMNS, releaseOfRow, type ReleaseRow } from './release';
 import { isAdminRole } from '../users/user.entity';
 
 export type MethodologyState =
@@ -24,7 +25,8 @@ export type MethodologyState =
  * Who may see which methodology and when:
  *  - admin: everything, any time;
  *  - mentor: only for a group lesson assigned to them (own or substitution),
- *    from `startsAt − methodology.releaseHoursBefore` (default 12 h), never the original file;
+ *    from `startsAt − methodology.releaseHoursBefore` (default 12 h) or, for weekly programs, from the Saturday
+ *    after the previous session (release.ts), never the original file;
  *  - parent: never (parents see the lesson summary through feedback).
  */
 @Injectable()
@@ -39,9 +41,13 @@ export class MethodologyAccessService {
     private readonly audit: AuditService,
   ) {}
 
-  async releaseAt(startsAt: Date) {
+  async releaseAt(groupLessonId: string) {
     const hours = await this.settings.get('methodology.releaseHoursBefore');
-    return new Date(startsAt.getTime() - hours * 3600_000);
+    const [row]: ReleaseRow[] = await this.ds.query(
+      `SELECT l.starts_at AS "startsAt", ${RELEASE_COLUMNS} FROM lessons l JOIN groups g ON g.id = l.group_id WHERE l.id = $1`,
+      [groupLessonId],
+    );
+    return releaseOfRow(row, hours);
   }
 
   /**
@@ -197,7 +203,7 @@ export class MethodologyAccessService {
   async forGroupLesson(actor: Actor, groupLessonId: string, number?: number | null): Promise<MethodologyState> {
     if (actor.role === Role.PARENT) throw new ForbiddenException('Методика доступна только менторам');
     const lesson = await this.access.assertLesson(actor, groupLessonId);
-    const releaseAt = await this.releaseAt(lesson.startsAt);
+    const releaseAt = await this.releaseAt(lesson.id);
     if (lesson.status === LessonStatus.CANCELLED) return { state: 'cancelled', programNumber: null };
     if (!lesson.group.programId) return { state: 'no_program', programNumber: lesson.programNumber };
     if (!lesson.programNumber) return { state: 'no_number', programNumber: null };
@@ -314,16 +320,20 @@ export class MethodologyAccessService {
 
   async runReleaseNotifications() {
     const hours = await this.settings.get('methodology.releaseHoursBefore');
-    const rows: { id: string; mentor_id: string; starts_at: Date; program_number: number; group_name: string; topic: string }[] = await this.ds.query(
-      `SELECT l.id, coalesce(l.mentor_id, g.mentor_id) AS mentor_id, l.starts_at, l.program_number, g.name AS group_name, ml.topic
+    type Row = ReleaseRow & { id: string; mentor_id: string; starts_at: Date; program_number: number; group_name: string; topic: string };
+    const upcoming: Row[] = await this.ds.query(
+      `SELECT l.id, coalesce(l.mentor_id, g.mentor_id) AS mentor_id, l.starts_at, l.program_number, g.name AS group_name, ml.topic,
+              l.starts_at AS "startsAt", ${RELEASE_COLUMNS}
          FROM lessons l
          JOIN groups g ON g.id = l.group_id AND g.deleted_at IS NULL
          JOIN methodology_lessons ml ON ml.program_id = g.program_id AND ml.number = l.program_number AND ml.deleted_at IS NULL
         WHERE l.deleted_at IS NULL AND l.status = 'planned' AND l.methodology_notified_at IS NULL
           AND coalesce(l.mentor_id, g.mentor_id) IS NOT NULL
-          AND l.starts_at > now() AND l.starts_at <= now() + make_interval(hours => $1)`,
+          AND l.starts_at > now()
+          AND (l.starts_at <= now() + make_interval(hours => $1) OR EXISTS (SELECT 1 FROM programs wp WHERE wp.id = g.program_id AND wp.weekly_release))`,
       [hours],
     );
+    const rows = upcoming.filter((r) => releaseOfRow(r, hours).getTime() <= Date.now());
     for (const r of rows) {
       const when = new Intl.DateTimeFormat('ru-RU', {
         timeZone: 'Asia/Almaty',
