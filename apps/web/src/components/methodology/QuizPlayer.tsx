@@ -1,8 +1,9 @@
-import { ArrowRight, Check, Lightbulb, Pause, Play, RotateCcw, Timer, Trophy, X, Zap } from 'lucide-react';
+import { Timer, X } from 'lucide-react';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import type { QuizQuestion } from '@/lib/domain';
 import { cn } from '@/lib/utils';
+import './quiz.css';
 
 type QuizLang = 'kk' | 'ru';
 type Phase = 'intro' | 'countdown' | 'question' | 'steal' | 'reveal' | 'final';
@@ -15,19 +16,16 @@ const WORDS = {
     right: ['Дұрыс!', 'Жарайсың!', 'Керемет!', 'Тап таптың!'],
     wrong: 'Қате!',
     steal: 'жауап бере алады!',
-    stealHint: 'Бір мүмкіндік бар. Дұрыс тапса, ұпай соларға.',
     timeUp: 'Уақыт бітті!',
-    answer: 'Дұрыс жауап',
     next: 'Келесі',
     finish: 'Нәтиже',
     won: 'жеңді!',
     draw: 'Тең түсті! Екі команда да мықты',
     again: 'Қайта ойнау',
     start: 'Бастаймыз!',
-    rules: ['Командалар кезекпен жауап береді', 'Қате болса, екінші команда жауап бере алады', 'Әр дұрыс жауапқа бір жұлдыз'],
-    streak: 'қатарынан',
-    question: 'сұрақ',
+    rules: ['Командалар кезекпен жауап береді', 'Қате болса, екінші команда жауап бере алады', 'Әр дұрыс жауапқа бір кірпіш'],
     timer: 'Таймер',
+    close: 'Жабу',
     ready: 'Дайынсыңдар ма?',
   },
   ru: {
@@ -36,39 +34,38 @@ const WORDS = {
     right: ['Верно!', 'Молодцы!', 'Отлично!', 'В точку!'],
     wrong: 'Неверно!',
     steal: 'может ответить!',
-    stealHint: 'Одна попытка. Угадают — очко им.',
     timeUp: 'Время вышло!',
-    answer: 'Правильный ответ',
     next: 'Дальше',
     finish: 'Итоги',
     won: 'победила!',
     draw: 'Ничья! Обе команды сильные',
     again: 'Сыграть снова',
     start: 'Начинаем!',
-    rules: ['Команды отвечают по очереди', 'Ошиблись — может ответить вторая команда', 'За каждый верный ответ звезда'],
-    streak: 'подряд',
-    question: 'вопрос',
+    rules: ['Команды отвечают по очереди', 'Ошиблись — может ответить вторая команда', 'За каждый верный ответ кирпичик'],
     timer: 'Таймер',
+    close: 'Закрыть',
     ready: 'Готовы?',
   },
 } as const;
 
-/** Answer cards: colour + shape + key, so a child who cannot read yet answers «the red circle». */
+/** Answer bricks: colour + shape, so a child who cannot read yet answers «the red circle». No team colours here: blue and yellow are the teams. */
 const ANSWERS = [
-  { card: 'from-rose-500 to-rose-600 shadow-rose-900/40', shape: <circle cx="20" cy="20" r="15" /> },
-  { card: 'from-sky-500 to-blue-600 shadow-blue-900/40', shape: <rect x="5" y="5" width="30" height="30" rx="5" /> },
-  { card: 'from-emerald-500 to-emerald-600 shadow-emerald-900/40', shape: <path d="M20 4 37 34H3Z" /> },
-  { card: 'from-amber-400 to-orange-500 shadow-orange-900/40', shape: <path d="M20 3 37 20 20 37 3 20Z" /> },
+  { c: '#dd3f2b', d: '#a72818', shape: <circle cx="20" cy="20" r="17" /> },
+  { c: '#0f8a5c', d: '#07633f', shape: <rect x="4" y="4" width="32" height="32" rx="5" /> },
+  { c: '#7440d2', d: '#50259c', shape: <path d="M20 3 38 35H2Z" stroke="#fff" strokeWidth="3" strokeLinejoin="round" /> },
+  { c: '#c4307f', d: '#8c1c58', shape: <path d="M20 2 38 20 20 38 2 20Z" /> },
 ];
 const TEAMS = [
-  { ring: 'ring-sky-300', bg: 'from-sky-500 to-blue-700', text: 'text-sky-200', face: '#3D9BFF' },
-  { ring: 'ring-amber-200', bg: 'from-amber-300 to-orange-500', text: 'text-amber-200', face: '#FFC22E' },
+  { body: '#1e7fe0', base: '#9fcbf7' },
+  { body: '#ffc21a', base: '#ffe08a' },
 ];
 const SECONDS = 25;
+const STEAL_SECONDS = Math.ceil(SECONDS / 2);
 
 interface Round {
   q: QuizQuestion;
   order: number[];
+  /** options already tried, in the order of trying */
   picked: number[];
   winner: 0 | 1 | null;
 }
@@ -111,25 +108,70 @@ const sfx = {
   fanfare: () => tone([523, 523, 523, 659, 784, 659, 784, 1046], 0.13),
 };
 
-function Robot({ color, happy, className }: { color: string; happy?: boolean; className?: string }) {
+const INK = '#10204a';
+
+function Robot({ team, happy }: { team: 0 | 1; happy: boolean }) {
+  const { body, base } = TEAMS[team];
+  const arm = (d: string, up: string, origin: string) => (
+    <g className="qz-arm" style={{ '--up': up, transformOrigin: origin } as React.CSSProperties}>
+      <path d={d} strokeWidth="8" />
+      <path d={d} stroke={body} strokeWidth="4" />
+    </g>
+  );
   return (
-    <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      <line x1="32" y1="4" x2="32" y2="12" stroke="#0E1E45" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="32" cy="5" r="4" fill="#FF5B4A" stroke="#0E1E45" strokeWidth="2.5" />
-      <rect x="8" y="12" width="48" height="40" rx="14" fill={color} stroke="#0E1E45" strokeWidth="3.5" />
-      <rect x="15" y="21" width="34" height="17" rx="8" fill="#0E1E45" />
-      <circle cx="25" cy="29.5" r="4" fill="#5CF2B5" />
-      <circle cx="39" cy="29.5" r="4" fill="#5CF2B5" />
-      {happy ? (
-        <path d="M24 44 Q32 50 40 44" fill="none" stroke="#0E1E45" strokeWidth="3" strokeLinecap="round" />
-      ) : (
-        <line x1="25" y1="45" x2="39" y2="45" stroke="#0E1E45" strokeWidth="3" strokeLinecap="round" />
-      )}
+    <svg viewBox="-14 0 92 74" className="qz-robot" aria-hidden>
+      <g stroke={INK} strokeWidth="3" strokeLinecap="round">
+        {arm('M8 34 L-6 50', '120deg', '100% 0')}
+        {arm('M56 34 L70 50', '-120deg', '0 0')}
+        <path d="M32 5v8" />
+        <circle cx="32" cy="5" r="3.6" fill="#dd3f2b" />
+        <rect x="8" y="12" width="48" height="42" rx="11" fill={body} />
+        <rect x="14" y="19" width="36" height="19" rx="8" fill={INK} stroke="none" />
+        <rect x="13" y="56" width="38" height="13" rx="6.5" fill={base} />
+        {happy ? <path d="M22 44q10 9 20 0" fill="#fff" strokeLinejoin="round" /> : <path d="M25 46h14" />}
+      </g>
+      <g fill="#fff">
+        <circle cx="24" cy="28.5" r="4.6" />
+        <circle cx="40" cy="28.5" r="4.6" />
+      </g>
+      <g fill={INK}>
+        <circle cx="22" cy="62.5" r="2.4" />
+        <circle cx="32" cy="62.5" r="2.4" />
+        <circle cx="42" cy="62.5" r="2.4" />
+      </g>
     </svg>
   );
 }
 
-/** Full-screen class quiz for the projector: two teams take turns, a missed question can be stolen, a timer keeps the pace. */
+function MiniBrick({ team, x, y = 0 }: { team: 0 | 1; x: number; y?: number }) {
+  return (
+    <g fill={TEAMS[team].body} transform={`translate(${x} ${y})`}>
+      <rect y="12" width="26" height="16" rx="2" />
+      <rect x="3" y="7" width="7" height="6" />
+      <rect x="15" y="7" width="7" height="6" />
+    </g>
+  );
+}
+/** Pictures for the three rules, in the order of WORDS.rules. */
+const RULE_ICONS = [
+  <svg key="turns" viewBox="0 0 60 34" aria-hidden>
+    <MiniBrick team={0} x={2} />
+    <MiniBrick team={1} x={32} />
+  </svg>,
+  <svg key="steal" viewBox="0 0 60 34" aria-hidden>
+    <MiniBrick team={1} x={17} />
+    <path d="M3 11 11 21M11 11 3 21" stroke="#dd3f2b" strokeWidth="4" strokeLinecap="round" />
+  </svg>,
+  <svg key="tower" viewBox="0 0 60 40" aria-hidden>
+    <MiniBrick team={0} x={17} />
+    <MiniBrick team={0} x={17} y={11} />
+  </svg>,
+];
+
+/**
+ * Full-screen class quiz for the projector: two teams take turns, a missed question can be stolen, a timer keeps the pace.
+ * The score is a tower: the team's robot climbs one brick for every right answer.
+ */
 export function QuizPlayer({ quiz, title, onClose }: { quiz: QuizQuestion[]; title: string; onClose: () => void }) {
   const [lang, setLang] = React.useState<QuizLang>(() => {
     try {
@@ -143,13 +185,12 @@ export function QuizPlayer({ quiz, title, onClose }: { quiz: QuizQuestion[]; tit
   const [i, setI] = React.useState(0);
   const [phase, setPhase] = React.useState<Phase>('intro');
   const [scores, setScores] = React.useState<[number, number]>([0, 0]);
-  const [streak, setStreak] = React.useState<[number, number]>([0, 0]);
   const [count, setCount] = React.useState(3);
   const [left, setLeft] = React.useState(SECONDS);
   const [timerOn, setTimerOn] = React.useState(true);
   const [praise, setPraise] = React.useState(0);
   const [bump, setBump] = React.useState<0 | 1 | null>(null);
-  const [shake, setShake] = React.useState<number | null>(null);
+  const [timeUp, setTimeUp] = React.useState(false);
 
   const r = rounds[i];
   const turn = (i % 2) as 0 | 1; // team that answers first this round
@@ -185,7 +226,7 @@ export function QuizPlayer({ quiz, title, onClose }: { quiz: QuizQuestion[]; tit
     if (left <= 0) {
       sfx.wrong();
       setRounds((rs) => rs.map((x, k) => (k === i ? { ...x, winner: null } : x)));
-      setStreak([0, 0]);
+      setTimeUp(true);
       setPhase('reveal');
       return;
     }
@@ -204,19 +245,15 @@ export function QuizPlayer({ quiz, title, onClose }: { quiz: QuizQuestion[]; tit
       if (ok) {
         sfx.right();
         setScores((s) => (team === 0 ? [s[0] + 1, s[1]] : [s[0], s[1] + 1]));
-        setStreak((s) => (team === 0 ? [s[0] + 1, 0] : [0, s[1] + 1]));
         setBump(team);
         setPraise(Math.floor(Math.random() * w.right.length));
         setPhase('reveal');
       } else {
         sfx.wrong();
-        setShake(opt);
-        window.setTimeout(() => setShake(null), 450);
-        setStreak((s) => (team === 0 ? [0, s[1]] : [s[0], 0]));
         const optionsLeft = r.q.options.length - r.picked.length - 1;
         if (phase === 'question' && optionsLeft > 1) {
           setPhase('steal');
-          setLeft(Math.ceil(SECONDS / 2));
+          setLeft(STEAL_SECONDS);
         } else setPhase('reveal');
       }
     },
@@ -226,6 +263,7 @@ export function QuizPlayer({ quiz, title, onClose }: { quiz: QuizQuestion[]; tit
   const next = React.useCallback(() => {
     if (phase !== 'reveal') return;
     setBump(null);
+    setTimeUp(false);
     if (i + 1 >= rounds.length) {
       sfx.fanfare();
       setPhase('final');
@@ -240,7 +278,6 @@ export function QuizPlayer({ quiz, title, onClose }: { quiz: QuizQuestion[]; tit
     setRounds(makeRounds(quiz));
     setI(0);
     setScores([0, 0]);
-    setStreak([0, 0]);
     setCount(3);
     setPhase('countdown');
   };
@@ -274,315 +311,168 @@ export function QuizPlayer({ quiz, title, onClose }: { quiz: QuizQuestion[]; tit
     };
   }, []);
 
-  const correctText = r ? t(r.q.options[r.q.correct]) : '';
-  const winner = scores[0] === scores[1] ? null : scores[0] > scores[1] ? 0 : 1;
-  const revealOk = phase === 'reveal' && r?.winner != null;
-  const timeUp = phase === 'reveal' && r?.winner == null && r.picked.length === 0;
+  const playing = phase === 'question' || phase === 'steal';
+  const lead = scores[0] === scores[1] ? null : scores[0] > scores[1] ? 0 : 1;
+  const bars = Math.ceil((left / (phase === 'steal' ? STEAL_SECONDS : SECONDS)) * 5);
+  // the tower must fit the screen even when one team answers everything
+  const brickHeight = `calc(${Math.min(3.4, 19 / rounds.length)} * var(--u))`;
+
+  const team = (k: 0 | 1) => {
+    const mine = playing && answering === k;
+    const scored = phase === 'reveal' && r.winner === k;
+    const waits = (playing && !mine) || (phase === 'reveal' && r.winner === 1 - k);
+    const up = mine || scored || (phase === 'final' && lead !== 1 - k);
+    return (
+      <section
+        className={cn('qz-team', `qz-team-${k}`, up && 'is-up', waits && 'is-wait', phase === 'final' && lead === k && 'is-winner')}
+        style={{ '--bh': brickHeight } as React.CSSProperties}
+        aria-label={`${w.teams[k]}: ${scores[k]}`}
+      >
+        {mine && <p className="qz-say">{w.turn}!</p>}
+        <Robot team={k} happy={up || phase === 'intro' || phase === 'countdown' || phase === 'final'} />
+        {Array.from({ length: scores[k] }, (_, n) => {
+          const floor = scores[k] - n; // the top brick is drawn first
+          return <div key={floor} className={cn('qz-floor', bump === k && n === 0 && 'is-new')} />;
+        })}
+      </section>
+    );
+  };
+
+  const brick = (opt: number) => {
+    const pos = r.order.indexOf(opt);
+    const style = ANSWERS[pos % ANSWERS.length];
+    const text = t(r.q.options[opt]);
+    const missed = playing && r.picked.includes(opt);
+    return (
+      <button
+        key={opt}
+        type="button"
+        disabled={!playing || missed}
+        onClick={() => answer(opt)}
+        style={{ '--c': style.c, '--d': style.d } as React.CSSProperties}
+        className={cn('qz-brick', text.length > 32 && 'is-long', missed && (r.picked[r.picked.length - 1] === opt ? 'is-off' : 'is-gone'))}
+      >
+        <svg viewBox="0 0 40 40" className="qz-shape" aria-hidden>
+          {style.shape}
+        </svg>
+        <span className="qz-text">{text}</span>
+        {playing ? (
+          <span className="qz-key">{pos + 1}</span>
+        ) : (
+          <svg viewBox="0 0 40 40" className="qz-shape" aria-hidden>
+            <path d="M7 21l9 9L34 11" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        )}
+      </button>
+    );
+  };
 
   return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      className="qz-stage fixed inset-0 z-[70] flex flex-col overflow-y-auto text-white animate-fade-in"
-    >
-      {/* top bar */}
-      <header className="flex items-center gap-3 px-4 py-3 sm:px-8 sm:py-4">
-        <span className="grid size-10 place-items-center rounded-xl bg-white/10 text-sm font-black ring-1 ring-white/20">S7</span>
-        <div className="min-w-0 flex-1">
-          <p className="hidden text-[11px] font-bold uppercase tracking-[0.2em] text-sky-200/80 sm:block">S7 Robotics · WeDo 2.0</p>
-          <p className="truncate text-sm font-bold sm:text-base">{title}</p>
-        </div>
-        {(phase === 'question' || phase === 'steal' || phase === 'reveal') && (
-          <div className="hidden items-center gap-1.5 sm:flex" aria-label={`${i + 1} / ${rounds.length}`}>
-            {rounds.map((x, k) => (
-              <span
-                key={k}
-                className={cn(
-                  'h-2.5 rounded-full transition-all',
-                  k === i ? 'w-8 bg-white' : 'w-2.5',
-                  k < i && (x.winner === 0 ? 'bg-sky-400' : x.winner === 1 ? 'bg-amber-300' : 'bg-white/30'),
-                  k > i && 'bg-white/15',
-                )}
-              />
-            ))}
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={() => setTimerOn((v) => !v)}
-          title={`${w.timer} (T)`}
-          className={cn('grid size-10 place-items-center rounded-xl ring-1 ring-white/20 transition-colors', timerOn ? 'bg-white/15' : 'bg-white/5 text-white/50')}
-        >
-          {timerOn ? <Timer className="size-5" /> : <Pause className="size-5" />}
+    <div role="dialog" aria-modal="true" aria-label={title} className={cn('qz-stage', phase === 'reveal' && 'qz-reveal')}>
+      <header className="qz-head">
+        <p className="qz-title">{title}</p>
+        <button type="button" onClick={() => setTimerOn((v) => !v)} title={`${w.timer} (T)`} aria-label={w.timer} aria-pressed={timerOn} className="qz-tool">
+          <Timer />
         </button>
-        <div className="flex overflow-hidden rounded-xl ring-1 ring-white/20">
+        <div className="qz-langs">
           {(['kk', 'ru'] as const).map((l) => (
-            <button
-              key={l}
-              type="button"
-              onClick={() => setLanguage(l)}
-              className={cn('px-3 py-2 text-xs font-black', lang === l ? 'bg-white text-[#0E1E45]' : 'bg-white/5 text-white/70 hover:bg-white/10')}
-            >
-              {l === 'kk' ? 'ҚАЗ' : 'РУС'}
+            <button key={l} type="button" onClick={() => setLanguage(l)} aria-pressed={lang === l} className="qz-tool">
+              {l === 'kk' ? 'Қаз' : 'Рус'}
             </button>
           ))}
         </div>
-        <button type="button" onClick={onClose} aria-label="Esc" className="grid size-10 place-items-center rounded-xl bg-white/10 ring-1 ring-white/20 hover:bg-white/20">
-          <X className="size-5" />
+        <button type="button" onClick={onClose} title="Esc" aria-label={w.close} className="qz-tool">
+          <X />
         </button>
       </header>
 
-      {/* scoreboard */}
-      {phase !== 'intro' && phase !== 'final' && (
-        <div className="grid grid-cols-2 gap-3 px-4 sm:gap-6 sm:px-8">
-          {[0, 1].map((k) => {
-            const active = (phase === 'question' || phase === 'steal' || phase === 'countdown') && answering === k;
-            return (
-              <div
-                key={k}
-                className={cn(
-                  'relative flex items-center gap-2 rounded-3xl bg-gradient-to-br p-3 pl-4 pr-4 transition-all duration-300 sm:gap-4 sm:p-4 sm:pr-5',
-                  TEAMS[k].bg,
-                  active ? cn('scale-[1.02] opacity-100 ring-4 qz-glow', TEAMS[k].ring) : 'opacity-75 saturate-[.9]',
-                )}
-              >
-                <Robot color={TEAMS[k].face} happy={bump === k} className={cn('hidden size-12 shrink-0 sm:block sm:size-16', bump === k && 'qz-pop')} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-black text-[#0E1E45] sm:text-lg">{w.teams[k]}</p>
-                  {active ? (
-                    <p className="whitespace-nowrap text-xs font-bold uppercase tracking-wider text-[#0E1E45]/75">{w.turn} ▸</p>
-                  ) : streak[k] >= 2 ? (
-                    <p className="flex items-center gap-1 text-xs font-bold text-[#0E1E45]/75">
-                      <Zap className="size-3.5" /> {streak[k]} {w.streak}
-                    </p>
-                  ) : null}
-                </div>
-                <span key={scores[k]} className={cn('tabular text-4xl font-black text-[#0E1E45] sm:text-6xl', bump === k && 'qz-pop')}>
-                  {scores[k]}
-                </span>
-                {bump === k && <span className="qz-float absolute -top-3 right-6 text-2xl font-black text-white drop-shadow">+1</span>}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {team(0)}
 
-      <main className="flex flex-1 flex-col px-4 pb-6 pt-4 sm:px-8 sm:pb-8">
+      <main className="qz-main" lang={lang}>
         {phase === 'intro' && (
-          <div className="m-auto grid w-full max-w-3xl place-items-center gap-6 text-center qz-rise">
-            <div className="flex items-end gap-6">
-              <Robot color={TEAMS[0].face} happy className="size-24 qz-bob sm:size-32" />
-              <Robot color={TEAMS[1].face} happy className="size-24 qz-bob [animation-delay:.4s] sm:size-32" />
-            </div>
-            <h2 className="text-4xl font-black tracking-tight sm:text-6xl">{w.ready}</h2>
-            <p className="text-lg font-bold text-sky-100/80">
-              {rounds.length} {w.question} · {w.teams[0]} / {w.teams[1]}
-            </p>
-            <ul className="grid gap-2 text-left text-base font-semibold sm:text-xl">
+          <div className="qz-mid">
+            <h2>{w.ready}</h2>
+            <ul className="qz-rules">
               {w.rules.map((x, k) => (
-                <li key={k} className="flex items-center gap-3">
-                  <span className="grid size-8 place-items-center rounded-full bg-white/15 text-sm font-black">{k + 1}</span>
-                  {x}
+                <li key={k}>
+                  {RULE_ICONS[k]}
+                  <span>{x}</span>
                 </li>
               ))}
             </ul>
-            <button
-              type="button"
-              autoFocus
-              onClick={() => setPhase('countdown')}
-              className="mt-2 inline-flex items-center gap-3 rounded-2xl bg-white px-8 py-4 text-xl font-black text-[#0E1E45] shadow-[0_8px_0_#7dd3fc] transition-transform active:translate-y-1 active:shadow-[0_4px_0_#7dd3fc] sm:text-2xl"
-            >
-              <Play className="size-6 fill-current" /> {w.start}
+            <button type="button" autoFocus onClick={() => setPhase('countdown')} className="qz-go">
+              {w.start}
             </button>
           </div>
         )}
 
         {phase === 'countdown' && (
-          <div className="m-auto">
-            <span key={count} className="qz-count block text-[10rem] font-black leading-none sm:text-[16rem]">
+          <div className="qz-mid">
+            <span key={count} className="qz-count">
               {count || '!'}
             </span>
           </div>
         )}
 
-        {r && (phase === 'question' || phase === 'steal' || phase === 'reveal') && (
-          <div key={i} className="mx-auto flex w-full max-w-6xl flex-1 flex-col">
-            <div className="flex items-start gap-4">
-              <p className="mt-1 shrink-0 rounded-xl bg-white/10 px-3 py-1.5 text-sm font-black tabular sm:text-base">
-                {i + 1}/{rounds.length}
-              </p>
-              <h2 className="qz-rise flex-1 text-2xl font-black leading-tight sm:text-4xl lg:text-5xl">{t(r.q.question)}</h2>
-              {timerOn && (phase === 'question' || phase === 'steal') && <TimerRing left={left} total={phase === 'steal' ? Math.ceil(SECONDS / 2) : SECONDS} />}
-            </div>
-
-            {phase === 'steal' && (
-              <p className="qz-rise mt-4 rounded-2xl bg-white/10 px-4 py-3 text-lg font-bold sm:text-xl">
-                <span className={TEAMS[answering].text}>{w.teams[answering]}</span> {w.steal} <span className="text-white/70">{w.stealHint}</span>
-              </p>
-            )}
-
-            <div className="mt-5 grid flex-1 content-start gap-3 sm:grid-cols-2 sm:gap-4">
-              {r.order.map((opt, pos) => {
-                const style = ANSWERS[pos % 4];
-                const picked = r.picked.includes(opt);
-                const isRight = opt === r.q.correct;
-                const done = phase === 'reveal';
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    disabled={done || picked}
-                    onClick={() => answer(opt)}
-                    style={{ animationDelay: `${pos * 70}ms` }}
-                    className={cn(
-                      'qz-pop group relative flex min-h-20 items-center gap-4 rounded-3xl bg-gradient-to-br p-4 text-left shadow-lg ring-white/0 transition-all sm:min-h-28 sm:p-5',
-                      style.card,
-                      !done && !picked && 'hover:-translate-y-1 hover:ring-4 hover:ring-white/60',
-                      done && isRight && 'ring-8 ring-emerald-300 qz-glow',
-                      ((done && !isRight) || (picked && !isRight)) && 'opacity-30 saturate-50',
-                      shake === opt && 'animate-[shake_.4s]',
-                    )}
-                  >
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-black/20 text-lg font-black sm:size-12">{pos + 1}</span>
-                    <svg viewBox="0 0 40 40" className="size-9 shrink-0 fill-white/90 sm:size-11" aria-hidden>
-                      {style.shape}
-                    </svg>
-                    <span className="flex-1 text-xl font-extrabold leading-snug drop-shadow-sm sm:text-3xl">{t(r.q.options[opt])}</span>
-                    {done && isRight && (
-                      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-emerald-600 qz-pop">
-                        <Check className="size-6" strokeWidth={4} />
-                      </span>
-                    )}
-                    {picked && !isRight && <X className="size-8 shrink-0" strokeWidth={4} />}
-                  </button>
-                );
-              })}
-            </div>
-
-            {phase === 'reveal' && (
-              <div className="qz-rise mt-5 flex flex-wrap items-center gap-4 rounded-3xl bg-white p-4 text-[#0E1E45] sm:p-5">
-                <span className={cn('grid size-12 shrink-0 place-items-center rounded-2xl', revealOk ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600')}>
-                  {revealOk ? <Trophy className="size-6" /> : <Lightbulb className="size-6" />}
-                </span>
-                <div className="min-w-0 flex-[1_1_320px]">
-                  <p className="text-lg font-black sm:text-2xl">
-                    {revealOk ? `${w.right[praise]} ${w.teams[r.winner!]} +1` : timeUp ? w.timeUp : w.wrong}{' '}
-                    {!revealOk && (
-                      <span className="font-bold text-[#0E1E45]/70">
-                        {w.answer}: {correctText}
-                      </span>
-                    )}
-                  </p>
-                  {r.q.fact && <p className="mt-1 text-base font-semibold text-[#0E1E45]/75 sm:text-lg">{t(r.q.fact)}</p>}
+        {r && (playing || phase === 'reveal') && (
+          <>
+            <div className="qz-board">
+              <h2 className={cn(t(r.q.question).length > 44 && 'is-long')}>{t(r.q.question)}</h2>
+              {playing && timerOn && (
+                <div role="timer" aria-label={`${left}`} className={cn('qz-battery', bars < 2 && 'is-low')}>
+                  <span>
+                    {[1, 2, 3, 4, 5].map((k) => (
+                      <i key={k} className={cn(k <= bars && 'is-full')} />
+                    ))}
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  autoFocus
-                  onClick={next}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-[#0E1E45] px-6 py-3.5 text-lg font-black text-white shadow-[0_6px_0_#3D9BFF] active:translate-y-1 active:shadow-[0_3px_0_#3D9BFF]"
-                >
-                  {i + 1 >= rounds.length ? w.finish : w.next} <ArrowRight className="size-5" />
-                </button>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+            {playing && <p className="qz-steal">{phase === 'steal' && `${w.teams[answering]} ${w.steal}`}</p>}
+            {/* keyed by question: a brick that fell off must not animate again in the next one */}
+            <div key={i} className={cn('qz-answers', playing && r.order.length > 3 && 'is-four')}>
+              {playing ? r.order.map(brick) : brick(r.q.correct)}
+              {phase === 'reveal' && (
+                <div className="qz-fact">
+                  <b>{r.winner != null ? `${w.right[praise]} ${w.teams[r.winner]} +1` : timeUp ? w.timeUp : w.wrong}</b>
+                  {r.q.fact && <p>{t(r.q.fact)}</p>}
+                  <button type="button" autoFocus onClick={next} className="qz-go">
+                    {i + 1 >= rounds.length ? w.finish : w.next}
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
         )}
 
         {phase === 'final' && (
-          <div className="m-auto grid w-full max-w-3xl place-items-center gap-6 text-center">
-            <Confetti />
-            <Trophy className="size-24 text-amber-300 qz-pop drop-shadow-[0_0_30px_rgba(252,211,77,.6)] sm:size-32" />
-            <h2 className="text-4xl font-black sm:text-6xl">{winner == null ? w.draw : `${w.teams[winner]} ${w.won}`}</h2>
-            <div className="flex items-end justify-center gap-4 sm:gap-8">
-              {[0, 1].map((k) => (
-                <div key={k} className="grid place-items-center gap-2">
-                  <Robot color={TEAMS[k].face} happy={winner == null || winner === k} className={cn('size-16 sm:size-20', winner === k && 'qz-bob')} />
-                  <div
-                    className={cn(
-                      'grid w-28 place-items-center rounded-t-3xl bg-gradient-to-b pt-3 text-[#0E1E45] sm:w-40',
-                      TEAMS[k].bg,
-                      winner === k ? 'h-44 sm:h-56' : winner == null ? 'h-36 sm:h-48' : 'h-28 sm:h-36',
-                    )}
-                  >
-                    <span className="tabular text-5xl font-black sm:text-7xl">{scores[k]}</span>
-                    <span className="self-end pb-3 text-xs font-black sm:text-sm">{w.teams[k]}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="flex flex-wrap justify-center gap-3">
-              <button type="button" onClick={restart} className="inline-flex items-center gap-2 rounded-2xl bg-white px-6 py-3.5 text-lg font-black text-[#0E1E45]">
-                <RotateCcw className="size-5" /> {w.again}
-              </button>
-              <button type="button" onClick={onClose} className="rounded-2xl bg-white/10 px-6 py-3.5 text-lg font-black ring-1 ring-white/30">
-                <X className="mr-1 inline size-5" /> Esc
-              </button>
-            </div>
+          <div className="qz-mid">
+            <h2>{lead == null ? w.draw : `${w.teams[lead]} ${w.won}`}</h2>
+            <h2 className="tabular">
+              {scores[0]} : {scores[1]}
+            </h2>
+            <button type="button" autoFocus onClick={restart} className="qz-go">
+              {w.again}
+            </button>
           </div>
         )}
       </main>
-      {revealOk && <Confetti small />}
+
+      {team(1)}
+
+      <footer className="qz-plate">
+        <span className="qz-name qz-name-0">{w.teams[0]}</span>
+        {phase !== 'intro' && (
+          <div className="qz-dots" role="img" aria-label={`${Math.min(i + 1, rounds.length)} / ${rounds.length}`}>
+            {rounds.map((x, k) => {
+              const done = k < i || (k === i && (phase === 'reveal' || phase === 'final'));
+              return <i key={k} className={done ? (x.winner == null ? 'is-none' : `is-${x.winner}`) : k === i ? 'is-now' : undefined} />;
+            })}
+          </div>
+        )}
+        <span className="qz-name qz-name-1">{w.teams[1]}</span>
+      </footer>
     </div>,
     document.body,
-  );
-}
-
-function TimerRing({ left, total }: { left: number; total: number }) {
-  const r = 26;
-  const c = 2 * Math.PI * r;
-  const frac = Math.max(0, left / total);
-  const danger = left <= 5;
-  return (
-    <div className={cn('relative grid size-16 shrink-0 place-items-center sm:size-20', danger && 'animate-[shake_.5s_infinite]')} aria-label={`${left}`}>
-      <svg viewBox="0 0 64 64" className="absolute inset-0 -rotate-90">
-        <circle cx="32" cy="32" r={r} fill="none" stroke="rgb(255 255 255 / .15)" strokeWidth="7" />
-        <circle
-          cx="32"
-          cy="32"
-          r={r}
-          fill="none"
-          stroke={danger ? '#fb7185' : '#7dd3fc'}
-          strokeWidth="7"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - frac)}
-          style={{ transition: 'stroke-dashoffset 1s linear' }}
-        />
-      </svg>
-      <span className={cn('tabular text-2xl font-black sm:text-3xl', danger && 'text-rose-300')}>{left}</span>
-    </div>
-  );
-}
-
-function Confetti({ small }: { small?: boolean }) {
-  const pieces = React.useMemo(
-    () =>
-      Array.from({ length: small ? 28 : 70 }, (_, k) => ({
-        left: Math.random() * 100,
-        delay: Math.random() * (small ? 0.3 : 1.2),
-        dur: 1.6 + Math.random() * 1.6,
-        color: ['#FF5B4A', '#FFC22E', '#22C99A', '#3D9BFF', '#a78bfa', '#ffffff'][k % 6],
-        size: 8 + Math.random() * 8,
-        round: k % 3 === 0,
-      })),
-    [small],
-  );
-  return (
-    <div className="pointer-events-none fixed inset-0 z-[71] overflow-hidden motion-reduce:hidden" aria-hidden>
-      {pieces.map((p, k) => (
-        <span
-          key={k}
-          className={cn('absolute -top-6 block', p.round ? 'rounded-full' : 'rounded-[2px]')}
-          style={{
-            left: `${p.left}%`,
-            width: p.size,
-            height: p.round ? p.size : p.size * 1.6,
-            background: p.color,
-            animation: `confetti ${p.dur}s ${p.delay}s cubic-bezier(.2,.6,.4,1) forwards`,
-          }}
-        />
-      ))}
-    </div>
   );
 }
