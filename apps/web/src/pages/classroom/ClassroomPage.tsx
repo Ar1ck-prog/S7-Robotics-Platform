@@ -49,7 +49,7 @@ import { useDay, useWeek } from '@/lib/classwork';
 import type { MethodologyState } from '@/lib/domain';
 import { time } from '@/lib/format';
 import { tr } from '@/lib/i18n';
-import { lessonLinks } from '@/lib/lessonLinks';
+import { isUploaded, lessonLinks, tabletUrl } from '@/lib/lessonLinks';
 import { useBranches } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -479,7 +479,7 @@ function MethodologyPanel({ busy, onShow }: PanelProps) {
 
   const state = m.data;
   const materials = state?.state === 'open' ? state.lesson.materials.filter((x) => x.status === 'ready') : [];
-  const links = state?.state === 'open' ? lessonLinks(state.lesson.equipment) : [];
+  const links = state?.state === 'open' ? lessonLinks(state.lesson.equipment).filter((x) => !isUploaded(x, materials.map((f) => f.title))) : [];
   return (
     <div className="grid gap-3">
       <Field label={tr('Занятие')}>
@@ -513,11 +513,19 @@ function MethodologyPanel({ busy, onShow }: PanelProps) {
               {links.map((x) => (
                 <ShowRow
                   key={x.url}
-                  icon={x.youtube ? <Youtube /> : <Globe />}
+                  icon={x.youtube ? <Youtube /> : x.instruction ? <BookOpen /> : <Globe />}
                   title={x.title}
-                  meta={x.youtube ? tr('YouTube: видео на весь экран планшета') : new URL(x.url).hostname.replace(/^www\./, '')}
+                  meta={
+                    x.instruction === 'main'
+                      ? tr('Инструкция по сборке')
+                      : x.instruction === 'backup'
+                        ? tr('Запасная инструкция')
+                        : x.youtube
+                          ? tr('YouTube: видео на весь экран планшета')
+                          : new URL(x.url).hostname.replace(/^www\./, '')
+                  }
                   busy={busy}
-                  onShow={() => onShow({ type: 'link', url: x.url, title: x.title })}
+                  onShow={() => onShow({ type: 'link', url: tabletUrl(x.url), title: x.title })}
                 />
               ))}
             </div>
