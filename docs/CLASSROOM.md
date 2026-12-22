@@ -25,7 +25,7 @@
 - Свои файлы ментора: конвертируются воркером в страницы/HLS, как методика.
 - Листание страниц у всех сразу, «Убрать с экранов».
 - Приложения: браузер не может сам запустить приложение, поэтому на планшете появляется большая кнопка;
-  нажатие открывает SPIKE (`com.lego.education.spike`) или WeDo 2.0 (`com.lego.education.wedo`) через Android
+  нажатие открывает SPIKE (`com.lego.education.spikenext`; `com.lego.education.spike` — это старое SPIKE Legacy) или WeDo 2.0 (`com.lego.education.wedo`) через Android
   intent, а если приложения нет — Google Play. Полностью автоматический запуск без нажатия требует MDM.
 
 ## Защита
