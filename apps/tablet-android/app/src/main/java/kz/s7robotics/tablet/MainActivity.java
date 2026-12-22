@@ -581,7 +581,7 @@ public class MainActivity extends Activity {
     private void confirmRelease() {
         new AlertDialog.Builder(this)
                 .setTitle("Отключить S7-режим?")
-                .setMessage("Планшет станет обычным. Чтобы снова включить блокировку, нужно заново запустить setup-tablet.ps1 по USB.")
+                .setMessage("Блокировка снимется. Чтобы кнопка «Домой» открывала обычный рабочий стол, потом удалите приложение S7. Чтобы снова включить блокировку, нужно заново запустить setup-tablet.ps1 по USB.")
                 .setPositiveButton("Отключить", (d, w) -> {
                     prefs.edit().remove("unlockedUntil").apply();
                     Kiosk.release(this);

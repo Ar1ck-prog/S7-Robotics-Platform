@@ -9,7 +9,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Pkg = 'kz.s7robotics.tablet'
-$Owner = "$Pkg/.AdminReceiver"
+$Component = "$Pkg/.AdminReceiver"
 
 if (-not (Test-Path $Adb)) {
     $cmd = Get-Command adb -ErrorAction SilentlyContinue
@@ -42,9 +42,9 @@ function Install-S7([string]$Serial) {
     $notes = @()
 
     $policy = & $sh 'dumpsys device_policy'
-    $owner = if ($policy -match 'Device Owner:\s*admin=ComponentInfo\{([^/}]+)/') { $Matches[1] } else { '' }
-    if ($owner -and $owner -ne $Pkg) { throw "у планшета уже есть другой владелец устройства: $owner" }
-    if (-not $owner) {
+    $current = if ($policy -match 'Device Owner:\s*admin=ComponentInfo\{([^/}]+)/') { $Matches[1] } else { '' }
+    if ($current -and $current -ne $Pkg) { throw "у планшета уже есть другой владелец устройства: $current" }
+    if (-not $current) {
         $accounts = @([regex]::Matches((& $sh 'dumpsys account'), 'Account \{name=.*?, type=([^}]*)\}') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
         if ($accounts.Count) { throw "остались аккаунты ($($accounts -join ', ')). Удалите их: Настройки > Учётные записи, потом запустите скрипт снова" }
         $users = [regex]::Matches((& $sh 'pm list users'), 'UserInfo\{').Count
@@ -61,12 +61,12 @@ function Install-S7([string]$Serial) {
         throw "установка не удалась: $(($out -split "`n" | Where-Object { $_.Trim() } | Select-Object -Last 1))"
     }
 
-    if (-not $owner) {
+    if (-not $current) {
         Write-Host '  назначаю владельцем устройства…'
-        $out = & $sh "dpm set-device-owner $Owner" 60
-        if ($out -notmatch 'Success') { # сразу после установки или включения Android иногда ещё не готов
+        $out = & $sh "dpm set-device-owner $Component" 60
+        if ($out -notmatch 'Success') { # сразу после включения планшета Android может быть ещё не готов
             Start-Sleep -Seconds 5
-            $out = & $sh "dpm set-device-owner $Owner" 60
+            $out = & $sh "dpm set-device-owner $Component" 60
         }
         if ($out -notmatch 'Success') {
             $why = if ($out -match 'account') { 'на планшете остался аккаунт' } elseif ($out -match 'several users|users on the device') { 'на планшете второй пользователь' } elseif ($out -match 'Exception: (.+)') { $Matches[1].Trim() } else { ($out -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 1) }
@@ -75,7 +75,7 @@ function Install-S7([string]$Serial) {
     }
 
     # обычно уже есть; возвращает права, если планшет потерял их (например, сел сразу после установки)
-    & $sh "dpm set-active-admin $Owner" | Out-Null
+    & $sh "dpm set-active-admin $Component" | Out-Null
 
     # чтобы система не выгружала S7 и он мог сам выходить на экран
     & $sh "dumpsys deviceidle whitelist +$Pkg" | Out-Null
