@@ -79,6 +79,7 @@ export const SETTINGS_DEFAULTS = {
   /** AI assistant: drafts of reports to parents, replies to enquiries, the dashboard briefing. Works only when the server has an API key. */
   'ai.enabled': true,
   /** Who gets which share of the net profit (shown to admins on the dashboard). Filled by `npm run db:center`. */
+  'forecast.recurring': [] as { name: string; amount: number; from: string; branchId: string | null }[],
   'partners.shares': [] as PartnerShare[],
   'tasks.dueSoonHours': 24,
   'expenses.categories': ['Аренда', 'Оборудование и наборы', 'Расходники', 'Реклама', 'Коммунальные', 'Налоги', 'Прочее'] as string[],
@@ -105,6 +106,14 @@ export const PUBLIC_SETTINGS: SettingsKey[] = ['center.name', 'center.requisites
 /** Lightweight validation of admin edits. */
 export function validateSettingValue(key: SettingsKey, value: unknown): string | null {
   const def = SETTINGS_DEFAULTS[key];
+  if (key === 'forecast.recurring') {
+    if (!Array.isArray(value) || value.some(v => !v || typeof v.name !== 'string' || !v.name.trim() ||
+      !Number.isSafeInteger(v.amount) || v.amount <= 0 || typeof v.from !== 'string' ||
+      !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(v.from) || (v.branchId !== null && typeof v.branchId !== 'string'))) {
+      return 'Проверьте источник, сумму в тиынах, месяц начала и филиал';
+    }
+    return null;
+  }
   if (key === 'partners.shares') return validateShares(value);
   if (Array.isArray(def)) {
     if (!Array.isArray(value)) return 'ожидается список';

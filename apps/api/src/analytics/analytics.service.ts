@@ -1,3 +1,4 @@
+import { forecast, ForecastRow } from './forecast';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { todayLocal } from '../common/time';
@@ -93,6 +94,49 @@ export class AnalyticsService {
     };
   }
 
+  async tuitionForecast(s: Slice) {
+    const { from, to } = monthBounds(s.period);
+    const today = todayLocal();
+    const { cond, params } = this.groupFilter(s, 'g', [from, to, today]);
+    const onlyGroups = !!(s.groupId || s.direction || s.mentorId);
+    // One enrolment per student, including recruiting groups with enrolled students.
+    const rows: ForecastRow[] = await this.ds.query(
+      `WITH roster AS (
+        SELECT DISTINCT ON (e.student_id) e.student_id, g.name AS "groupName", c.name AS course, c.level
+        FROM group_enrollments e JOIN groups g ON g.id=e.group_id JOIN courses c ON c.id=g.course_id
+        WHERE ${cond} AND e.deleted_at IS NULL AND e.start_date <= LEAST($2::date,$3::date)
+          AND (e.end_date IS NULL OR e.end_date >= LEAST($2::date,$3::date))
+        ORDER BY e.student_id,e.start_date DESC,e.id
+      ), bills AS (
+        SELECT i.student_id, sum(i.amount)::float8 AS billed, sum(i.paid_amount)::float8 AS paid,
+          sum(GREATEST(i.amount-i.paid_amount,0)) FILTER (WHERE i.due_date < $3::date)::float8 AS overdue
+        FROM invoices i JOIN contracts ct ON ct.id=i.contract_id
+        WHERE i.period=$1::date AND i.deleted_at IS NULL AND i.status <> 'cancelled'
+          ${this.sliced(s) ? `AND ct.group_id IN (SELECT g.id FROM groups g WHERE ${cond})` : ''}
+        GROUP BY i.student_id
+      )
+      SELECT gr.course,gr.level,gr."groupName",
+        substring(st.notes from '(?i)(?:^|;) *стоимость +([0-9]{1,8}) *(?:;|$)')::float8 * 100 AS subscription,
+        substring(st.notes from '(?i)(?:^|;) *дата оплаты +([0-9]{1,2}) *(?:;|$)')::int AS "dueDay",
+        r.amount::float8 AS registered, b.billed,
+        COALESCE(b.paid, CASE WHEN r.paid THEN r.amount ELSE 0 END)::float8 AS paid,
+        COALESCE(b.overdue,0) AS overdue
+      FROM students st LEFT JOIN roster gr ON gr.student_id=st.id
+      LEFT JOIN bills b ON b.student_id=st.id
+      LEFT JOIN student_payment_register r ON r.student_id=st.id AND r.period=$1::date
+      WHERE st.deleted_at IS NULL AND st.status='active'
+        AND (gr.student_id IS NOT NULL OR b.student_id IS NOT NULL
+          ${onlyGroups ? '' : `OR ((r.student_id IS NOT NULL OR st.created_at::date <= $2::date) ${s.branchId ? 'AND st.branch_id=$4' : ''})`})`,
+      params,
+    );
+    const tuition = forecast(rows, to, today);
+    const recurring = onlyGroups ? [] : (await this.settings.get('forecast.recurring'))
+      .filter(item => item.from <= from && (!s.branchId || item.branchId === s.branchId))
+      .map(({ name, amount }) => ({ name, amount }));
+    const recurringTotal = recurring.reduce((sum, item) => sum + item.amount, 0);
+    return { ...tuition, recurring, totalExpected: tuition.expected + recurringTotal, monthlyMaximum: tuition.maximum + recurringTotal };
+  }
+
   async dashboard(s: Slice) {
     const { cond, params } = this.groupFilter(s);
     const p = params.length;
@@ -130,6 +174,7 @@ export class AnalyticsService {
     return {
       period: s.period,
       people,
+      forecast: await this.tuitionForecast(s),
       attendancePct: att.marked ? Math.round((att.present / att.marked) * 100) : null,
       leads: { ...leads, conversionPct: closed ? Math.round((leads.won / closed) * 100) : null },
       money,
