@@ -1,4 +1,4 @@
-import { BookOpen, CircleSlash, Clock, EyeOff, FileQuestion, Gamepad2, Home, Lock, MonitorPlay, Sparkles, Target, Wrench } from 'lucide-react';
+import { BookOpen, CircleSlash, Clock, ExternalLink, EyeOff, FileQuestion, Gamepad2, Home, Lock, MonitorPlay, Sparkles, Target, Wrench } from 'lucide-react';
 import * as React from 'react';
 import { ProtectedViewer } from '@/components/methodology/ProtectedViewer';
 import { QuizPlayer } from '@/components/methodology/QuizPlayer';
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge, Card } from '@/components/ui/surface';
 import type { MethodologyState, QuizQuestion } from '@/lib/domain';
 import { relativeDay, time } from '@/lib/format';
+import { lessonLinks, splitPages, uploadedAs, type LessonLink } from '@/lib/lessonLinks';
 import { cn } from '@/lib/utils';
 import { tr } from '@/lib/i18n';
 
@@ -29,10 +30,12 @@ function Linkify({ text }: { text: string }) {
 
 /** Goals, skills, timed plan, equipment and the protected slides of today's program lesson. */
 export function MethodologySection({ state, lessonId }: { state: MethodologyState; lessonId: string }) {
+  const [active, setActive] = React.useState<string>();
+  const viewer = React.useRef<HTMLDivElement>(null);
   if (state.state !== 'open') return <ClosedState state={state} />;
   const l = state.lesson;
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <Card className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary">
           <BookOpen className="size-4" /> {l.program.name} {tr('· урок')} {l.number}
@@ -43,6 +46,14 @@ export function MethodologySection({ state, lessonId }: { state: MethodologyStat
           )}
         </div>
         <h2 className="mt-1.5 text-xl font-extrabold tracking-tight">{l.topic}</h2>
+        <Instructions
+          links={lessonLinks(l.equipment).filter((x) => x.instruction)}
+          materials={l.materials.filter((m) => m.status === 'ready')}
+          onOpen={(id) => {
+            setActive(id);
+            viewer.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+        />
 
         {l.goals && (
           <Block icon={<Target />} title={tr('Цели урока')}>
@@ -75,8 +86,62 @@ export function MethodologySection({ state, lessonId }: { state: MethodologyStat
         )}
       </Card>
       {!!l.quiz?.length && <QuizCard quiz={l.quiz} title={`${l.number}. ${l.topic}`} />}
-      <Materials materials={l.materials} lessonId={lessonId} />
+      <div ref={viewer} className="scroll-mt-32">
+        <Materials materials={l.materials} lessonId={lessonId} active={active} onActive={setActive} />
+      </div>
     </div>
+  );
+}
+
+/**
+ * What the children build from: the card's «Нұсқаулық» line as big buttons, the spare LEGO file smaller below.
+ * An uploaded instruction opens in the viewer of this page, a link opens in a new tab.
+ */
+function Instructions({ links, materials, onOpen }: { links: LessonLink[]; materials: { id: string; title: string; pages: number }[]; onOpen: (materialId: string) => void }) {
+  if (!links.length) return null;
+  const main = links.filter((x) => x.instruction === 'main');
+  const backup = links.filter((x) => x.instruction === 'backup');
+  const button = (x: LessonLink, big: boolean) => {
+    const file = uploadedAs(x, materials);
+    const { name, pages: written } = splitPages(x.title);
+    const pages = file?.pages || written;
+    const look = cn(
+      'flex w-full items-center text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&_svg]:shrink-0',
+      big
+        ? 'min-h-18 gap-3.5 rounded-2xl bg-primary px-4 py-3 text-primary-fg hover:brightness-110 [&_svg]:size-6'
+        : 'min-h-11 gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-fg hover:bg-surface-2 [&_svg]:size-4',
+    );
+    const body = (
+      <>
+        <BookOpen />
+        <span className="min-w-0 flex-1">
+          <span className={cn('block break-words font-bold leading-tight', big ? 'text-lg' : 'text-sm')}>{name}</span>
+          {!!pages && <span className={cn('tabular block', big ? 'text-sm font-semibold' : 'text-xs text-fg-muted')}>{tr('{0} стр.', pages)}</span>}
+        </span>
+        {!file && <ExternalLink className="opacity-80" aria-hidden />}
+      </>
+    );
+    return file ? (
+      <button key={x.url} type="button" onClick={() => onOpen(file.id)} className={look}>
+        {body}
+      </button>
+    ) : (
+      <a key={x.url} href={x.url} target="_blank" rel="noopener noreferrer" className={look}>
+        {body}
+      </a>
+    );
+  };
+  return (
+    <section className="mt-4 grid gap-3" aria-label={tr('Инструкция по сборке')}>
+      <h3 className="text-sm font-bold text-fg-muted">{tr('Инструкция по сборке')}</h3>
+      {!!main.length && <div className={cn('grid gap-2.5', main.length > 1 && 'sm:grid-cols-2')}>{main.map((x) => button(x, true))}</div>}
+      {!!backup.length && (
+        <div className="grid gap-1.5">
+          <p className="text-[13px] font-semibold text-fg-muted">{tr('Запасная инструкция')}</p>
+          <div className="grid gap-2 sm:grid-cols-2">{backup.map((x) => button(x, false))}</div>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -146,17 +211,20 @@ function Plan({ plan }: { plan: { title: string; minutes: number; description?: 
 function Materials({
   materials,
   lessonId,
+  active,
+  onActive: setActive,
 }: {
   materials: { id: string; title: string; kind: 'document' | 'image' | 'video'; status: string }[];
   lessonId: string;
+  active: string | undefined;
+  onActive: (id: string) => void;
 }) {
   const ready = materials.filter((m) => m.status === 'ready');
-  const [active, setActive] = React.useState(ready[0]?.id);
   const current = ready.find((m) => m.id === active) ?? ready[0];
   if (!materials.length) return null;
   if (!current) return <Card className="p-5 text-sm text-fg-muted">{tr('Материалы урока ещё обрабатываются. Обновите страницу через минуту.')}</Card>;
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-1 gap-2">
       {ready.length > 1 && (
         <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={tr('Материалы урока')}>
           {ready.map((m) => (
@@ -175,7 +243,7 @@ function Materials({
           ))}
         </div>
       )}
-      <ProtectedViewer key={current.id} materialId={current.id} groupLessonId={lessonId} kind={current.kind} title={current.title} />
+      <ProtectedViewer key={current.id} materialId={current.id} groupLessonId={lessonId} kind={current.kind} title={current.title} openedByTap={!!active} />
     </div>
   );
 }
