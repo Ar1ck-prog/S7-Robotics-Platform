@@ -1,5 +1,5 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
-import { isUploaded, lessonLinks, tabletUrl } from '../src/lib/lessonLinks';
+import { isUploaded, lessonLinks, splitPages, tabletUrl } from '../src/lib/lessonLinks';
 
 /**
  * Building instructions in «Класс» → «Методика»: the PDF links of the card's «Нұсқаулық» line.
@@ -57,6 +57,12 @@ test.describe('lessonLinks', () => {
     expect(isUploaded({ url: CLOUD, title: 'Snail', youtube: false }, ['Инструкция LEGO · Snail'])).toBe(false);
   });
 
+  test('the number of pages is split from the name', () => {
+    expect(splitPages('Alarm Device, 71 бет')).toEqual({ name: 'Alarm Device', pages: 71 });
+    expect(splitPages('MILO Arm 1, 14 бет')).toEqual({ name: 'MILO Arm 1', pages: 14 });
+    expect(splitPages('Нұсқаулық')).toEqual({ name: 'Нұсқаулық', pages: null });
+  });
+
   test('only PDF files go through the viewer', () => {
     expect(tabletUrl(pdf('a'))).toBe(`https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(pdf('a'))}`);
     expect(tabletUrl(CLOUD)).toBe(CLOUD);
@@ -74,17 +80,32 @@ async function setup(page: Page) {
   const material = (id: string, title: string) => ({ id, title, kind: 'document', status: 'ready', pages: 19, version: 1, isCurrent: true });
   const user = { id: 'u1', role: 'MENTOR', fullName: 'Тест', phone: '+77010000001', status: 'active', createdAt: at(0), locale: 'ru' };
   const tablet = { id: 't1', name: 'Планшет 1', branchId: null, sortOrder: 1, paired: true, online: true, screen: { type: 'idle', at: at(0), seq: 1 } };
+  const methodology = {
+    state: 'open',
+    releaseAt: at(-30),
+    lesson: { id: 'm9', number: 9, topic: 'Жерсерік', equipment: EQUIPMENT, goals: null, homework: null, plan: [], quiz: [], materials: [material('p', 'Презентация · 9-сабақ'), material('i', 'Инструкция LEGO · Grab')], skills: [], program: { id: 'pr', name: 'WeDo' } },
+  };
+  const workspace = {
+    lesson: { ...lesson, room: null, cancelReason: null, feedbackSentAt: null, substitution: false, mentorName: 'Тест' },
+    group: { id: 'g1', name: 'A1', courseName: 'WeDo', courseColor: '#1E9BE6', branchName: null },
+    attendance: { canEdit: true, editableUntil: null, reason: null },
+    students: [],
+    feedback: { text: '', skillIds: [], media: [], sentAt: null, updatedAt: null, templates: [] },
+    skills: [],
+    lessonSkillIds: [],
+    methodology,
+    nav: { prev: null, next: null },
+  };
   const GET: Record<string, unknown> = {
     '/me/counters': { chats: 0, tasks: 0, notifications: 0 },
     '/classroom/tablets': [tablet],
     '/classroom/files': [],
     '/classwork/day': { date: at(0).slice(0, 10), lessons: [lesson] },
     '/classwork/week': { lessons: [] },
-    '/lessons/l1/methodology': {
-      state: 'open',
-      releaseAt: at(-30),
-      lesson: { id: 'm9', number: 9, topic: 'Жерсерік', equipment: EQUIPMENT, materials: [material('p', 'Презентация · 9-сабақ'), material('i', 'Инструкция LEGO · Grab')], skills: [], program: { id: 'pr', name: 'WeDo' } },
-    },
+    '/lessons/l1/methodology': methodology,
+    '/lessons/l1/workspace': workspace,
+    '/lessons/l1/program': { programId: 'pr', programName: 'WeDo', description: null, current: 9, scheduled: 9, manual: null, canPick: false, lessons: [], students: [] },
+    '/mentor/trials': [],
   };
   await page.routeWebSocket(/socket\.io/, (ws) => void ws.close());
   await page.route('**/api/**', (route: Route) => {
@@ -114,4 +135,24 @@ test('«Класс» shows the instructions, marks the backup and does not repea
   await page.locator('div.rounded-xl', { hasText: 'Satellite, 19 бет' }).last().getByRole('button').first().click();
   await expect.poll(() => shown.length).toBe(1);
   expect(shown[0]).toMatchObject({ type: 'link', url: tabletUrl(pdf('sat')), title: 'Satellite, 19 бет', tabletIds: ['t1'] });
+});
+
+test('the lesson page shows the instructions as buttons right under the title', async ({ page }) => {
+  await setup(page);
+  await page.goto('/mentor/lesson/l1');
+  const block = page.getByRole('region', { name: 'Инструкция по сборке' });
+  await expect(block).toBeVisible();
+  // nothing sticks out of a phone screen
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  // a link opens the file itself in a new tab
+  const satellite = block.getByRole('link', { name: 'Satellite 19 стр.' });
+  await expect(satellite).toHaveAttribute('href', pdf('sat'));
+  await expect(satellite).toHaveAttribute('target', '_blank');
+  await expect(block.getByRole('link', { name: 'Антенна-локатор 9 стр.' })).toHaveAttribute('href', CLOUD);
+  // the spare file stands apart
+  await expect(block.getByText('Запасная инструкция')).toBeVisible();
+  await expect(block.getByRole('link', { name: 'Motion 17 стр.' })).toBeVisible();
+  // an uploaded one is a button that switches the viewer below
+  await block.getByRole('button', { name: /^Grab/ }).click();
+  await expect(page.getByRole('tab', { name: 'Инструкция LEGO · Grab' })).toHaveAttribute('aria-selected', 'true');
 });

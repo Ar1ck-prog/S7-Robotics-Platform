@@ -205,14 +205,14 @@ function Lesson({ lessonId, base }: { lessonId: string; base: string }) {
         </div>
       </nav>
 
-      <div className="mt-4 grid gap-8 pb-6">
+      <div className="mt-4 grid grid-cols-1 gap-8 pb-6">
         <section id="attendance" className="scroll-mt-32">
           {base==='/mentor/lesson'&&<Trials from={dayKz(Date.parse(lesson.startsAt))} to={dayKz(Date.parse(lesson.startsAt))} lessonId={lessonId}/>}
           <AttendanceSection ws={ws.data} />
         </section>
         <section id="methodology" className="scroll-mt-32">
           <h2 className="mb-3 text-lg font-bold">{tr('Методика урока')}</h2>
-          <div className="grid gap-4">
+          <div className="grid grid-cols-1 gap-4">
             <ProgramPicker lessonId={lesson.id} />
             <LessonMethodology state={ws.data.methodology} lessonId={lesson.id} />
           </div>

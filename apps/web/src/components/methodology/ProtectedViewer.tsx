@@ -26,12 +26,15 @@ export function ProtectedViewer({
   kind,
   title,
   className,
+  openedByTap = true,
 }: {
   materialId: string;
   groupLessonId?: string;
   kind: MaterialKind;
   title?: string;
   className?: string;
+  /** false: the viewer is just a part of the page, so on a tablet it waits for a tap before going full screen */
+  openedByTap?: boolean;
 }) {
   const session = useQuery({
     queryKey: ['media-session', materialId, groupLessonId],
@@ -152,8 +155,8 @@ export function ProtectedViewer({
   // opened by a tap on a tablet (a material tab): the tap still counts, so go full screen at once
   React.useEffect(() => {
     const ua = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
-    if (touchScreen && ua?.isActive) enterFull();
-  }, [touchScreen, enterFull]);
+    if (openedByTap && touchScreen && ua?.isActive) enterFull();
+  }, [openedByTap, touchScreen, enterFull]);
 
   React.useEffect(() => {
     if (!pseudo) return;

@@ -70,6 +70,15 @@ const modelName = (title: string) =>
     .replace(/^еңкею датчигі бар cody$/, 'cody tilt sensor')
     .trim();
 
+/** An uploaded lesson material with this instruction, if there is one. */
+export const uploadedAs = <M extends { title: string }>(x: LessonLink, materials: M[]): M | undefined =>
+  x.instruction ? materials.find((m) => modelName(m.title) === modelName(x.title)) : undefined;
+
 /** The same instruction is already uploaded as a lesson material, so the link would show it twice. */
-export const isUploaded = (x: LessonLink, materialTitles: string[]) =>
-  !!x.instruction && materialTitles.some((t) => modelName(t) === modelName(x.title));
+export const isUploaded = (x: LessonLink, materialTitles: string[]) => !!uploadedAs(x, materialTitles.map((title) => ({ title })));
+
+/** «Alarm Device, 71 бет» → the name and the number of pages, for a button. */
+export function splitPages(title: string): { name: string; pages: number | null } {
+  const m = title.match(/^(.*?),?\s*(\d+)\s*бет$/);
+  return m?.[1] ? { name: m[1], pages: Number(m[2]) } : { name: title, pages: null };
+}
