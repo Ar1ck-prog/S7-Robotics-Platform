@@ -58,9 +58,18 @@ export function lessonLinks(text: string | null | undefined): LessonLink[] {
 export const tabletUrl = (url: string) =>
   PDF_RE.test(url) ? `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(url)}` : url;
 
-/** The same instruction is already uploaded as a lesson material («Alarm Device.pdf» ↔ «Alarm Device, 71 бет»). */
-export const isUploaded = (x: LessonLink, materialTitles: string[]) => {
-  if (!x.instruction) return false;
-  const name = x.title.replace(/,\s*\d+\s*бет.*$/, '').toLowerCase().trim();
-  return materialTitles.some((t) => t.toLowerCase().replace(/\.pdf$/, '').replace(/^[\d\s.–-]+/, '').trim() === name);
-};
+/** «Инструкция LEGO · Snail», «Alarm Device.pdf», «Alarm Device, 71 бет» → the bare model name, «alarm device». */
+const modelName = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/\.pdf$/, '')
+    .replace(/^инструкция lego\s*·\s*/, '')
+    .replace(/,.*$/, '') // «, 71 бет», «MILO Arm 1, қозғалыс датчигі»
+    .replace(/\s*\(кейін\)$/, '')
+    .replace(/^[\d\s.–-]+/, '')
+    .replace(/^еңкею датчигі бар cody$/, 'cody tilt sensor')
+    .trim();
+
+/** The same instruction is already uploaded as a lesson material, so the link would show it twice. */
+export const isUploaded = (x: LessonLink, materialTitles: string[]) =>
+  !!x.instruction && materialTitles.some((t) => modelName(t) === modelName(x.title));
