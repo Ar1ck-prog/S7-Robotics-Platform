@@ -5,7 +5,10 @@
 # Пароль читается из файла в переменную окружения и не печатается.
 param(
     [string]$Tools = (Join-Path $env:USERPROFILE 'roboeasy-android-tools'),
-    [string]$Keys = (Join-Path $env:USERPROFILE 's7-tablet-android')
+    [string]$Keys = (Join-Path $env:USERPROFILE 's7-tablet-android'),
+    # Только для проверки на эмуляторе: отладочная сборка с другим адресом, например http://10.0.2.2:5199/tablet/.
+    # Файл сайта s7-tablet.apk при этом не меняется.
+    [string]$EmulatorHome = ''
 )
 $ErrorActionPreference = 'Stop'
 $fso = New-Object -ComObject Scripting.FileSystemObject
@@ -24,9 +27,15 @@ Get-ChildItem $PSScriptRoot -Force | Where-Object { $_.Name -notin @('build', '.
 $env:JAVA_HOME = $jdk
 Push-Location $work
 try {
-    & .\gradlew.bat --offline assembleRelease
-    if ($LASTEXITCODE -ne 0) { throw 'gradle assembleRelease failed' }
+    if ($EmulatorHome) { & .\gradlew.bat --offline --no-daemon assembleDebug "-Ps7home=$EmulatorHome" } else { & .\gradlew.bat --offline --no-daemon assembleRelease }
+    if ($LASTEXITCODE -ne 0) { throw 'gradle build failed' }
 } finally { Pop-Location }
+
+if ($EmulatorHome) {
+    Copy-Item (Join-Path $work 'app\build\outputs\apk\debug\app-debug.apk') (Join-Path $keys 's7-tablet-emulator.apk') -Force
+    "OK: $(Join-Path $keys 's7-tablet-emulator.apk')"
+    return
+}
 
 $unsigned = Join-Path $work 'app\build\outputs\apk\release\app-release-unsigned.apk'
 $aligned = Join-Path $keys 's7-tablet-aligned.apk'

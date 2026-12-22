@@ -203,6 +203,10 @@
   /* Inside the «S7 Планшет» app (apps/tablet-android) the page gets window.S7Android: WeDo/SPIKE start directly,
      no Play Market, and the app itself is already full screen. In ordinary Chrome nothing changes. */
   var native = window.S7Android || null;
+  /* App 1.1+: it hears the mentor itself (also behind WeDo/SPIKE), starts the apps once per command and hands new
+     screens over through window.S7Screen */
+  var nativeAuto = false;
+  try { nativeAuto = !!(native && native.auto && native.auto()); } catch (e) { /* older app */ }
   function openNative(pkg) { try { return !!(native && native.openApp(pkg)); } catch (e) { return false; } }
   function show(id) {
     for (var i = 0; i < SCREENS.length; i++) $(SCREENS[i]).className = $(SCREENS[i]).className.replace(/\s*hidden/g, '') + (SCREENS[i] === id ? '' : ' hidden');
@@ -216,7 +220,7 @@
     return m ? m[1] : null;
   }
   function token() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
-  function setToken(t) { try { if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) { /* private mode */ } }
+  function setToken(t) { try { if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) { /* private mode */ } if (nativeAuto) { try { native.paired(); } catch (e) { /* ignore */ } } }
 
   function request(method, path, body, cb) {
     var x = new XMLHttpRequest();
@@ -366,7 +370,7 @@
       $('appBtn').href = appLink(a.pkg);
       $('app').querySelector('.hint').style.display = native ? 'none' : '';
       show('app');
-      if (native) openNative(a.pkg); // the mentor pressed «open»: start it right away, the button stays for a second try
+      if (native && !nativeAuto) openNative(a.pkg); // the mentor pressed «open»: start it right away, the button stays for a second try
       return;
     }
     if (s.type === 'material') {
@@ -377,6 +381,8 @@
       loadSession();
     }
   }
+
+  if (nativeAuto) window.S7Screen = apply;
 
   function stopMedia() {
     clearTimeout(renewTimer);
