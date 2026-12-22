@@ -58,12 +58,13 @@ export function lessonLinks(text: string | null | undefined): LessonLink[] {
 export const tabletUrl = (url: string) =>
   PDF_RE.test(url) ? `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(url)}` : url;
 
-/** «Инструкция LEGO · Snail», «Alarm Device.pdf», «Alarm Device, 71 бет» → the bare model name, «alarm device». */
+/** «Инструкция LEGO · Alarm Device (71 стр.)», «Запасная · Motion», «Alarm Device.pdf», «Alarm Device, 71 бет» → the bare model name, «alarm device». */
 const modelName = (title: string) =>
   title
     .toLowerCase()
     .replace(/\.pdf$/, '')
-    .replace(/^инструкция lego\s*·\s*/, '')
+    .replace(/^(?:инструкция(?: lego)?|запасная)\s*·\s*/, '')
+    .replace(/\s*\(\d+ стр\.\)$/, '')
     .replace(/,.*$/, '') // «, 71 бет», «MILO Arm 1, қозғалыс датчигі»
     .replace(/\s*\(кейін\)$/, '')
     .replace(/^[\d\s.–-]+/, '')

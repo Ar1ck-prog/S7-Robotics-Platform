@@ -55,6 +55,12 @@ test.describe('lessonLinks', () => {
     expect(isUploaded(link('Cody Tilt Sensor, 6 бет'), ['Инструкция LEGO · Еңкею датчигі бар Cody (кейін)'])).toBe(true);
     expect(isUploaded(link('MILO Arm 1, 14 бет'), ['Инструкция LEGO · MILO', 'Инструкция LEGO · MILO Arm 2, еңкею датчигі'])).toBe(false);
     expect(isUploaded({ url: CLOUD, title: 'Snail', youtube: false }, ['Инструкция LEGO · Snail'])).toBe(false);
+    // the names with the number of pages, the spare file and the models that are not from LEGO
+    expect(isUploaded(link('Alarm Device, 71 бет'), ['Инструкция LEGO · Alarm Device (71 стр.)'])).toBe(true);
+    expect(isUploaded(link('Cody Tilt Sensor, 6 бет'), ['Инструкция LEGO · Еңкею датчигі бар Cody (кейін) (6 стр.)'])).toBe(true);
+    expect(isUploaded(link('Motion, 17 бет'), ['Запасная · Motion'])).toBe(true);
+    expect(isUploaded(link('Кран (Crane, Ł. Brodowski), 61 бет'), ['Инструкция · Кран (Crane, Ł. Brodowski) (61 стр.)'])).toBe(true);
+    expect(isUploaded(link('Мұнаралы кран (Ganz crane), 58 бет'), ['Инструкция · Кран (Crane, Ł. Brodowski) (61 стр.)'])).toBe(false);
   });
 
   test('the number of pages is split from the name', () => {
