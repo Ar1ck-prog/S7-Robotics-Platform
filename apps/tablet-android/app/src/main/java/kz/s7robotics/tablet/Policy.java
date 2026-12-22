@@ -49,6 +49,41 @@ public final class Policy {
         return l.contains("lego") && keyword(l) != null;
     }
 
+    // ---------- classroom commands ----------
+
+    /**
+     * Whether a screen from the server is a new command. The same screen comes again after every reconnect and every
+     * check, and a slow answer may bring an older one: neither may switch the tablet. The time (ISO, server clock)
+     * covers a number that went back, e.g. after a database restore.
+     */
+    public static boolean isNew(long lastSeq, String lastAt, long seq, String at) {
+        if (seq > lastSeq) return true;
+        return at != null && lastAt != null && !lastAt.isEmpty() && at.compareTo(lastAt) > 0;
+    }
+
+    private static final Pattern YOUTUBE = Pattern.compile(
+            "^https?://(?:(?:www|m|music)\\.)?(?:youtube\\.com/(?:watch\\?(?:[^#]*&)?v=|shorts/|embed/|live/)|youtu\\.be/)([\\w-]{11})");
+
+    /** The page plays these itself (the same rule as youtubeId in tablet/index.html). */
+    public static boolean isYoutubeVideo(String url) {
+        return url != null && YOUTUBE.matcher(url).find();
+    }
+
+    /** Address to open right away for this screen, or null when the S7 page shows it. */
+    public static String linkToOpen(String type, String url) {
+        return "link".equals(type) && isWeb(url) && !isYoutubeVideo(url) ? url : null;
+    }
+
+    /** Clear-text http is refused by the app, almost every site answers on https as well. */
+    public static String https(String url) {
+        return url != null && url.regionMatches(true, 0, "http://", 0, 7) ? "https://" + url.substring(7) : url;
+    }
+
+    /** How long the PIN stays closed after wrong tries: nothing for the first 4, then 1 minute after each. */
+    public static long pinWaitMs(int wrongTries) {
+        return wrongTries < 5 ? 0 : 60_000;
+    }
+
     private static String keyword(String pkg) {
         String l = pkg.toLowerCase(Locale.ROOT);
         if (l.contains("wedo")) return "wedo";

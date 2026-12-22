@@ -1,4 +1,5 @@
 import kz.s7robotics.tablet.Policy;
+import kz.s7robotics.tablet.Site;
 import java.util.Arrays;
 import java.util.List;
 
@@ -45,6 +46,64 @@ public class PolicyTest {
         eq(false, Policy.isAllowedApp("com.android.settings"), "settings blocked");
         eq(false, Policy.isAllowedApp("com.google.android.youtube"), "youtube blocked");
         eq(false, Policy.isAllowedApp(null), "null blocked");
+        switching();
+        links();
         System.out.println("PolicyTest: " + n + " checks ok");
+    }
+
+    /** A command switches the tablet once, whatever the connection repeats. */
+    static void switching() {
+        String t5 = "2026-12-22T10:00:05.000Z", t6 = "2026-12-22T10:00:06.000Z";
+        eq(true, Policy.isNew(5, t5, 6, t6), "next command");
+        eq(false, Policy.isNew(6, t6, 6, t6), "the same screen after a reconnect");
+        eq(false, Policy.isNew(6, t6, 5, t5), "a late answer with an older screen");
+        eq(true, Policy.isNew(5, t5, 9, t6), "commands missed while offline: the latest one counts");
+        eq(true, Policy.isNew(40, t5, 12, t6), "number went back after a database restore, time is newer");
+        eq(false, Policy.isNew(0, "", 0, ""), "nothing was ever shown");
+        eq(true, Policy.isNew(0, "", 1, t5), "first command after pairing");
+
+        eq("https://scratch.mit.edu/projects/1", Policy.linkToOpen("link", "https://scratch.mit.edu/projects/1"), "a link opens at once");
+        eq(null, Policy.linkToOpen("link", "https://www.youtube.com/watch?v=abcdefghijk"), "a YouTube video stays on the S7 page");
+        eq(null, Policy.linkToOpen("link", "https://youtu.be/abcdefghijk?t=5"), "short YouTube link too");
+        eq(null, Policy.linkToOpen("link", "https://youtube.com/shorts/abcdefghijk"), "shorts too");
+        eq(null, Policy.linkToOpen("material", ""), "a slide is on the S7 page");
+        eq(null, Policy.linkToOpen("link", "javascript:alert(1)"), "not a web address");
+
+        eq(0L, Policy.pinWaitMs(4), "four wrong PINs: no pause");
+        eq(60000L, Policy.pinWaitMs(5), "fifth wrong PIN: a minute");
+    }
+
+    /** Only the site of the mentor's link. */
+    static void links() {
+        Site s = Site.of("https://www.example.kz/game?x=1");
+        eq(true, s.allows("https://example.kz/next"), "same site without www");
+        eq(true, s.allows("http://play.example.kz/"), "its subdomain");
+        eq(true, s.allows("https://EXAMPLE.kz:443/a b|c"), "case, port, odd characters");
+        eq(false, s.allows("https://google.com/?q=example.kz"), "another site with the name in the address");
+        eq(false, s.allows("https://example.kz.evil.com/"), "the name as a prefix");
+        eq(false, s.allows("https://notexample.kz/"), "the name as a suffix");
+        eq(false, s.allows("https://example.kz@evil.com/"), "the name as a login");
+        eq(false, s.allows("https://evil.com\\@example.kz/"), "backslash trick");
+        eq(false, s.allows("intent://example.kz#Intent;end"), "not http");
+        eq(false, s.allows(null), "null");
+
+        Site shortLink = Site.of("https://bit.ly/abc");
+        eq(false, shortLink.allows("https://real.site/"), "short link: other sites closed");
+        eq(true, shortLink.add("https://real.site/"), "redirect while opening");
+        eq(true, shortLink.allows("https://real.site/2"), "then the real site is open");
+        eq(false, shortLink.allows("https://third.site/"), "and nothing else");
+
+        Site yt = Site.of("https://youtu.be/abcdefghijk");
+        eq(true, yt.allows("https://www.youtube.com/watch?v=abcdefghijk"), "YouTube on its own hosts");
+        eq(true, yt.allows("https://m.youtube.com/"), "mobile YouTube");
+        eq(false, yt.add("https://ads.example.com/"), "an advert does not lead out of YouTube");
+        eq(null, Site.of("tel:123"), "no site for tel:");
+
+        Site docs = Site.of("https://docs.google.com/viewer?url=https%3A%2F%2Fle-www-live-s.legocdn.com%2Fa.pdf&embedded=true");
+        eq(true, docs.allows("https://docs.google.com/viewerng/viewer?url=x"), "PDF viewer");
+        eq(false, docs.allows("https://www.google.com/search?q=games"), "but not Google search");
+
+        eq("https://a.kz/x", Policy.https("http://a.kz/x"), "http becomes https");
+        eq("https://a.kz/x", Policy.https("https://a.kz/x"), "https stays");
     }
 }

@@ -1,12 +1,15 @@
-# Настройка одного планшета под «S7 Планшет» (подробно: README.md).
-# Перед запуском: на планшете удалены все аккаунты (Google, Samsung), включена «Отладка по USB», планшет подключён кабелем.
+﻿# Настройка планшетов под «S7 Планшет»: все подключённые по USB за один запуск (подробно: README.md).
+# На каждом планшете заранее: удалены все аккаунты (Google, Samsung), включена «Отладка по USB», подключён кабель.
 #   powershell -ExecutionPolicy Bypass -File setup-tablet.ps1
+# Если один планшет не прошёл, остальные настраиваются дальше. В конце список: какой готов, какой нет и почему.
+# Уже настроенные планшеты скрипт просто обновляет, привязка к классу и PIN сохраняются.
 param(
     [string]$Apk = (Join-Path $PSScriptRoot '..\web\public\tablet\s7-tablet.apk'),
     [string]$Adb = (Join-Path $env:USERPROFILE 'roboeasy-android-tools\sdk\platform-tools\adb.exe')
 )
 $ErrorActionPreference = 'Stop'
-$Owner = 'kz.s7robotics.tablet/.AdminReceiver'
+$Pkg = 'kz.s7robotics.tablet'
+$Owner = "$Pkg/.AdminReceiver"
 
 if (-not (Test-Path $Adb)) {
     $cmd = Get-Command adb -ErrorAction SilentlyContinue
@@ -14,40 +17,121 @@ if (-not (Test-Path $Adb)) {
     $Adb = $cmd.Source
 }
 if (-not (Test-Path $Apk)) { throw "Нет APK: $Apk" }
-function Invoke-Adb { & $Adb @args }
+$Apk = (Resolve-Path $Apk).Path
 
-$devices = @(Invoke-Adb devices | Select-String -Pattern "`tdevice$")
-if ($devices.Count -ne 1) {
-    Invoke-Adb devices
-    throw "Нужен ровно один планшет в статусе device (сейчас: $($devices.Count)). Если пишет unauthorized — подтвердите отладку на экране планшета."
+# adb с ограничением по времени: зависший планшет не держит остальные
+function Invoke-Adb([string[]]$Arguments, [int]$Seconds = 30) {
+    $info = New-Object System.Diagnostics.ProcessStartInfo $Adb, (($Arguments | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' ')
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    $info.StandardOutputEncoding = [Text.Encoding]::UTF8
+    $p = [Diagnostics.Process]::Start($info)
+    $out = $p.StandardOutput.ReadToEndAsync()
+    $err = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($Seconds * 1000)) {
+        $p.Kill()
+        throw "планшет не ответил за $Seconds секунд. Посмотрите, нет ли вопроса на его экране, и переподключите кабель"
+    }
+    return ($out.Result + "`n" + $err.Result).Trim()
 }
-$model = (Invoke-Adb shell getprop ro.product.model).Trim()
-$android = (Invoke-Adb shell getprop ro.build.version.release).Trim()
-"Планшет: $model, Android $android"
 
-$accounts = @(Invoke-Adb shell dumpsys account | Select-String -Pattern 'Account \{name=.*, type=(.*)\}' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique)
-if ($accounts.Count -gt 0) {
-    "На планшете есть аккаунты: $($accounts -join ', ')"
-    throw "Удалите их: Настройки → Учётные записи и архивация → Управление учётными записями (Google и Samsung), потом запустите скрипт снова."
+function Install-S7([string]$Serial) {
+    $sh = { param([string]$Command, [int]$Seconds = 30) Invoke-Adb @('-s', $Serial, 'shell', $Command) $Seconds }
+    $notes = @()
+
+    $policy = & $sh 'dumpsys device_policy'
+    $owner = if ($policy -match 'Device Owner:\s*admin=ComponentInfo\{([^/}]+)/') { $Matches[1] } else { '' }
+    if ($owner -and $owner -ne $Pkg) { throw "у планшета уже есть другой владелец устройства: $owner" }
+    if (-not $owner) {
+        $accounts = @([regex]::Matches((& $sh 'dumpsys account'), 'Account \{name=.*?, type=([^}]*)\}') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        if ($accounts.Count) { throw "остались аккаунты ($($accounts -join ', ')). Удалите их: Настройки > Учётные записи, потом запустите скрипт снова" }
+        $users = [regex]::Matches((& $sh 'pm list users'), 'UserInfo\{').Count
+        if ($users -gt 1) { throw "на планшете несколько пользователей или «Защищённая папка» ($users). Оставьте одного и запустите скрипт снова" }
+    }
+
+    Write-Host '  ставлю приложение…'
+    $out = Invoke-Adb @('-s', $Serial, 'install', '-r', $Apk) 180
+    if ($out -notmatch '(?m)^Success') {
+        if ($out -match 'UPDATE_INCOMPATIBLE') { throw 'стоит «S7 Планшет» с другой подписью. Удалите его на планшете и запустите скрипт снова' }
+        if ($out -match 'VERSION_DOWNGRADE') { throw 'на планшете версия новее этого APK' }
+        if ($out -match 'INSUFFICIENT_STORAGE') { throw 'на планшете нет места' }
+        if ($out -match 'USER_RESTRICTED|INSTALL_CANCELED') { throw 'планшет запретил установку по USB. Включите «Установка через USB» в параметрах разработчика' }
+        throw "установка не удалась: $(($out -split "`n" | Where-Object { $_.Trim() } | Select-Object -Last 1))"
+    }
+
+    if (-not $owner) {
+        Write-Host '  назначаю владельцем устройства…'
+        $out = & $sh "dpm set-device-owner $Owner" 60
+        if ($out -notmatch 'Success') { # сразу после установки или включения Android иногда ещё не готов
+            Start-Sleep -Seconds 5
+            $out = & $sh "dpm set-device-owner $Owner" 60
+        }
+        if ($out -notmatch 'Success') {
+            $why = if ($out -match 'account') { 'на планшете остался аккаунт' } elseif ($out -match 'several users|users on the device') { 'на планшете второй пользователь' } elseif ($out -match 'Exception: (.+)') { $Matches[1].Trim() } else { ($out -split "`n" | Where-Object { $_.Trim() } | Select-Object -First 1) }
+            throw "блокировка не включилась: $why. Приложение установлено, но без блокировки"
+        }
+    }
+
+    # обычно уже есть; возвращает права, если планшет потерял их (например, сел сразу после установки)
+    & $sh "dpm set-active-admin $Owner" | Out-Null
+
+    # чтобы система не выгружала S7 и он мог сам выходить на экран
+    & $sh "dumpsys deviceidle whitelist +$Pkg" | Out-Null
+    & $sh "cmd appops set $Pkg SYSTEM_ALERT_WINDOW allow" | Out-Null
+    & $sh "cmd appops set $Pkg RUN_ANY_IN_BACKGROUND allow" | Out-Null
+    & $sh "am start -n $Pkg/.MainActivity" | Out-Null # при первом запуске S7 назначает себя главным экраном
+    Start-Sleep -Seconds 3
+    & $sh "am start -a android.intent.action.MAIN -c android.intent.category.HOME" | Out-Null
+
+    $locked = $false
+    for ($i = 0; $i -lt 10 -and -not $locked; $i++) {
+        Start-Sleep -Seconds 1
+        $locked = (& $sh 'dumpsys activity activities') -match 'mLockTaskModeState=LOCKED'
+    }
+    if (-not $locked) { throw 'приложение установлено, но планшет не заблокировался. Перезагрузите его и проверьте кнопку «Домой»' }
+
+    $apps = & $sh 'pm list packages'
+    if ($apps -notmatch 'lego\S*wedo') { $notes += 'нет WeDo 2.0' }
+    if ($apps -notmatch 'com\.lego\.education\.spikenext') {
+        $notes += if ($apps -match 'lego\S*spike') { 'только старое SPIKE Legacy' } else { 'нет SPIKE' }
+    }
+    return $notes
 }
-$users = @(Invoke-Adb shell pm list users | Select-String -Pattern 'UserInfo\{')
-if ($users.Count -gt 1) { throw "На планшете несколько пользователей ($($users.Count)). Оставьте одного (Настройки → Пользователи), потом снова." }
 
-$lego = @(Invoke-Adb shell pm list packages | Select-String -Pattern 'lego' | ForEach-Object { $_.ToString().Replace('package:', '').Trim() })
-"LEGO на планшете: $(if ($lego.Count) { $lego -join ', ' } else { 'нет' })"
-if (-not ($lego -match 'wedo')) { "  ! WeDo 2.0 не установлен — поставьте из Play Маркета позже через меню ментора" }
-if (-not ($lego -match 'spike')) { "  ! SPIKE не установлен — поставьте из Play Маркета позже через меню ментора" }
+$result = @()
+$list = (Invoke-Adb @('devices', '-l') 30) -split "`n" | Where-Object { $_ -match '^(\S+)\s+(device|unauthorized|offline|no permissions|recovery|sideload)\b' }
+if (-not $list) { throw 'Планшетов не видно. Проверьте кабель (он должен передавать данные) и «Отладку по USB».' }
+"Подключено: $(@($list).Count)"
+foreach ($line in $list) {
+    $null = $line -match '^(\S+)\s+(device|unauthorized|offline|no permissions|recovery|sideload)\b'
+    $serial = $Matches[1]
+    $state = $Matches[2]
+    $row = [pscustomobject]@{ Name = $serial; Ok = $false; Text = '' }
+    try {
+        if ($state -eq 'unauthorized') { throw 'разрешите отладку на экране планшета и запустите скрипт снова' }
+        if ($state -ne 'device') { throw "планшет не отвечает ($state). Переподключите кабель" }
+        $info = (Invoke-Adb @('-s', $serial, 'shell', 'getprop ro.product.model; getprop ro.build.version.release') 30) -split "`n" | ForEach-Object { $_.Trim() }
+        $row.Name = "$($info[0]), Android $($info[1]), $serial"
+        "`n$($row.Name)"
+        $notes = @(Install-S7 $serial)
+        $row.Ok = $true
+        $row.Text = if ($notes.Count) { "$($notes -join ', '): поставьте из Play Маркета через меню ментора" } else { '' }
+        '  готово'
+    } catch {
+        $row.Text = $_.Exception.Message
+        "  не получилось: $($row.Text)"
+    }
+    $result += $row
+}
 
-"Устанавливаю S7 Планшет…"
-Invoke-Adb install -r $Apk
-if ($LASTEXITCODE -ne 0) { throw "Установка не удалась" }
-
-"Делаю S7 Планшет владельцем устройства…"
-$out = Invoke-Adb shell dpm set-device-owner $Owner 2>&1
-$out
-if (($out -join ' ') -notmatch 'Success') { throw "dpm set-device-owner не прошёл. Чаще всего мешает оставшийся аккаунт или второй пользователь." }
-
-Invoke-Adb shell am start -n kz.s7robotics.tablet/.MainActivity | Out-Null
-""
-"Готово. На планшете: привяжите его к классу как обычно, затем 3 секунды держите левый верхний угол и задайте PIN ментора."
-"Аккаунт Google можно вернуть позже (меню ментора → Снять блокировку → Wi-Fi/настройки), блокировке это не мешает."
+"`n===== Итог ====="
+foreach ($r in $result) {
+    $mark = if ($r.Ok) { 'ГОТОВ   ' } else { 'НЕ ГОТОВ' }
+    "$mark  $($r.Name)$(if ($r.Text) { ': ' + $r.Text })"
+}
+$good = @($result | Where-Object { $_.Ok }).Count
+"`nГотово $good из $($result.Count)."
+if ($good) { 'Дальше на каждом новом планшете: код класса, потом 3 секунды держать левый верхний угол и задать PIN ментора.' }
+if ($good -lt $result.Count) { exit 1 }
