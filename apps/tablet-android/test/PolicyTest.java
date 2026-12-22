@@ -18,6 +18,10 @@ public class PolicyTest {
         List<String> installed = Arrays.asList("com.android.chrome", "com.lego.education.wedo", "com.lego.education.spikeprime");
         eq("com.lego.education.wedo", Policy.resolvePackage("com.lego.education.wedo", installed), "exact id");
         eq("com.lego.education.spikeprime", Policy.resolvePackage("com.lego.education.spike", installed), "spike under another id");
+        eq("com.lego.education.spikenext", Policy.resolvePackage("com.lego.education.spikenext",
+                Arrays.asList("com.lego.education.spike", "com.lego.education.spikenext")), "current SPIKE before SPIKE Legacy");
+        eq("com.lego.education.spike", Policy.resolvePackage("com.lego.education.spikenext",
+                Arrays.asList("com.lego.education.spike")), "only SPIKE Legacy installed");
         eq(null, Policy.resolvePackage("com.lego.education.spike", Arrays.asList("com.android.chrome")), "spike missing");
         eq(null, Policy.resolvePackage("com.android.settings", installed), "not a lego app");
 

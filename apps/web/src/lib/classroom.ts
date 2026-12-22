@@ -61,7 +61,7 @@ export type ClassApp = 'spike' | 'wedo';
  * the tablet shows a big button, the child taps it, the app opens (or Google Play, if it is not installed).
  */
 export const CLASS_APPS: Record<ClassApp, { title: string; pkg: string; color: string }> = {
-  spike: { title: 'SPIKE', pkg: 'com.lego.education.spike', color: '#F5C400' },
+  spike: { title: 'SPIKE', pkg: 'com.lego.education.spikenext', color: '#F5C400' },
   wedo: { title: 'WeDo 2.0', pkg: 'com.lego.education.wedo', color: '#2BA8E0' },
 };
 

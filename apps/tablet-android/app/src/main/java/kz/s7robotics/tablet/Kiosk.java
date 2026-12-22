@@ -24,7 +24,7 @@ final class Kiosk {
 
     static final String TAG = "S7Kiosk";
     static final String WEDO = "com.lego.education.wedo";
-    static final String SPIKE = "com.lego.education.spike";
+    static final String SPIKE = "com.lego.education.spikenext";
     private static final String[] GRANT = {
             Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT,
             Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
