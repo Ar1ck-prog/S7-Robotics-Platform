@@ -9,6 +9,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  CircleCheck,
   FileUp,
   Download,
   Globe,
@@ -28,6 +29,7 @@ import {
   Tablet as TabletIcon,
   Timer,
   Trash2,
+  Undo2,
   Unplug,
   Volume1,
   Volume2,
@@ -56,6 +58,7 @@ import {
   commandTablets,
   lowerHand,
   screenLabel,
+  releaseTablets,
   setClassTimer,
   showOnTablets,
   tabletProblems,
@@ -71,14 +74,16 @@ import { tr } from '@/lib/i18n';
 import { isUploaded, lessonLinks, tabletUrl } from '@/lib/lessonLinks';
 import { useBranches } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { lessonNow, OtherTablets, TakeCard } from './TakeTablets';
 
 type Tab = 'methodology' | 'files' | 'apps' | 'message';
 
 /**
  * «Класс»: the mentor's computer controls the classroom tablets.
- * Pick tablets (or all), then show a methodology slide, an uploaded instruction, an app or a link on all of them at once.
+ * Several groups work at once, so the mentor first takes tablets for the group; everything shown goes only to them.
  */
 export default function ClassroomPage() {
+  const qc = useQueryClient();
   const user = useUser();
   const admin = isAdminRole(user.role);
   const connected = useClassroomLive();
@@ -87,13 +92,33 @@ export default function ClassroomPage() {
   const [tab, setTab] = React.useState<Tab>('methodology');
   const [busy, setBusy] = React.useState(false);
   const [addOpen, setAddOpen] = React.useState(false);
+  const [finish, setFinish] = React.useState(false);
 
   const list = tablets.data ?? [];
-  const targets = selected.size ? list.filter((t) => selected.has(t.id)) : list;
-  const onlineCount = list.filter((t) => t.online).length;
+  const mine = list.filter((t) => t.hold?.mine);
+  const others = list.filter((t) => !t.hold?.mine);
+  const picked = mine.filter((t) => selected.has(t.id)); // only some of the group
+  const targets = picked.length ? picked : mine;
+  const hold = mine[0]?.hold;
+  const onlineCount = mine.filter((t) => t.online).length;
+  const noTablets = () => toast.error(list.length ? tr('Сначала возьмите планшеты для группы') : tr('Сначала добавьте планшеты'));
+
+  const release = async (ids?: string[]) => {
+    setBusy(true);
+    try {
+      await releaseTablets(ids);
+      if (!ids) setSelected(new Set());
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      await qc.invalidateQueries({ queryKey: ['classroom-tablets'] });
+      setBusy(false);
+      setFinish(false);
+    }
+  };
 
   const show = async (cmd: ShowCommand, quiet = false) => {
-    if (!targets.length) return toast.error(tr('Сначала добавьте планшеты'));
+    if (!targets.length) return noTablets();
     setBusy(true);
     try {
       const r = await showOnTablets(
@@ -111,7 +136,7 @@ export default function ClassroomPage() {
   };
 
   const command = async (name: TabletCommand, value?: number, ids = targets.map((t) => t.id)) => {
-    if (!ids.length) return toast.error(tr('Сначала добавьте планшеты'));
+    if (!ids.length) return noTablets();
     try {
       const r = await commandTablets(name, ids, value);
       if (r.online) toast.success(tr('Отправлено на планшеты онлайн: {0}', r.online));
@@ -131,12 +156,13 @@ export default function ClassroomPage() {
 
   // what the chosen tablets show now (taken from the first one): drives the page arrows
   const current = targets.find((t) => t.screen?.type !== 'idle')?.screen;
+  const menu = (t: Tablet) => (admin || (t.online && !t.hold) ? <TabletMenu t={t} admin={admin} onCommand={command} /> : null);
 
   return (
     <>
       <PageHeader
         title={tr('Класс')}
-        description={tr('Откройте инструкцию, файл, приложение или ссылку сразу на всех планшетах класса')}
+        description={tr('Откройте инструкцию, файл, приложение или ссылку сразу на всех планшетах вашей группы')}
         actions={
           <>
             <Badge tone={connected ? 'success' : 'warning'} dot>
@@ -152,50 +178,77 @@ export default function ClassroomPage() {
       />
 
       {/* tablets */}
-      <Card className="mb-4">
-        <CardBody className="grid gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-bold">{tr('Планшеты')}</h2>
-            <span className="text-sm text-fg-muted">{tr('онлайн {0} из {1}', onlineCount, list.length)}</span>
-            <div className="ml-auto flex gap-1">
-              <Button size="sm" variant={selected.size === 0 ? 'soft' : 'ghost'} onClick={() => setSelected(new Set())}>
-                {tr('Все')}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setSelected(new Set(list.filter((t) => t.online).map((t) => t.id)))} disabled={!onlineCount}>
-                {tr('Только онлайн')}
-              </Button>
-              {!!list.length && <ClassMenu tablets={targets} onCommand={command} />}
-            </div>
-          </div>
-          {tablets.isLoading ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-              {Array.from({ length: 9 }, (_, i) => (
-                <div key={i} className="skeleton h-20 rounded-xl" />
-              ))}
-            </div>
-          ) : !list.length ? (
+      {tablets.isLoading ? (
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          {Array.from({ length: 5 }, (_, i) => (
+            <div key={i} className="skeleton h-20 rounded-xl" />
+          ))}
+        </div>
+      ) : !list.length ? (
+        <Card className="mb-4">
+          <CardBody>
             <EmptyState
               compact
               icon={<TabletIcon />}
               title={tr('Планшетов пока нет')}
               description={admin ? tr('Добавьте планшет и введите на нём код подключения.') : tr('Попросите администратора подключить планшеты класса.')}
             />
-          ) : (
+          </CardBody>
+        </Card>
+      ) : !mine.length ? (
+        <TakeCard tablets={list} menu={menu} />
+      ) : (
+        <Card className="mb-4">
+          <CardBody className="grid gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-bold">{hold?.group ? tr('Группа {0}', hold.group) : tr('Мои планшеты')}</h2>
+              <span className="text-sm text-fg-muted">{tr('онлайн {0} из {1}', onlineCount, mine.length)}</span>
+              <div className="ml-auto flex flex-wrap gap-1">
+                {!!picked.length && (
+                  <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+                    {tr('Вся группа')}
+                  </Button>
+                )}
+                <ClassMenu tablets={targets} onCommand={command} />
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => setFinish(true)}>
+                  <CircleCheck /> {tr('Закончить урок')}
+                </Button>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-              {list.map((t) => (
-                <TabletTile key={t.id} t={t} selected={selected.has(t.id)} anySelected={selected.size > 0} onToggle={() => toggle(t.id)} admin={admin} onCommand={command} />
+              {mine.map((t) => (
+                <TabletTile
+                  key={t.id}
+                  t={t}
+                  selected={selected.has(t.id)}
+                  anySelected={picked.length > 0}
+                  onToggle={() => toggle(t.id)}
+                  admin={admin}
+                  onCommand={command}
+                  onRelease={() => release([t.id])}
+                />
               ))}
             </div>
-          )}
-          <p className="text-xs text-fg-subtle">
-            {selected.size
-              ? tr('Команды уйдут на выбранные планшеты: {0}. Нажмите «Все», чтобы снова управлять всеми.', selected.size)
-              : tr('Команды уйдут на все планшеты. Нажмите на планшет, чтобы выбрать только некоторые.')}
-          </p>
-        </CardBody>
-      </Card>
+            <p className="text-xs text-fg-subtle">
+              {picked.length
+                ? tr('Команды уйдут только на выбранные: {0}. Нажмите «Вся группа», чтобы снова управлять всеми.', picked.length)
+                : tr('Команды уйдут на все планшеты вашей группы. Нажмите на планшет, чтобы выбрать только некоторые.')}
+            </p>
+            <OtherTablets tablets={others} groupId={hold?.groupId ?? null} menu={menu} />
+          </CardBody>
+        </Card>
+      )}
+      <ConfirmDialog
+        open={finish}
+        onOpenChange={setFinish}
+        title={tr('Закончить урок?')}
+        description={tr('Экраны этих планшетов очистятся, и их сможет взять другая группа.')}
+        confirmText={tr('Закончить урок')}
+        loading={busy}
+        onConfirm={() => void release()}
+      />
 
-      {!!list.length && <TimerCard tablets={targets} />}
+      {!!mine.length && <TimerCard tablets={targets} />}
 
       {/* now showing */}
       {current && current.type !== 'idle' && <NowShowing screen={current} busy={busy} onShow={show} />}
@@ -214,7 +267,7 @@ export default function ClassroomPage() {
               { value: 'message', label: tr('Сообщение') },
             ]}
           />
-          {tab === 'methodology' && <MethodologyPanel busy={busy} onShow={show} />}
+          {tab === 'methodology' && <MethodologyPanel key={hold?.groupId ?? ''} groupId={hold?.groupId ?? null} busy={busy} onShow={show} />}
           {tab === 'files' && <FilesPanel busy={busy} onShow={show} />}
           {tab === 'apps' && <AppsPanel busy={busy} onShow={show} />}
           {tab === 'message' && <MessagePanel busy={busy} onShow={show} />}
@@ -235,6 +288,7 @@ function TabletTile({
   onToggle,
   admin,
   onCommand,
+  onRelease,
 }: {
   t: Tablet;
   selected: boolean;
@@ -242,6 +296,7 @@ function TabletTile({
   onToggle: () => void;
   admin: boolean;
   onCommand: SendCommand;
+  onRelease: () => void;
 }) {
   const qc = useQueryClient();
   const problems = tabletProblems(t);
@@ -265,9 +320,12 @@ function TabletTile({
     >
       <button type="button" onClick={onToggle} className="absolute inset-0 rounded-xl" aria-pressed={selected} aria-label={tr('Выбрать {0}', t.name)} />
       <div className="pointer-events-none flex items-center gap-2 pr-8">
-        <span className={cn('size-2.5 shrink-0 rounded-full', t.online ? 'bg-success' : 'bg-fg-subtle/40')} aria-hidden />
+        {selected ? (
+          <Check className="size-4 shrink-0 text-primary" aria-hidden />
+        ) : (
+          <span className={cn('size-2.5 shrink-0 rounded-full', t.online ? 'bg-success' : 'bg-fg-subtle/40')} aria-hidden />
+        )}
         <span className="truncate font-semibold">{t.name}</span>
-        {selected && <Check className="size-4 shrink-0 text-primary" aria-hidden />}
       </div>
       <div className="pointer-events-none mt-1 flex items-center gap-2 text-xs text-fg-muted">
         <span className="min-w-0 flex-1 truncate" title={now}>{now}</span>
@@ -283,11 +341,9 @@ function TabletTile({
           <Hand /> {tr('Подхожу')}
         </Button>
       )}
-      {(admin || t.online) && (
-        <div className="absolute right-1 top-1 z-10">
-          <TabletMenu t={t} admin={admin} onCommand={onCommand} />
-        </div>
-      )}
+      <div className="absolute right-1 top-1 z-10">
+        <TabletMenu t={t} admin={admin} onCommand={onCommand} onRelease={onRelease} />
+      </div>
     </div>
   );
 }
@@ -414,7 +470,7 @@ function TimerCard({ tablets }: { tablets: Tablet[] }) {
   );
 }
 
-function TabletMenu({ t, admin, onCommand }: { t: Tablet; admin: boolean; onCommand: SendCommand }) {
+function TabletMenu({ t, admin, onCommand, onRelease }: { t: Tablet; admin: boolean; onCommand: SendCommand; onRelease?: () => void }) {
   const qc = useQueryClient();
   const [code, setCode] = React.useState<{ code: string; expiresAt: string; qr: string } | null>(null);
   const [rename, setRename] = React.useState(false);
@@ -441,7 +497,12 @@ function TabletMenu({ t, admin, onCommand }: { t: Tablet; admin: boolean; onComm
           </Button>
         </MenuTrigger>
         <MenuContent>
-          {t.online && (
+          {onRelease && (
+            <MenuItem onSelect={onRelease}>
+              <Undo2 /> {tr('Вернуть планшет')}
+            </MenuItem>
+          )}
+          {t.online && (!t.hold || t.hold.mine) && (
             <>
               <MenuItem onSelect={() => onCommand('find', undefined, [t.id])}>
                 <Bell /> {tr('Найти: подать сигнал')}
@@ -453,7 +514,7 @@ function TabletMenu({ t, admin, onCommand }: { t: Tablet; admin: boolean; onComm
           )}
           {admin && (
             <>
-              {t.online && <MenuSeparator />}
+              {t.online && (!t.hold || t.hold.mine) && <MenuSeparator />}
               <MenuItem onSelect={makeCode}>
                 <KeyRound /> {t.paired ? tr('Подключить заново') : tr('Код подключения')}
               </MenuItem>
@@ -651,7 +712,7 @@ function NowShowing({ screen, busy, onShow }: { screen: TabletScreen; busy: bool
 type PanelProps = { busy: boolean; onShow: (c: ShowCommand, quiet?: boolean) => void };
 
 /** Today's lessons and the lesson of the week → the program lesson's materials (same access rules as the lesson page). */
-function MethodologyPanel({ busy, onShow }: PanelProps) {
+function MethodologyPanel({ busy, onShow, groupId }: PanelProps & { groupId: string | null }) {
   const day = useDay();
   const week = useWeek();
   const today = (day.data?.lessons ?? []).filter((l) => l.status !== 'cancelled');
@@ -659,14 +720,9 @@ function MethodologyPanel({ busy, onShow }: PanelProps) {
   const [lessonId, setLessonId] = React.useState('');
   React.useEffect(() => {
     if (lessonId || day.isLoading || !lessons.length) return;
-    // the lesson running now, else the next one, else the first of the day
-    const now = Date.now();
-    const pick =
-      lessons.find((l) => new Date(l.startsAt).getTime() - 15 * 60_000 <= now && new Date(l.endsAt).getTime() >= now) ??
-      today.find((l) => new Date(l.startsAt).getTime() > now) ??
-      lessons[0];
-    setLessonId(pick.id);
-  }, [lessons, today, lessonId, day.isLoading]);
+    const own = lessons.filter((l) => l.groupId === groupId); // the group that has the tablets
+    setLessonId((own.length ? lessonNow(own) : lessonNow(lessons, today)).id);
+  }, [lessons, today, lessonId, day.isLoading, groupId]);
 
   const m = useQuery({
     queryKey: ['classroom-methodology', lessonId],

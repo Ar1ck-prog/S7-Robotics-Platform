@@ -65,6 +65,16 @@ export class ClassTablet extends AppBaseEntity {
 
   @Column({ type: 'jsonb', default: () => `'{"type":"idle","at":"","seq":0}'::jsonb` })
   screen: ScreenWithMeta;
+
+  /** the mentor who took the tablet for a lesson; only their commands reach it until heldUntil */
+  @Column({ type: 'uuid', nullable: true })
+  heldById: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  heldGroupId: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  heldUntil: Date | null;
 }
 
 export enum ClassFileStatus {

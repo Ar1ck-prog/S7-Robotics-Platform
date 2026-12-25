@@ -29,7 +29,18 @@ import { CurrentUser, Public, Roles } from '../common/decorators';
 import { UploadedFile as Upload } from '../methodology/materials.service';
 import { MethodologyModule } from '../methodology/methodology.module';
 import { Role, User } from '../users/user.entity';
-import { BroadcastDto, CommandDto, HandDto, PairDto, TabletDto, TabletStatusDto, TimerDto, UpdateTabletDto } from './classroom.dto';
+import {
+  BroadcastDto,
+  CommandDto,
+  HandDto,
+  PairDto,
+  ReleaseTabletsDto,
+  TabletDto,
+  TabletStatusDto,
+  TakeTabletsDto,
+  TimerDto,
+  UpdateTabletDto,
+} from './classroom.dto';
 import { ClassFile, ClassTablet } from './classroom.entities';
 import { ClassroomGateway } from './classroom.gateway';
 import { ClassroomService } from './classroom.service';
@@ -63,6 +74,17 @@ export class ClassroomController {
   }
   @Post('tablets/:id/unpair') unpair(@Param('id', uuid) id: string, @CurrentUser() a: Actor) {
     return this.svc.unpair(a, id);
+  }
+
+  @HttpCode(200)
+  @Post('take')
+  take(@Body() dto: TakeTabletsDto, @CurrentUser() a: Actor) {
+    return this.svc.take(a, dto);
+  }
+  @HttpCode(200)
+  @Post('release')
+  release(@Body() dto: ReleaseTabletsDto, @CurrentUser() a: Actor) {
+    return this.svc.release(a, dto);
   }
 
   @Post('show') show(@Body() dto: BroadcastDto, @CurrentUser() a: Actor) {

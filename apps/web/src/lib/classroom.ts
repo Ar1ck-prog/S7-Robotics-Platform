@@ -52,6 +52,8 @@ export interface Tablet {
   info?: TabletInfo | null;
   /** since when a child waits for the mentor */
   hand?: string | null;
+  /** who has taken it for a lesson; null — free */
+  hold?: { mine: boolean; by: string; groupId: string | null; group: string | null } | null;
 }
 
 export interface ClassFile {
@@ -103,6 +105,13 @@ export const useClassFiles = () =>
     // conversion takes a few seconds: poll until every file is processed
     refetchInterval: (q) => (q.state.data?.some((f) => f.status === 'pending' || f.status === 'processing') ? 3000 : false),
   });
+
+/** «These are for my group»: until they are given back nobody else can switch them. */
+export const takeTablets = (tabletIds: string[], groupId: string | null, takeOver: string[] = []) =>
+  api<{ ok: true; tablets: number }>('/classroom/take', { method: 'POST', body: { tabletIds, groupId, takeOver } });
+
+/** Gives the tablets back (all of mine without a list); their screens are cleared. */
+export const releaseTablets = (tabletIds?: string[]) => api<{ ok: true; tablets: number }>('/classroom/release', { method: 'POST', body: { tabletIds } });
 
 export const showOnTablets = (cmd: ShowCommand, tabletIds: string[]) =>
   api<{ ok: true; tablets: number; online: number }>('/classroom/show', { method: 'POST', body: { ...cmd, tabletIds } });
@@ -179,6 +188,7 @@ export function useClassroomLive() {
 /** A child pressed «Позвать ментора»: say it once, wherever the mentor is on the page. */
 function handRaised(t: Tablet | undefined, since: string) {
   if (!t || t.hand === since || t.hand) return;
+  if (t.hold && !t.hold.mine) return; // a child of another group
   toast.info(tr('{0} зовёт ментора', t.name), { duration: 10_000 });
 }
 
