@@ -65,6 +65,10 @@ public class PolicyTest {
         eq(false, Policy.mayUpdate("app", false, true, 60 * min), "no update while WeDo is open");
         eq(true, Policy.mayUpdate("app", false, false, 0), "screen off: update");
         eq(false, Policy.mayUpdate("idle", true, false, 60 * min), "no update while the timer runs");
+        eq(true, Policy.mayReopen(true, false, 3_700), "WeDo crashed right after the start");
+        eq(false, Policy.mayReopen(true, true, 3_700), "crashed again: no endless loop");
+        eq(false, Policy.mayReopen(false, false, 3_700), "«Домой» or a command");
+        eq(false, Policy.mayReopen(true, false, 16_000), "the child has worked in it");
         eq(true, Policy.isNewer(3, 4), "newer");
         eq(false, Policy.isNewer(3, 3), "same version");
         eq(false, Policy.isNewer(3, 0), "broken version.json");

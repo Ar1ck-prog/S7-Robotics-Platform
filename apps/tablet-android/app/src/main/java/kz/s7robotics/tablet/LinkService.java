@@ -447,6 +447,7 @@ public class LinkService extends Service implements ClassSocket.Listener {
     private void carryOut(JSONObject s, boolean fresh) {
         MainActivity.deliver(s, fresh);
         if (!fresh) return;
+        MainActivity.appStarted(null);
         lastActive = SystemClock.elapsedRealtime();
         Device.wake(this);
         MainActivity.dark(false);
@@ -459,6 +460,7 @@ public class LinkService extends Service implements ClassSocket.Listener {
                 try {
                     startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                     opened = s.optString("app");
+                    MainActivity.appStarted(pkg);
                     ui.postDelayed(() -> ring(false), 1500); // «Класс» sees that WeDo is open
                     return;
                 } catch (RuntimeException e) {

@@ -115,4 +115,12 @@ public final class Policy {
         if (l.contains("ev3")) return "ev3";
         return null;
     }
+
+    /**
+     * WeDo 2.0 on Android 16 sometimes crashes about 3 seconds after its start and opens well the second time. S7 in front
+     * again so soon, without «Домой» or a new command (they clear the start), means that: open it once more, only once.
+     */
+    public static boolean mayReopen(boolean appStarted, boolean reopened, long sinceStartMs) {
+        return appStarted && !reopened && sinceStartMs >= 0 && sinceStartMs <= 15_000;
+    }
 }

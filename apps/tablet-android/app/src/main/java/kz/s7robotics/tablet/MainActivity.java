@@ -63,6 +63,10 @@ public class MainActivity extends Activity {
     private static MainActivity current;
     /** A command that came before the page was ready. */
     private static JSONObject waiting;
+    /** The LEGO app started last and when (elapsedRealtime); null: closed with «Домой» or replaced by a command. */
+    private static String startedApp;
+    private static long startedAt;
+    private static boolean reopened;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WebView web;
@@ -82,8 +86,11 @@ public class MainActivity extends Activity {
     private long linkOpeningUntil;
     private boolean homeReady;
     private String failed;
+    /** The page being loaded has already failed; Android may still report it as «finished». */
+    private boolean broken;
     private final Runnable retry = this::reloadFailed;
     private final Runnable forgetPanel = this::closePanel;
+    private final Runnable reopen = this::reopenApp;
     private final Runnable askPin = () -> { holding = false; pinDialog(); };
 
     @Override
@@ -146,10 +153,20 @@ public class MainActivity extends Activity {
         LinkService.start(this);
         Kiosk.setUp(this); // WeDo / SPIKE may have been installed since
         relockIfDue();
+        ui.removeCallbacks(reopen);
+        if (startedApp != null) ui.postDelayed(reopen, 700); // let Android finish closing the crashed one
+    }
+
+    /** «Домой», or S7 called to the front: the app was not closed by a crash. */
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        appStarted(null);
     }
 
     @Override
     protected void onPause() {
+        ui.removeCallbacks(reopen);
         resumed = false;
         super.onPause();
     }
@@ -322,6 +339,22 @@ public class MainActivity extends Activity {
 
     // ---------- apps ----------
 
+    /** Main thread. null: nothing to open again. */
+    static void appStarted(String pkg) {
+        startedApp = pkg;
+        startedAt = SystemClock.elapsedRealtime();
+        reopened = false;
+        if (current != null) current.ui.removeCallbacks(current.reopen);
+    }
+
+    private void reopenApp() {
+        String pkg = startedApp;
+        startedApp = null;
+        if (!resumed || !Policy.mayReopen(pkg != null, reopened, SystemClock.elapsedRealtime() - startedAt)) return;
+        Log.i(LinkService.TAG, "closed by itself, open again: " + pkg);
+        if (launch(pkg)) reopened = true; // launch() counts it as a new start
+    }
+
     /** Start WeDo / SPIKE. Returns false when it is not a LEGO app or not installed. */
     boolean launch(String wanted) {
         String pkg = Kiosk.resolve(this, wanted);
@@ -336,6 +369,7 @@ public class MainActivity extends Activity {
         try {
             startActivity(i);
             LinkService.opened = Policy.keyword(pkg);
+            appStarted(pkg);
             return true;
         } catch (RuntimeException e) {
             toast("Не удалось открыть приложение");
@@ -423,6 +457,7 @@ public class MainActivity extends Activity {
         @Override
         public void onPageStarted(WebView v, String url, Bitmap icon) {
             homeReady = false;
+            if (Policy.isWeb(url)) broken = false; // a new try; our own «no connection» page is not one
             if (!Policy.isWeb(url) || isHome(url)) return;
             if (site != null && site.allows(url)) return;
             v.stopLoading();
@@ -431,7 +466,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView v, String url) {
-            if (!isHome(url)) return;
+            if (!isHome(url) || broken) return; // after an error it must not cancel the next try
             homeReady = true;
             failed = null;
             linkOpeningUntil = 0;
@@ -450,6 +485,7 @@ public class MainActivity extends Activity {
         public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError err) {
             if (!r.isForMainFrame()) return;
             failed = r.getUrl().toString();
+            broken = true;
             v.loadDataWithBaseURL(null, offlinePage(isHome(failed)), "text/html", "utf-8", null);
             ui.removeCallbacks(retry);
             ui.postDelayed(retry, RETRY_MS);
