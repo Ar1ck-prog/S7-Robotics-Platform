@@ -11,7 +11,7 @@ public final class Policy {
 
     private static final Pattern ID = Pattern.compile("[?&]id=([A-Za-z0-9_.]+)");
 
-    /** The LEGO app the mentor asked for: the exact id, or the installed LEGO app with the same keyword (SPIKE has had several ids). */
+    /** The LEGO app the mentor asked for: the exact id, or the installed LEGO app with the same keyword (SPIKE and EV3 have had several ids). */
     public static String resolvePackage(String wanted, Collection<String> installed) {
         if (wanted == null || installed == null) return null;
         if (installed.contains(wanted)) return wanted;
@@ -107,10 +107,12 @@ public final class Policy {
         return wrongTries < 5 ? 0 : 60_000;
     }
 
-    private static String keyword(String pkg) {
+    /** 'wedo', 'spike' or 'ev3' for a LEGO app, else null. */
+    static String keyword(String pkg) {
         String l = pkg.toLowerCase(Locale.ROOT);
         if (l.contains("wedo")) return "wedo";
         if (l.contains("spike")) return "spike";
+        if (l.contains("ev3")) return "ev3";
         return null;
     }
 }

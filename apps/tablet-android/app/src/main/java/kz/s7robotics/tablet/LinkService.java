@@ -47,7 +47,7 @@ public class LinkService extends Service implements ClassSocket.Listener {
     static volatile boolean online;
     /** The last touch or command: rest and updates wait for a quiet time. */
     static volatile long lastActive = SystemClock.elapsedRealtime();
-    /** What was started last: 'wedo', 'spike' or 'other' (Settings, Play). Android does not tell what is really in front. */
+    /** What was started last: 'wedo', 'spike', 'ev3' or 'other' (Settings, Play). Android does not tell what is really in front. */
     static volatile String opened = "other";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -277,6 +277,7 @@ public class LinkService extends Service implements ClassSocket.Listener {
             o.put("locked", Kiosk.isLocked(this));
             o.put("wedo", Kiosk.resolve(this, Kiosk.WEDO) != null);
             o.put("spike", Kiosk.resolve(this, Kiosk.SPIKE) != null);
+            o.put("ev3", Kiosk.resolve(this, Kiosk.EV3) != null);
             o.put("bluetooth", Device.bluetoothOn(this));
             o.put("model", (Build.MODEL + ", Android " + Build.VERSION.RELEASE));
             body = o.toString();

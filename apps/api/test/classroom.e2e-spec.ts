@@ -108,6 +108,8 @@ describe('Classroom: tablets follow the mentor (e2e)', () => {
     const app = next<{ type: string; app: string }>(tablet, 'screen');
     await ctx.http().post('/api/classroom/show').set(c.mentorA.auth).send({ type: 'app', app: 'wedo' }).expect(201);
     expect(await app).toMatchObject({ type: 'app', app: 'wedo', title: 'WeDo 2.0' });
+    const ev3 = await ctx.http().post('/api/classroom/show').set(c.mentorA.auth).send({ type: 'app', app: 'ev3' }).expect(201);
+    expect(ev3.body.ok).toBe(true);
   });
 
   it('rejects unsafe links and unknown apps', async () => {
@@ -177,13 +179,13 @@ describe('Classroom: tablets follow the mentor (e2e)', () => {
   it('the tablet tells its battery and calls the mentor; the mentor lowers the hand', async () => {
     const tablet = sockets.find((s) => (s.auth as { tablet?: string }).tablet)!;
     const post = (path: string, body: object, token = tabletToken) => ctx.http().post(`/api/classroom/device/${path}`).set('X-Tablet-Token', token).send(body);
-    await post('status', { battery: 15, charging: false, app: '1.2.0', front: 'wedo', wedo: true, spike: false, extra: 'x' }).expect(200);
+    await post('status', { battery: 15, charging: false, app: '1.2.0', front: 'ev3', wedo: true, spike: false, ev3: true, extra: 'x' }).expect(200);
     await post('status', { battery: 400 }).expect(400);
     await post('status', { battery: 50 }, 'nope').expect(401);
     await post('hand', { up: true }).expect(200);
     const seen = async () => (await ctx.http().get('/api/classroom/tablets').set(c.mentorA.auth).expect(200)).body[0];
     const t = await seen();
-    expect(t.info).toEqual({ battery: 15, charging: false, app: '1.2.0', front: 'wedo', wedo: true, spike: false });
+    expect(t.info).toEqual({ battery: 15, charging: false, app: '1.2.0', front: 'ev3', wedo: true, spike: false, ev3: true });
     expect(t.hand).toEqual(expect.any(String));
 
     const down = next<{ up: boolean }>(tablet, 'hand');

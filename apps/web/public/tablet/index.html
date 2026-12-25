@@ -208,7 +208,7 @@
 
 <div id="timer" class="hidden" role="timer"><span id="timerText"></span><i id="timerBar"></i></div>
 <button id="hand" class="hidden"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M12 22V9a3 3 0 0 1 6 0v9V6a3 3 0 0 1 6 0v12V9a3 3 0 0 1 6 0v15c0 7-4 12-11 12-5 0-8-2-10-6l-4-8a3 3 0 0 1 5-3z" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="handText"></span></button>
-<div id="offline" class="hidden"><span data-t="offlineHint">Нет интернета. Можно работать в WeDo или SPIKE</span><button id="offWedo">WeDo 2.0</button><button id="offSpike">SPIKE</button></div>
+<div id="offline" class="hidden"><span data-t="offlineHint">Нет интернета. Можно работать дальше</span><button id="offWedo">WeDo 2.0</button><button id="offSpike">SPIKE</button><button id="offEv3">EV3</button></div>
 
 <div id="bar" class="hidden">
   <b id="barName"></b><span id="barState"><span class="dot off"></span></span>
@@ -229,7 +229,8 @@
   var KEY = 's7.tablet';
   var APPS = {
     spike: { title: 'SPIKE', pkg: 'com.lego.education.spikenext', color: '#F5C400' },
-    wedo: { title: 'WeDo 2.0', pkg: 'com.lego.education.wedo', color: '#1277BA' }
+    wedo: { title: 'WeDo 2.0', pkg: 'com.lego.education.wedo', color: '#1277BA' },
+    ev3: { title: 'EV3 Classroom', pkg: 'com.lego.education.ev3classroom', color: '#C62828' }
   };
   var SCREENS = ['pair', 'loading', 'idle', 'message', 'link', 'app', 'view', 'vid', 'yt'];
   var IMMERSIVE = { view: 1, vid: 1, yt: 1 };
@@ -241,13 +242,13 @@
       tapButton: 'Батырманы бас', playHint: 'Play Market ашылса, онда «Ашу» батырмасын бас', full: 'Толық экран',
       connecting: 'қосылып жатыр…', online: 'байланыста', offline: 'байланыс жоқ, қайта қосыламыз…', serverError: 'Сервер қатесі',
       noServer: 'Сервермен байланыс жоқ', retry: '. Қайталаймыз…', noPages: 'Беттер жоқ', ytOut: 'YouTube-та ашу',
-      hand: 'Менторды шақыру', handUp: 'Ментор келе жатыр', timeUp: 'Уақыт бітті!', timerOn: 'Уақыт жүріп жатыр', offlineHint: 'Интернет жоқ. WeDo немесе SPIKE-та жұмыс істей беруге болады' },
+      hand: 'Менторды шақыру', handUp: 'Ментор келе жатыр', timeUp: 'Уақыт бітті!', timerOn: 'Уақыт жүріп жатыр', offlineHint: 'Интернет жоқ. Жұмыс істей беруге болады' },
     ru: { brand: 'S7 Robotics · Класс', pairTitle: 'Подключение планшета', pairHint: 'Введите 6-значный код, который показал администратор', pairBtn: 'Подключить',
       waiting: 'Ждём ментора', linkOpened: 'Ментор открыл ссылку', open: 'Открыть',
       tapButton: 'Нажми на кнопку', playHint: 'Если откроется Play Market, нажми там «Открыть»', full: 'Во весь экран',
       connecting: 'подключаемся…', online: 'на связи', offline: 'нет связи, переподключаемся…', serverError: 'Ошибка сервера',
       noServer: 'Нет связи с сервером', retry: '. Повторяем…', noPages: 'Нет страниц', ytOut: 'Открыть в YouTube',
-      hand: 'Позвать ментора', handUp: 'Ментор скоро подойдёт', timeUp: 'Время вышло!', timerOn: 'Время идёт', offlineHint: 'Нет интернета. Можно работать в WeDo или SPIKE' }
+      hand: 'Позвать ментора', handUp: 'Ментор скоро подойдёт', timeUp: 'Время вышло!', timerOn: 'Время идёт', offlineHint: 'Нет интернета. Можно работать дальше' }
   };
   var LANG_KEY = 's7.tablet.lang';
   var lang = 'kk';
@@ -500,11 +501,13 @@
   function drawOffline() {
     toggle('offWedo', apps.indexOf('wedo') >= 0);
     toggle('offSpike', apps.indexOf('spike') >= 0);
+    toggle('offEv3', apps.indexOf('ev3') >= 0);
     toggle('offline', longOffline && !!apps && !IMMERSIVE[shown] && shown !== 'pair');
     setBot($('idleBot'), longOffline ? 'sleep' : 'hi');
   }
   $('offWedo').onclick = function () { openNative(APPS.wedo.pkg); };
   $('offSpike').onclick = function () { openNative(APPS.spike.pkg); };
+  $('offEv3').onclick = function () { openNative(APPS.ev3.pkg); };
 
   function setOnline(on) {
     online = on;
@@ -626,7 +629,7 @@
       $('appBtn').style.background = a.color;
       $('appBtn').href = appLink(a.pkg);
       $('app').querySelector('.hint').style.display = native ? 'none' : '';
-      $('appBtn').style.color = s.app === 'wedo' ? '#fff' : '#0e1e45';
+      $('appBtn').style.color = s.app === 'spike' ? '#0e1e45' : '#fff';
       show('app');
       if (native && !nativeAuto) openNative(a.pkg); // the mentor pressed «open»: start it right away, the button stays for a second try
       return;

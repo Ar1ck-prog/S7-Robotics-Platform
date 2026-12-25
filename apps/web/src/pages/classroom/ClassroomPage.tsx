@@ -298,7 +298,7 @@ type SendCommand = (name: TabletCommand, value?: number, ids?: string[]) => void
 function nowLabel(t: Tablet) {
   const front = t.info?.front;
   if (front === 'off') return tr('Экран погашен');
-  if (front === 'wedo' || front === 'spike') return tr('Сейчас в {0}', CLASS_APPS[front].title);
+  if (front === 'wedo' || front === 'spike' || front === 'ev3') return tr('Сейчас в {0}', CLASS_APPS[front].title);
   if (t.screen?.type === 'app') return t.screen.title; // «Приложение …» does not fit the tile
   return screenLabel(t.screen);
 }
@@ -843,7 +843,7 @@ function AppsPanel({ busy, onShow }: PanelProps) {
   const [title, setTitle] = React.useState('');
   return (
     <div className="grid grid-cols-1 gap-4">
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {(Object.keys(CLASS_APPS) as ClassApp[]).map((k) => (
           <button
             key={k}
@@ -877,7 +877,7 @@ function AppsPanel({ busy, onShow }: PanelProps) {
         </button>
       </div>
       <p className="text-xs text-fg-subtle">
-        {tr('На планшетах с приложением «S7 Планшет» WeDo и SPIKE открываются сами. В обычном браузере появится большая кнопка, её нажимает ребёнок.')}{' '}
+        {tr('На планшетах с приложением «S7 Планшет» WeDo, SPIKE и EV3 открываются сами. В обычном браузере появится большая кнопка, её нажимает ребёнок.')}{' '}
         {tr('SPIKE в браузере на Android-планшете не видит хаб («Не подключено») — для работы с роботом открывайте приложение SPIKE.')}
       </p>
       <div className="grid gap-2 sm:grid-cols-[1fr_200px_auto] sm:items-end">

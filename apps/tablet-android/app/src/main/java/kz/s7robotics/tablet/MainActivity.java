@@ -335,7 +335,7 @@ public class MainActivity extends Activity {
         Device.radiosOn(this);
         try {
             startActivity(i);
-            LinkService.opened = pkg.contains("wedo") ? "wedo" : "spike";
+            LinkService.opened = Policy.keyword(pkg);
             return true;
         } catch (RuntimeException e) {
             toast("Не удалось открыть приложение");
@@ -384,7 +384,9 @@ public class MainActivity extends Activity {
         /** Which LEGO apps the page may offer while there is no connection. */
         @JavascriptInterface
         public String installed() {
-            return (Kiosk.resolve(MainActivity.this, Kiosk.WEDO) == null ? "" : "wedo ") + (Kiosk.resolve(MainActivity.this, Kiosk.SPIKE) == null ? "" : "spike");
+            StringBuilder s = new StringBuilder();
+            for (String app : Kiosk.APPS) if (Kiosk.resolve(MainActivity.this, app) != null) s.append(Policy.keyword(app)).append(' ');
+            return s.toString().trim();
         }
     }
 
@@ -479,6 +481,7 @@ public class MainActivity extends Activity {
         StringBuilder apps = new StringBuilder();
         if (home && Kiosk.resolve(this, Kiosk.WEDO) != null) apps.append("<button onclick=\"S7Android.openApp('").append(Kiosk.WEDO).append("')\">WeDo 2.0</button>");
         if (home && Kiosk.resolve(this, Kiosk.SPIKE) != null) apps.append("<button class=\"y\" onclick=\"S7Android.openApp('").append(Kiosk.SPIKE).append("')\">SPIKE</button>");
+        if (home && Kiosk.resolve(this, Kiosk.EV3) != null) apps.append("<button class=\"r\" onclick=\"S7Android.openApp('").append(Kiosk.EV3).append("')\">EV3</button>");
         return new String(b.toByteArray(), StandardCharsets.UTF_8)
                 .replace("{TITLE}", home ? "Интернет жоқ<br>Нет интернета" : "Сайт ашылмады<br>Сайт не открылся")
                 .replace("{TEXT}", "Қайта қосылып жатырмыз. Подключаемся сами, ничего нажимать не нужно.")
@@ -596,6 +599,7 @@ public class MainActivity extends Activity {
         p.section("Урок");
         p.tile(R.drawable.ic_play, "WeDo 2.0", installed(Kiosk.WEDO), Panel.BLUE, () -> open(Kiosk.WEDO));
         p.tile(R.drawable.ic_play, "SPIKE", installed(Kiosk.SPIKE), Panel.YELLOW, () -> open(Kiosk.SPIKE));
+        if (Kiosk.resolve(this, Kiosk.EV3) != null) p.tile(R.drawable.ic_play, "EV3 Classroom", "открыть", Panel.RED, () -> open(Kiosk.EV3)); // only a few tablets have it
         p.tile(R.drawable.ic_refresh, "Обновить экран", "если урок не открылся", Panel.SKY, () -> {
             closePanel();
             web.loadUrl(HOME);
