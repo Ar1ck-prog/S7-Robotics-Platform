@@ -2917,5 +2917,14 @@
  "Забрать": "Take",
  "Сначала возьмите планшеты для своей группы": "Take tablets for your group first",
  "Планшет только что занял другой ментор": "Another mentor has just taken the tablet",
- "Откройте инструкцию, файл, приложение или ссылку сразу на всех планшетах вашей группы": "Open instructions, a file, an app or a link on all tablets of your group at once"
+ "Откройте инструкцию, файл, приложение или ссылку сразу на всех планшетах вашей группы": "Open instructions, a file, an app or a link on all tablets of your group at once",
+ "Скачать приложение": "Download the app",
+ "Приложение для учеников": "App for students",
+ "Установите его на телефон, планшет или ноутбук, потом введите код подключения.": "Install it on a phone, tablet or laptop, then enter the pairing code.",
+ "QR-код страницы установки": "QR code of the install page",
+ "Наведите камеру телефона или планшета или откройте на нём адрес:": "Point the phone or tablet camera here, or open this address on it:",
+ "Скачать APK {0}": "Download APK {0}",
+ "Скачать APK": "Download APK",
+ "Для ноутбука": "For a laptop",
+ "APK подходит для Android 8 и новее. На ноутбуке и iPhone экран ученика ставится из браузера. Блокировка планшетов центра включается отдельно, с компьютера по USB.": "The APK works on Android 8 and newer. On a laptop or iPhone the student screen is installed from the browser. Locking the centre's tablets is done separately, from a computer over USB."
 }

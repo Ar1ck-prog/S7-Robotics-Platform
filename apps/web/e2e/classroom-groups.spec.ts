@@ -123,3 +123,14 @@ test('the admin still manages every tablet', async ({ page }) => {
   // a sound in the middle of another lesson would disturb it
   await expect(page.getByRole('menuitem', { name: 'Найти: подать сигнал' })).toHaveCount(0);
 });
+
+test('a mentor can get the app for a phone, a tablet and a laptop', async ({ page }) => {
+  await setup(page);
+  await page.goto('/mentor/class');
+  await page.getByRole('button', { name: 'Скачать приложение' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByAltText('QR-код страницы установки')).toBeVisible();
+  await expect(dialog.getByRole('link', { name: /Скачать APK \d/ })).toHaveAttribute('href', '/tablet/s7-tablet.apk');
+  await expect(dialog.getByRole('link', { name: 'Для ноутбука' })).toHaveAttribute('href', /\/tablet\/app\/$/);
+  await shot(page, '9-download');
+});
