@@ -74,6 +74,7 @@ import { tr } from '@/lib/i18n';
 import { isUploaded, lessonLinks, tabletUrl } from '@/lib/lessonLinks';
 import { useBranches } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { DownloadApp } from './DownloadApp';
 import { lessonNow, OtherTablets, TakeCard } from './TakeTablets';
 
 type Tab = 'methodology' | 'files' | 'apps' | 'message';
@@ -168,6 +169,7 @@ export default function ClassroomPage() {
             <Badge tone={connected ? 'success' : 'warning'} dot>
               {connected ? tr('На связи') : tr('Подключение…')}
             </Badge>
+            <DownloadApp />
             {admin && (
               <Button onClick={() => setAddOpen(true)}>
                 <Plus /> {tr('Добавить планшет')}

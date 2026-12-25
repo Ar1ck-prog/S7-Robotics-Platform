@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#d9eefb">
+<meta name="robots" content="noindex">
+<title>S7 Класс: установить</title>
+<link rel="manifest" href="/tablet/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/favicon.svg">
+<!-- «Install the pupil's screen»: Android gets the APK, a laptop / iPhone installs /tablet/ from the browser. Plain ES5, like ../index.html. -->
+<style>
+  @font-face { font-family: Nunito; src: url(../nunito-latin.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+2190-21FF; }
+  @font-face { font-family: Nunito; src: url(../nunito-cyrillic.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+  @font-face { font-family: Nunito; src: url(../nunito-cyrillic-ext.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; unicode-range: U+0460-048F, U+0492-04AF, U+04B2-052F; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #d9eefb; color: #0e1e45; font: 600 18px/1.45 Nunito, Roboto, "Segoe UI", Arial, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 20px 48px; }
+  .langs { text-align: right; }
+  .langs button { border: 0; border-radius: 14px; background: #fff; color: #0e1e45; font: inherit; font-weight: 800; font-size: 16px; min-width: 60px; height: 46px; margin-left: 6px; cursor: pointer; }
+  .langs button.on { background: #0e1e45; color: #fff; }
+  h1 { font-size: 34px; font-weight: 900; line-height: 1.1; margin: 18px 0 8px; }
+  h2 { font-size: 23px; font-weight: 900; margin: 0 0 12px; }
+  .muted { color: #3f5278; margin: 0 0 22px; }
+  section { background: #fff; border-radius: 24px; padding: 22px; margin-bottom: 14px; }
+  .btn { display: block; width: 100%; border: 0; border-radius: 18px; padding: 16px 20px; text-align: center; text-decoration: none; background: #1277ba; color: #fff; font: inherit; font-weight: 800; font-size: 20px; box-shadow: 0 5px 0 #0c5688; cursor: pointer; margin-bottom: 18px; }
+  .btn.soft { background: #e8f4fc; color: #0e1e45; box-shadow: 0 5px 0 #b9d8ec; }
+  .btn:active { transform: translateY(3px); }
+  a:focus-visible, button:focus-visible, summary:focus-visible { outline: 4px solid #ffc83d; outline-offset: 3px; }
+  ol { margin: 0; padding-left: 26px; } li { margin-bottom: 8px; }
+  details { background: #fff; border-radius: 24px; margin-bottom: 14px; padding: 0 22px; }
+  summary { font-weight: 800; font-size: 19px; padding: 18px 0; cursor: pointer; }
+  details > div { padding-bottom: 20px; }
+  .note { background: #fff6dc; border-radius: 16px; padding: 12px 16px; margin: 14px 0 0; font-size: 16px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="langs" id="langs"></div>
+  <h1 data-t="title"></h1>
+  <p class="muted" data-t="lead"></p>
+  <div id="here"></div>
+  <div id="rest"></div>
+</main>
+
+<div class="hidden" id="store">
+  <div id="android">
+    <div id="oldAndroid" class="note hidden" data-t="old" style="margin:0 0 16px"></div>
+    <a class="btn" id="apk" href="/tablet/s7-tablet.apk" download="S7-Class.apk"><span data-t="download"></span><span id="ver"></span></a>
+    <ol><li data-t="a1"></li><li data-t="a2"></li><li data-t="a3"></li></ol>
+    <p class="note" data-t="aNote"></p>
+  </div>
+  <div id="laptop">
+    <button class="btn hidden" id="install" data-t="install"></button>
+    <a class="btn" id="open" href="/tablet/" data-t="open"></a>
+    <ol><li data-t="l1"></li><li data-t="l2"></li></ol>
+    <p class="note" data-t="lNote"></p>
+  </div>
+  <div id="ios">
+    <a class="btn" href="/tablet/" data-t="open"></a>
+    <ol><li data-t="i1"></li><li data-t="i2"></li></ol>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var TEXT = {
+    ru: { title: 'Экран ученика S7', lead: 'Установите, и ментор сможет открывать на этом устройстве слайды и задания.',
+      android: 'Планшет или телефон Android', laptop: 'Ноутбук или компьютер', ios: 'iPhone или iPad',
+      download: 'Скачать приложение', open: 'Открыть экран ученика', install: 'Установить на этот компьютер',
+      old: 'На этом устройстве Android старше 8, приложение не установится. Откройте экран ученика в браузере: s7robotics.online/tablet/',
+      a1: 'Откройте скачанный файл S7-Class.apk.', a2: 'Если Android спросит, разрешите установку из этого источника и нажмите «Установить».', a3: 'Откройте S7 и введите 6 цифр. Код даёт администратор: в CRM «Класс», меню планшета, «Код подключения».',
+      aNote: 'Само приложение устройство не блокирует: телефоном можно пользоваться как обычно. Блокировку планшетов центра включают с компьютера по USB. WeDo, SPIKE и EV3 ставятся отдельно.',
+      l1: 'Введите 6 цифр. Код даёт администратор: в CRM «Класс», меню планшета, «Код подключения».', l2: 'Чтобы появился значок на рабочем столе: в Chrome или Edge откройте меню и выберите «Установить» или «Установить как приложение».',
+      lNote: 'Файл APK на ноутбуке не запускается, здесь он не нужен. Программы WeDo, SPIKE и EV3 на ноутбуке ребёнок открывает сам.',
+      i1: 'Введите 6 цифр. Код даёт администратор: в CRM «Класс», меню планшета, «Код подключения».', i2: 'Чтобы появился значок: в Safari нажмите «Поделиться», затем «На экран „Домой“».' },
+    kk: { title: 'S7 оқушы экраны', lead: 'Орнатыңыз, сонда ментор осы құрылғыда слайдтар мен тапсырмаларды аша алады.',
+      android: 'Android планшеті немесе телефоны', laptop: 'Ноутбук немесе компьютер', ios: 'iPhone немесе iPad',
+      download: 'Қосымшаны жүктеу', open: 'Оқушы экранын ашу', install: 'Осы компьютерге орнату',
+      old: 'Бұл құрылғыдағы Android 8-ден ескі, қосымша орнатылмайды. Оқушы экранын браузерде ашыңыз: s7robotics.online/tablet/',
+      a1: 'Жүктелген S7-Class.apk файлын ашыңыз.', a2: 'Android сұраса, осы көзден орнатуға рұқсат беріп, «Орнату» түймесін басыңыз.', a3: 'S7 қосымшасын ашып, 6 санды енгізіңіз. Кодты әкімші береді: CRM-де «Сынып», планшет мәзірі, «Қосылу коды».',
+      aNote: 'Қосымша құрылғыны бұғаттамайды: телефонды әдеттегідей қолдануға болады. Орталық планшеттерінің бұғаты компьютерден USB арқылы қосылады. WeDo, SPIKE және EV3 бөлек орнатылады.',
+      l1: '6 санды енгізіңіз. Кодты әкімші береді: CRM-де «Сынып», планшет мәзірі, «Қосылу коды».', l2: 'Жұмыс үстелінде белгіше болуы үшін Chrome немесе Edge мәзірін ашып, «Орнату» дегенді таңдаңыз.',
+      lNote: 'APK файлы ноутбукта іске қосылмайды, мұнда ол керек емес. Ноутбукта WeDo, SPIKE және EV3 бағдарламаларын бала өзі ашады.',
+      i1: '6 санды енгізіңіз. Кодты әкімші береді: CRM-де «Сынып», планшет мәзірі, «Қосылу коды».', i2: 'Белгіше болуы үшін Safari-де «Бөлісу», содан кейін «Басты экранға» түймесін басыңыз.' }
+  };
+  var KEY = 's7.install.lang', lang = 'ru';
+  try { if (localStorage.getItem(KEY) === 'kk') lang = 'kk'; } catch (e) { /* private mode */ }
+  function $(id) { return document.getElementById(id); }
+  var ua = navigator.userAgent, android = /Android (\d+)/.exec(ua);
+  // iPadOS introduces itself as a Mac, but only an iPad has a touch screen
+  var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var device = /Android/.test(ua) ? 'android' : ios ? 'ios' : 'laptop';
+
+  // this device first and open, the others folded below
+  var kinds = ['android', 'laptop', 'ios'];
+  var box = document.createElement('section');
+  box.innerHTML = '<h2 data-t="' + device + '"></h2>';
+  box.appendChild($(device));
+  $('here').appendChild(box);
+  for (var i = 0; i < kinds.length; i++) {
+    if (kinds[i] === device) continue;
+    var d = document.createElement('details');
+    d.innerHTML = '<summary data-t="' + kinds[i] + '"></summary>';
+    d.appendChild($(kinds[i]));
+    $('rest').appendChild(d);
+  }
+  if (android && Number(android[1]) < 8) $('oldAndroid').className = 'note';
+
+  function draw() {
+    document.documentElement.lang = lang;
+    document.title = TEXT[lang].title;
+    var els = document.querySelectorAll('[data-t]');
+    for (var j = 0; j < els.length; j++) els[j].textContent = TEXT[lang][els[j].getAttribute('data-t')];
+    $('langs').innerHTML = '<button type="button" data-l="ru"' + (lang === 'ru' ? ' class="on"' : '') + '>РУС</button><button type="button" data-l="kk"' + (lang === 'kk' ? ' class="on"' : '') + '>ҚАЗ</button>';
+    var bs = $('langs').getElementsByTagName('button');
+    for (j = 0; j < bs.length; j++) bs[j].onclick = function () {
+      lang = this.getAttribute('data-l');
+      try { localStorage.setItem(KEY, lang); } catch (e) { /* private mode */ }
+      draw();
+    };
+  }
+  draw();
+
+  var x = new XMLHttpRequest();
+  x.open('GET', '/tablet/version.json');
+  x.onload = function () { try { $('ver').textContent = ' · ' + JSON.parse(x.responseText).versionName; } catch (e) { /* the button works without it */ } };
+  x.send();
+
+  // Chrome / Edge on a laptop can install at once
+  var prompt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    prompt = e;
+    if (device !== 'laptop') return;
+    $('install').className = 'btn';
+    $('open').className = 'btn soft';
+  });
+  $('install').onclick = function () {
+    if (!prompt) return;
+    prompt.prompt();
+    prompt = null;
+    $('install').className = 'btn hidden';
+    $('open').className = 'btn';
+  };
+})();
+</script>
+</body>
+</html>

@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#d9eefb">
 <meta name="mobile-web-app-capable" content="yes">
 <title>S7 Robotics · Класс</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <!--
   Classroom tablet page («Класс»). Deliberately framework-free: plain ES5 + plain CSS, so it runs on old Android
   tablets (Chrome / Samsung Internet / WebView from Android 5 on), unlike the main React app.
@@ -132,6 +134,7 @@
   #found { background: #1f9d57; color: #fff; }
   #found .name { font-size: 110px; }
   #sleep { background: #000; }
+  /* a phone: in the corner the languages would cover the digits 2 and 3 */
   @media (max-height: 560px) {
     .bot { width: 190px; } .name { font-size: 46px; } .big { font-size: 38px; } .key { height: 62px; } .app { width: 190px; height: 190px; padding-top: 58px; }
   }
@@ -144,13 +147,21 @@
     .duo > .bot { margin: 0 0 20px; } .words { text-align: center; } .pad { margin: 0; } .bubble { max-width: 92%; }
     .bubble:before { left: 50%; top: -46px; margin: 0 0 0 -20px; border: 20px solid transparent; border-bottom: 28px solid #fff; border-top: 0; }
   }
+  /* a phone: in the corner the languages would cover the digits 2 and 3 */
+  @media (max-height: 560px), (max-width: 600px) {
+    #langs1 { position: static; display: inline-block; vertical-align: middle; margin-left: 4px; }
+    #langs1 .lang { padding: 0 12px; }
+    #pair h1 { font-size: 24px; } #pair .muted { font-size: 16px; }
+    #pair .cells { margin: 12px 0 4px; } #pair .error { margin: 4px 0 8px; font-size: 16px; }
+    #pair .btn { margin: 0; padding: 0 18px; height: 52px; line-height: 52px; font-size: 18px; vertical-align: middle; }
+    #pair .key { height: 62px; } #pair .words { margin-bottom: 16px; }
+  }
 </style>
 </head>
 <body>
 
 <!-- 1. pairing -->
 <div id="pair" class="screen duo plate hidden" style="bottom:0">
-  <div class="langs" id="langs1"></div>
   <div class="bot small" data-bot="hi"></div>
   <div class="words">
     <h1 data-t="pairTitle">Подключение планшета</h1>
@@ -158,6 +169,7 @@
     <div class="cells" id="cells"></div>
     <div class="error" id="pairErr" role="alert"></div>
     <button class="btn" id="pairBtn" disabled data-t="pairBtn">Подключить</button>
+    <div class="langs" id="langs1"></div>
   </div>
   <div class="pad" id="pad"></div>
 </div>
@@ -183,8 +195,8 @@
 <div id="app" class="screen duo plate hidden">
   <div class="bot" data-bot="talk"></div>
   <div>
-    <h1 data-t="tapButton">Нажми на кнопку</h1>
-    <a class="app" id="appBtn"><span id="appTitle"></span><small data-t="open">Открыть</small></a>
+    <h1 id="appHead">Нажми на кнопку</h1>
+    <a class="app" id="appBtn"><span id="appTitle"></span><small id="appOpen" data-t="open">Открыть</small></a>
     <div class="muted hint" data-t="playHint">Если откроется Play Market, нажми там «Открыть»</div>
   </div>
 </div>
@@ -239,13 +251,13 @@
   var TEXT = {
     kk: { brand: 'S7 Robotics · Сынып', pairTitle: 'Планшетті қосу', pairHint: 'Әкімші көрсеткен 6 таңбалы кодты енгізіңіз', pairBtn: 'Қосу',
       waiting: 'Менторды күтеміз', linkOpened: 'Ментор сілтеме ашты', open: 'Ашу',
-      tapButton: 'Батырманы бас', playHint: 'Play Market ашылса, онда «Ашу» батырмасын бас', full: 'Толық экран',
+      tapButton: 'Батырманы бас', openHere: 'Осы құрылғыда аш', playHint: 'Play Market ашылса, онда «Ашу» батырмасын бас', full: 'Толық экран',
       connecting: 'қосылып жатыр…', online: 'байланыста', offline: 'байланыс жоқ, қайта қосыламыз…', serverError: 'Сервер қатесі',
       noServer: 'Сервермен байланыс жоқ', retry: '. Қайталаймыз…', noPages: 'Беттер жоқ', ytOut: 'YouTube-та ашу',
       hand: 'Менторды шақыру', handUp: 'Ментор келе жатыр', timeUp: 'Уақыт бітті!', timerOn: 'Уақыт жүріп жатыр', offlineHint: 'Интернет жоқ. Жұмыс істей беруге болады' },
     ru: { brand: 'S7 Robotics · Класс', pairTitle: 'Подключение планшета', pairHint: 'Введите 6-значный код, который показал администратор', pairBtn: 'Подключить',
       waiting: 'Ждём ментора', linkOpened: 'Ментор открыл ссылку', open: 'Открыть',
-      tapButton: 'Нажми на кнопку', playHint: 'Если откроется Play Market, нажми там «Открыть»', full: 'Во весь экран',
+      tapButton: 'Нажми на кнопку', openHere: 'Открой на этом устройстве', playHint: 'Если откроется Play Market, нажми там «Открыть»', full: 'Во весь экран',
       connecting: 'подключаемся…', online: 'на связи', offline: 'нет связи, переподключаемся…', serverError: 'Ошибка сервера',
       noServer: 'Нет связи с сервером', retry: '. Повторяем…', noPages: 'Нет страниц', ytOut: 'Открыть в YouTube',
       hand: 'Позвать ментора', handUp: 'Ментор скоро подойдёт', timeUp: 'Время вышло!', timerOn: 'Время идёт', offlineHint: 'Нет интернета. Можно работать дальше' }
@@ -273,6 +285,7 @@
     if ($('barState')) setOnline(online);
     drawHand();
     drawTimer();
+    drawAppHead();
   }
   function setLang(l) {
     lang = l === 'ru' ? 'ru' : 'kk';
@@ -300,6 +313,13 @@
   try { nativeAuto = !!(native && native.auto && native.auto()); } catch (e) { /* older app */ }
   /* App 1.2+: it plays the sounds and carries out sleep, volume and update itself */
   var nativeCommands = !!(native && native.commands);
+  /* A laptop or an iPhone has no way to start a LEGO app from a page: the child opens it. SPIKE also has a web version. */
+  var android = !!native || /Android/.test(navigator.userAgent);
+  var WEB = { spike: 'https://spike.legoeducation.com/' };
+  function drawAppHead() {
+    var a = current && current.type === 'app' && current.app;
+    $('appHead').textContent = t(android || WEB[a] ? 'tapButton' : 'openHere');
+  }
   function openNative(pkg) { try { return !!(native && native.openApp(pkg)); } catch (e) { return false; } }
   function toggle(id, on) { $(id).className = $(id).className.replace(/\s*hidden/g, '') + (on ? '' : ' hidden'); }
   var shown = 'loading';
@@ -627,8 +647,12 @@
       if (!a) return show('idle');
       $('appTitle').textContent = a.title;
       $('appBtn').style.background = a.color;
-      $('appBtn').href = appLink(a.pkg);
-      $('app').querySelector('.hint').style.display = native ? 'none' : '';
+      var href = android ? appLink(a.pkg) : WEB[s.app];
+      if (href) $('appBtn').href = href; else $('appBtn').removeAttribute('href');
+      $('appBtn').target = android ? '' : '_blank';
+      $('appOpen').style.display = href ? '' : 'none';
+      drawAppHead();
+      $('app').querySelector('.hint').style.display = native || !android ? 'none' : '';
       $('appBtn').style.color = s.app === 'spike' ? '#0e1e45' : '#fff';
       show('app');
       if (native && !nativeAuto) openNative(a.pkg); // the mentor pressed «open»: start it right away, the button stays for a second try
