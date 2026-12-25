@@ -1,4 +1,4 @@
-# Сборка и подпись s7-tablet.apk -> apps/web/public/tablet/s7-tablet.apk.
+﻿# Сборка и подпись s7-tablet.apk -> apps/web/public/tablet/s7-tablet.apk.
 # Инструменты (JDK 17, Android SDK 36, кэш Gradle) и ключ подписи лежат вне репозитория:
 #   -Tools  папка с jdk\ и sdk\           (по умолчанию %USERPROFILE%\roboeasy-android-tools)
 #   -Keys   папка с s7-tablet.keystore и signing-password.txt (по умолчанию %USERPROFILE%\s7-tablet-android)
@@ -8,7 +8,9 @@ param(
     [string]$Keys = (Join-Path $env:USERPROFILE 's7-tablet-android'),
     # Только для проверки на эмуляторе: отладочная сборка с другим адресом, например http://10.0.2.2:5199/tablet/.
     # Файл сайта s7-tablet.apk при этом не меняется.
-    [string]$EmulatorHome = ''
+    [string]$EmulatorHome = '',
+    # Только для проверки обновления на эмуляторе: другой versionCode
+    [int]$EmulatorCode = 0
 )
 $ErrorActionPreference = 'Stop'
 $fso = New-Object -ComObject Scripting.FileSystemObject
@@ -27,7 +29,7 @@ Get-ChildItem $PSScriptRoot -Force | Where-Object { $_.Name -notin @('build', '.
 $env:JAVA_HOME = $jdk
 Push-Location $work
 try {
-    if ($EmulatorHome) { & .\gradlew.bat --offline --no-daemon assembleDebug "-Ps7home=$EmulatorHome" } else { & .\gradlew.bat --offline --no-daemon assembleRelease }
+    if ($EmulatorHome) { & .\gradlew.bat --offline --no-daemon assembleDebug "-Ps7home=$EmulatorHome" $(if ($EmulatorCode) { "-Ps7code=$EmulatorCode" }) } else { & .\gradlew.bat --offline --no-daemon assembleRelease }
     if ($LASTEXITCODE -ne 0) { throw 'gradle build failed' }
 } finally { Pop-Location }
 
@@ -48,4 +50,12 @@ try {
 } finally { Remove-Item Env:S7P }
 & (Join-Path $bt 'apksigner.bat') verify $signed
 Copy-Item $signed (Join-Path $PSScriptRoot '..\web\public\tablet\s7-tablet.apk') -Force
-"OK: apps/web/public/tablet/s7-tablet.apk"
+
+# Планшеты с версией 1.2+ сами узнают отсюда о новой версии и сверяют файл по sha256
+$gradle = Get-Content (Join-Path $PSScriptRoot 'app\build.gradle') -Raw
+$null = $gradle -match "s7code'\) \?: '(\d+)'"; $code = [int]$Matches[1]
+$null = $gradle -match "versionName '([\d.]+)'"; $name = $Matches[1]
+$hash = (Get-FileHash $signed -Algorithm SHA256).Hash.ToLower()
+$json = "{`n  `"versionCode`": $code,`n  `"versionName`": `"$name`",`n  `"sha256`": `"$hash`"`n}`n"
+[IO.File]::WriteAllText((Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\web\public\tablet')) 'version.json'), $json)
+"OK: apps/web/public/tablet/s7-tablet.apk $name ($code)"

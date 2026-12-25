@@ -156,6 +156,55 @@ describe('Classroom: tablets follow the mentor (e2e)', () => {
     expect(audit[0].n).toBeGreaterThan(0);
   });
 
+  it('the timer runs beside the screen: nothing switches, the next screen keeps it, zero stops it', async () => {
+    const tablet = sockets.find((s) => (s.auth as { tablet?: string }).tablet)!;
+    const me = async () => (await ctx.http().get('/api/classroom/device/me').set('X-Tablet-Token', tabletToken).expect(200)).body;
+    const before = await me();
+    const got = next<{ timer: { seconds: number }; now: string }>(tablet, 'timer');
+    await ctx.http().post('/api/classroom/timer').set(c.mentorA.auth).send({ seconds: 600 }).expect(200);
+    expect((await got).timer.seconds).toBe(600);
+    const after = await me();
+    expect(after.screen).toMatchObject({ type: before.screen.type, seq: before.screen.seq, at: before.screen.at, timer: { seconds: 600 } });
+    expect(Math.abs(Date.parse(after.now) - Date.now())).toBeLessThan(5000);
+
+    await ctx.http().post('/api/classroom/show').set(c.mentorA.auth).send({ type: 'message', text: 'Собираем' }).expect(201);
+    expect((await me()).screen).toMatchObject({ type: 'message', timer: { seconds: 600 } });
+    await ctx.http().post('/api/classroom/timer').set(c.mentorA.auth).send({ seconds: 0 }).expect(200);
+    expect((await me()).screen.timer).toBeUndefined();
+    await ctx.http().post('/api/classroom/timer').set(c.mentorA.auth).send({ seconds: -5 }).expect(400);
+  });
+
+  it('the tablet tells its battery and calls the mentor; the mentor lowers the hand', async () => {
+    const tablet = sockets.find((s) => (s.auth as { tablet?: string }).tablet)!;
+    const post = (path: string, body: object, token = tabletToken) => ctx.http().post(`/api/classroom/device/${path}`).set('X-Tablet-Token', token).send(body);
+    await post('status', { battery: 15, charging: false, app: '1.2.0', front: 'wedo', wedo: true, spike: false, extra: 'x' }).expect(200);
+    await post('status', { battery: 400 }).expect(400);
+    await post('status', { battery: 50 }, 'nope').expect(401);
+    await post('hand', { up: true }).expect(200);
+    const seen = async () => (await ctx.http().get('/api/classroom/tablets').set(c.mentorA.auth).expect(200)).body[0];
+    const t = await seen();
+    expect(t.info).toEqual({ battery: 15, charging: false, app: '1.2.0', front: 'wedo', wedo: true, spike: false });
+    expect(t.hand).toEqual(expect.any(String));
+
+    const down = next<{ up: boolean }>(tablet, 'hand');
+    await ctx.http().post(`/api/classroom/tablets/${tabletId}/hand-down`).set(c.mentorA.auth).expect(200);
+    expect(await down).toEqual({ up: false });
+    expect((await seen()).hand).toBeNull();
+  });
+
+  it('commands reach the tablets that are online; unknown ones and strangers are refused', async () => {
+    const tablet = sockets.find((s) => (s.auth as { tablet?: string }).tablet)!;
+    const got = next<object>(tablet, 'command');
+    const r = await ctx.http().post('/api/classroom/command').set(c.mentorA.auth).send({ command: 'volume', value: 40 }).expect(200);
+    expect(r.body).toEqual({ ok: true, online: 1 });
+    expect(await got).toEqual({ command: 'volume', value: 40 });
+    await ctx.http().post('/api/classroom/command').set(c.mentorA.auth).send({ command: 'volume' }).expect(400);
+    await ctx.http().post('/api/classroom/command').set(c.mentorA.auth).send({ command: 'wipe' }).expect(400);
+    const parent = await asRole(ctx, Role.PARENT);
+    await ctx.http().post('/api/classroom/command').set(parent.auth).send({ command: 'find' }).expect(403);
+    await ctx.http().post('/api/classroom/timer').set(parent.auth).send({ seconds: 60 }).expect(403);
+  });
+
   it('unpairing signs the tablet out at once', async () => {
     const tablet = sockets.find((s) => (s.auth as { tablet?: string }).tablet)!;
     const out = next(tablet, 'unpaired');

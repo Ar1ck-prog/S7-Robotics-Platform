@@ -1,24 +1,37 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AppWindow,
+  BatteryCharging,
+  BatteryLow,
+  BatteryMedium,
+  Bell,
   BookOpen,
   Check,
   ChevronLeft,
   ChevronRight,
   FileUp,
+  Download,
   Globe,
+  Hand,
   KeyRound,
   Link2,
   Loader2,
   MessageSquareText,
   MoreVertical,
   MonitorOff,
+  Moon,
   Pencil,
   Plus,
+  RefreshCw,
   Send,
+  Sun,
   Tablet as TabletIcon,
+  Timer,
   Trash2,
   Unplug,
+  Volume1,
+  Volume2,
+  VolumeX,
   Youtube,
 } from 'lucide-react';
 import QRCode from 'qrcode';
@@ -38,11 +51,17 @@ import {
   type ShowCommand,
   SPIKE_WEB_URL,
   type Tablet,
+  type TabletCommand,
   type TabletScreen,
+  commandTablets,
+  lowerHand,
   screenLabel,
+  setClassTimer,
   showOnTablets,
+  tabletProblems,
   useClassFiles,
   useClassroomLive,
+  useTabletAppVersion,
   useTablets,
 } from '@/lib/classroom';
 import { useDay, useWeek } from '@/lib/classwork';
@@ -91,6 +110,17 @@ export default function ClassroomPage() {
     }
   };
 
+  const command = async (name: TabletCommand, value?: number, ids = targets.map((t) => t.id)) => {
+    if (!ids.length) return toast.error(tr('Сначала добавьте планшеты'));
+    try {
+      const r = await commandTablets(name, ids, value);
+      if (r.online) toast.success(tr('Отправлено на планшеты онлайн: {0}', r.online));
+      else toast.warning(tr('Сейчас ни один планшет не на связи'));
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
   const toggle = (id: string) =>
     setSelected((s) => {
       const n = new Set(s);
@@ -134,6 +164,7 @@ export default function ClassroomPage() {
               <Button size="sm" variant="ghost" onClick={() => setSelected(new Set(list.filter((t) => t.online).map((t) => t.id)))} disabled={!onlineCount}>
                 {tr('Только онлайн')}
               </Button>
+              {!!list.length && <ClassMenu tablets={targets} onCommand={command} />}
             </div>
           </div>
           {tablets.isLoading ? (
@@ -152,7 +183,7 @@ export default function ClassroomPage() {
           ) : (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
               {list.map((t) => (
-                <TabletTile key={t.id} t={t} selected={selected.has(t.id)} anySelected={selected.size > 0} onToggle={() => toggle(t.id)} admin={admin} />
+                <TabletTile key={t.id} t={t} selected={selected.has(t.id)} anySelected={selected.size > 0} onToggle={() => toggle(t.id)} admin={admin} onCommand={command} />
               ))}
             </div>
           )}
@@ -164,13 +195,16 @@ export default function ClassroomPage() {
         </CardBody>
       </Card>
 
+      {!!list.length && <TimerCard tablets={targets} />}
+
       {/* now showing */}
       {current && current.type !== 'idle' && <NowShowing screen={current} busy={busy} onShow={show} />}
 
       {/* what to show */}
       <Card>
-        <CardBody className="grid gap-4">
+        <CardBody className="grid grid-cols-1 gap-4">
           <Segmented<Tab>
+            className="grid grid-cols-2 sm:flex"
             value={tab}
             onChange={setTab}
             options={[
@@ -200,40 +234,187 @@ function TabletTile({
   anySelected,
   onToggle,
   admin,
+  onCommand,
 }: {
   t: Tablet;
   selected: boolean;
   anySelected: boolean;
   onToggle: () => void;
   admin: boolean;
+  onCommand: SendCommand;
 }) {
+  const qc = useQueryClient();
+  const problems = tabletProblems(t);
+  const now = !t.paired ? tr('Не подключён') : t.online ? nowLabel(t) : t.lastSeenAt ? tr('Был в сети в {0}', time(t.lastSeenAt)) : tr('Офлайн');
+  const come = async () => {
+    try {
+      await lowerHand(t.id);
+      void qc.invalidateQueries({ queryKey: ['classroom-tablets'] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
   return (
     <div
       className={cn(
         'relative rounded-xl border p-3 text-left transition-colors',
         selected ? 'border-primary bg-primary-soft' : 'border-line bg-surface hover:bg-surface-2',
         anySelected && !selected && 'opacity-60',
+        t.hand && 'border-warning bg-warning-soft opacity-100',
       )}
     >
       <button type="button" onClick={onToggle} className="absolute inset-0 rounded-xl" aria-pressed={selected} aria-label={tr('Выбрать {0}', t.name)} />
-      <div className="pointer-events-none flex items-center gap-2">
+      <div className="pointer-events-none flex items-center gap-2 pr-8">
         <span className={cn('size-2.5 shrink-0 rounded-full', t.online ? 'bg-success' : 'bg-fg-subtle/40')} aria-hidden />
         <span className="truncate font-semibold">{t.name}</span>
-        {selected && <Check className="ml-auto size-4 text-primary" />}
+        {selected && <Check className="size-4 shrink-0 text-primary" aria-hidden />}
       </div>
-      <div className="pointer-events-none mt-1 truncate text-xs text-fg-muted">
-        {!t.paired ? tr('Не подключён') : t.online ? screenLabel(t.screen) : t.lastSeenAt ? tr('Был в сети в {0}', time(t.lastSeenAt)) : tr('Офлайн')}
+      <div className="pointer-events-none mt-1 flex items-center gap-2 text-xs text-fg-muted">
+        <span className="min-w-0 flex-1 truncate" title={now}>{now}</span>
+        {t.online && t.info?.battery !== undefined && <Battery level={t.info.battery} charging={!!t.info.charging} />}
       </div>
-      {admin && (
+      {!!problems.length && (
+        <div className="pointer-events-none mt-1 truncate text-xs font-semibold text-warning" title={problems.join(', ')}>
+          {problems.join(', ')}
+        </div>
+      )}
+      {t.hand && (
+        <Button size="sm" className="relative z-10 mt-2 w-full" onClick={come}>
+          <Hand /> {tr('Подхожу')}
+        </Button>
+      )}
+      {(admin || t.online) && (
         <div className="absolute right-1 top-1 z-10">
-          <TabletMenu t={t} />
+          <TabletMenu t={t} admin={admin} onCommand={onCommand} />
         </div>
       )}
     </div>
   );
 }
 
-function TabletMenu({ t }: { t: Tablet }) {
+type SendCommand = (name: TabletCommand, value?: number, ids?: string[]) => void;
+
+/** What the tablet really shows: a LEGO app may be open while the last screen is a slide, and the other way round. */
+function nowLabel(t: Tablet) {
+  const front = t.info?.front;
+  if (front === 'off') return tr('Экран погашен');
+  if (front === 'wedo' || front === 'spike') return tr('Сейчас в {0}', CLASS_APPS[front].title);
+  if (t.screen?.type === 'app') return t.screen.title; // «Приложение …» does not fit the tile
+  return screenLabel(t.screen);
+}
+
+function Battery({ level, charging }: { level: number; charging: boolean }) {
+  const Icon = charging ? BatteryCharging : level <= 20 ? BatteryLow : BatteryMedium;
+  return (
+    <span className={cn('tabular flex shrink-0 items-center gap-1', level <= 20 && !charging && 'font-bold text-danger')} title={tr('Батарея')}>
+      <Icon className="size-4" aria-hidden /> {level}%
+    </span>
+  );
+}
+
+/** Commands for all chosen tablets at once: screens, sound, update. */
+function ClassMenu({ tablets, onCommand }: { tablets: Tablet[]; onCommand: SendCommand }) {
+  const latest = useTabletAppVersion().data;
+  const old = latest ? tablets.filter((t) => t.online && t.info?.app && t.info.app !== latest).length : 0;
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button size="sm" variant="ghost" aria-label={tr('Команды для планшетов')}>
+          <MoreVertical />
+        </Button>
+      </MenuTrigger>
+      <MenuContent>
+        <MenuItem onSelect={() => onCommand('sleep')}>
+          <Moon /> {tr('Погасить экраны')}
+        </MenuItem>
+        <MenuItem onSelect={() => onCommand('wake')}>
+          <Sun /> {tr('Включить экраны')}
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem onSelect={() => onCommand('volume', 0)}>
+          <VolumeX /> {tr('Без звука')}
+        </MenuItem>
+        <MenuItem onSelect={() => onCommand('volume', 40)}>
+          <Volume1 /> {tr('Звук тише')}
+        </MenuItem>
+        <MenuItem onSelect={() => onCommand('volume', 90)}>
+          <Volume2 /> {tr('Звук громче')}
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem onSelect={() => onCommand('refresh')}>
+          <RefreshCw /> {tr('Обновить страницу на планшетах')}
+        </MenuItem>
+        <MenuItem onSelect={() => onCommand('update')}>
+          <Download /> {old ? tr('Обновить приложение S7 ({0})', old) : tr('Обновить приложение S7')}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+const TIMER_MIN = [5, 10, 15, 20, 30];
+
+/** Countdown on the tablets: over a slide or the waiting screen; at the end the tablets ring, also from WeDo. */
+function TimerCard({ tablets }: { tablets: Tablet[] }) {
+  const qc = useQueryClient();
+  const [busy, setBusy] = React.useState(false);
+  const [now, setNow] = React.useState(() => Date.now());
+  const running = tablets.map((t) => t.screen?.timer).find((x) => x && Date.parse(x.startedAt) + x.seconds * 1000 > now);
+  const left = running ? Math.max(0, Math.ceil((Date.parse(running.startedAt) + running.seconds * 1000 - now) / 1000)) : 0;
+  React.useEffect(() => {
+    setNow(Date.now());
+    if (!running) return;
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running?.startedAt, running?.seconds]);
+  const start = async (seconds: number) => {
+    setBusy(true);
+    try {
+      await setClassTimer(
+        seconds,
+        tablets.map((t) => t.id),
+      );
+      await qc.invalidateQueries({ queryKey: ['classroom-tablets'] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="mb-4">
+      <CardBody className="flex flex-wrap items-center gap-2">
+        <Timer className="size-5 text-primary" aria-hidden />
+        <h2 className="mr-1 font-bold">{tr('Таймер')}</h2>
+        {running ? (
+          <>
+            <span className="tabular text-2xl font-extrabold" role="timer">
+              {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+            </span>
+            <Button size="sm" variant="secondary" className="ml-auto" disabled={busy} onClick={() => start(left + 5 * 60)}>
+              {tr('Ещё 5 минут')}
+            </Button>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => start(0)}>
+              {tr('Остановить')}
+            </Button>
+          </>
+        ) : (
+          <>
+            {TIMER_MIN.map((m) => (
+              <Button key={m} size="sm" variant="soft" disabled={busy} onClick={() => start(m * 60)}>
+                {tr('{0} мин', m)}
+              </Button>
+            ))}
+            <span className="text-xs text-fg-subtle">{tr('Идёт поверх слайда, в конце планшеты подадут сигнал, даже если открыт WeDo')}</span>
+          </>
+        )}
+      </CardBody>
+    </Card>
+  );
+}
+
+function TabletMenu({ t, admin, onCommand }: { t: Tablet; admin: boolean; onCommand: SendCommand }) {
   const qc = useQueryClient();
   const [code, setCode] = React.useState<{ code: string; expiresAt: string; qr: string } | null>(null);
   const [rename, setRename] = React.useState(false);
@@ -260,21 +441,43 @@ function TabletMenu({ t }: { t: Tablet }) {
           </Button>
         </MenuTrigger>
         <MenuContent>
-          <MenuItem onSelect={makeCode}>
-            <KeyRound /> {t.paired ? tr('Подключить заново') : tr('Код подключения')}
-          </MenuItem>
-          <MenuItem onSelect={() => (setName(t.name), setRename(true))}>
-            <Pencil /> {tr('Переименовать')}
-          </MenuItem>
-          {t.paired && (
-            <MenuItem onSelect={() => setConfirm('unpair')}>
-              <Unplug /> {tr('Отключить')}
-            </MenuItem>
+          {t.online && (
+            <>
+              <MenuItem onSelect={() => onCommand('find', undefined, [t.id])}>
+                <Bell /> {tr('Найти: подать сигнал')}
+              </MenuItem>
+              <MenuItem onSelect={() => onCommand('refresh', undefined, [t.id])}>
+                <RefreshCw /> {tr('Обновить страницу')}
+              </MenuItem>
+            </>
           )}
-          <MenuSeparator />
-          <MenuItem danger onSelect={() => setConfirm('delete')}>
-            <Trash2 /> {tr('Удалить')}
-          </MenuItem>
+          {admin && (
+            <>
+              {t.online && <MenuSeparator />}
+              <MenuItem onSelect={makeCode}>
+                <KeyRound /> {t.paired ? tr('Подключить заново') : tr('Код подключения')}
+              </MenuItem>
+              <MenuItem onSelect={() => (setName(t.name), setRename(true))}>
+                <Pencil /> {tr('Переименовать')}
+              </MenuItem>
+              {t.paired && (
+                <MenuItem onSelect={() => setConfirm('unpair')}>
+                  <Unplug /> {tr('Отключить')}
+                </MenuItem>
+              )}
+              <MenuSeparator />
+              <MenuItem danger onSelect={() => setConfirm('delete')}>
+                <Trash2 /> {tr('Удалить')}
+              </MenuItem>
+            </>
+          )}
+          {t.info?.model && (
+            <div className="px-2.5 py-1.5 text-xs text-fg-subtle">
+              {t.info.model}
+              <br />
+              S7 {t.info.app}
+            </div>
+          )}
         </MenuContent>
       </Menu>
 
@@ -481,7 +684,7 @@ function MethodologyPanel({ busy, onShow }: PanelProps) {
   const materials = state?.state === 'open' ? state.lesson.materials.filter((x) => x.status === 'ready') : [];
   const links = state?.state === 'open' ? lessonLinks(state.lesson.equipment).filter((x) => !isUploaded(x, materials.map((f) => f.title))) : [];
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <Field label={tr('Занятие')}>
         <NativeSelect value={lessonId} onChange={(e) => setLessonId(e.target.value)}>
           {lessons.map((l) => (
@@ -509,7 +712,7 @@ function MethodologyPanel({ busy, onShow }: PanelProps) {
             {tr('Урок {0}', state.lesson.number)} · <span className="font-semibold text-fg">{state.lesson.topic}</span>
           </div>
           {!!links.length && (
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {links.map((x) => (
                 <ShowRow
                   key={x.url}
@@ -530,7 +733,7 @@ function MethodologyPanel({ busy, onShow }: PanelProps) {
               ))}
             </div>
           )}
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {materials.map((x) => (
               <ShowRow
                 key={x.id}
@@ -575,7 +778,7 @@ function FilesPanel({ busy, onShow }: PanelProps) {
   };
 
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <input
           ref={input}
@@ -595,7 +798,7 @@ function FilesPanel({ busy, onShow }: PanelProps) {
       ) : !files.data?.length ? (
         <p className="text-sm text-fg-muted">{tr('Загрузите инструкцию по сборке или рабочий лист — и откройте его на всех планшетах.')}</p>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {files.data.map((f) => (
             <ShowRow
               key={f.id}
@@ -639,7 +842,7 @@ function AppsPanel({ busy, onShow }: PanelProps) {
   const [url, setUrl] = React.useState('');
   const [title, setTitle] = React.useState('');
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <div className="grid gap-2 sm:grid-cols-3">
         {(Object.keys(CLASS_APPS) as ClassApp[]).map((k) => (
           <button
@@ -674,7 +877,7 @@ function AppsPanel({ busy, onShow }: PanelProps) {
         </button>
       </div>
       <p className="text-xs text-fg-subtle">
-        {tr('Браузер не может сам запустить приложение. На планшетах появится большая кнопка — ребёнок нажимает её, и открывается SPIKE или WeDo.')}{' '}
+        {tr('На планшетах с приложением «S7 Планшет» WeDo и SPIKE открываются сами. В обычном браузере появится большая кнопка, её нажимает ребёнок.')}{' '}
         {tr('SPIKE в браузере на Android-планшете не видит хаб («Не подключено») — для работы с роботом открывайте приложение SPIKE.')}
       </p>
       <div className="grid gap-2 sm:grid-cols-[1fr_200px_auto] sm:items-end">
@@ -714,7 +917,7 @@ function MessagePanel({ busy, onShow }: PanelProps) {
     localStorage.setItem(QUICK_LANG_KEY, l);
   };
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <div className="flex items-center gap-2 text-xs text-fg-muted">
         {tr('Язык фраз на планшетах:')}
         {(['kk', 'ru'] as const).map((l) => (

@@ -7,7 +7,8 @@ import { Namespace, Socket } from 'socket.io';
 import { IsNull, Repository } from 'typeorm';
 import type { AccessPayload } from '../auth/auth.guard';
 import { Role, User, UserStatus } from '../users/user.entity';
-import { ClassTablet, ScreenWithMeta } from './classroom.entities';
+import { TabletStatusDto } from './classroom.dto';
+import { ClassTablet, ScreenWithMeta, TabletTimer } from './classroom.entities';
 
 export const tabletRoom = (id: string) => `tablet:${id}`;
 /** Mentors and admins who have the «Класс» screen open. They only receive ids + online flags. */
@@ -26,6 +27,10 @@ export class ClassroomGateway implements OnGatewayConnection, OnGatewayDisconnec
   @WebSocketServer() server: Namespace;
   /** tabletId → number of open sockets (a tablet may open the page twice) */
   private readonly online = new Map<string, number>();
+  /** last report of the «S7 Планшет» app; gone after a restart, the tablets send it again within a minute */
+  private readonly info = new Map<string, TabletStatusDto>();
+  /** tabletId → since when a child waits for the mentor */
+  private readonly hands = new Map<string, string>();
 
   constructor(
     private readonly jwt: JwtService,
@@ -43,7 +48,7 @@ export class ClassroomGateway implements OnGatewayConnection, OnGatewayDisconnec
         await client.join(tabletRoom(t.id));
         this.online.set(t.id, (this.online.get(t.id) ?? 0) + 1);
         await this.tablets.update(t.id, { lastSeenAt: new Date() });
-        client.emit('hello', { id: t.id, name: t.name });
+        client.emit('hello', { id: t.id, name: t.name, now: new Date().toISOString(), hand: this.hands.has(t.id) });
         client.emit('screen', t.screen);
         this.presence(t.id);
         return;
@@ -74,6 +79,37 @@ export class ClassroomGateway implements OnGatewayConnection, OnGatewayDisconnec
     return (this.online.get(id) ?? 0) > 0;
   }
 
+  /** Battery, app, raised hand — what is known about the tablet beyond its row. */
+  live(id: string) {
+    return { info: this.info.get(id) ?? null, hand: this.hands.get(id) ?? null };
+  }
+
+  report(id: string, info: TabletStatusDto) {
+    this.info.set(id, info);
+    this.staff(id);
+  }
+
+  /** The child calls the mentor, or the mentor has come. Every copy of the tablet page hears it. */
+  hand(id: string, up: boolean) {
+    if (up === this.hands.has(id)) return;
+    if (up) this.hands.set(id, new Date().toISOString());
+    else this.hands.delete(id);
+    this.server?.to(tabletRoom(id)).emit('hand', { up });
+    this.staff(id);
+  }
+
+  timer(id: string, timer: TabletTimer | null) {
+    this.server?.to(tabletRoom(id)).emit('timer', { timer, now: new Date().toISOString() });
+  }
+
+  command(id: string, command: string, value?: number) {
+    this.server?.to(tabletRoom(id)).emit('command', { command, value: value ?? null });
+  }
+
+  private staff(id: string) {
+    this.server?.to(STAFF_ROOM).emit('tablet', { id, online: this.isOnline(id), ...this.live(id) });
+  }
+
   /** Pushes a new screen to a tablet and tells the staff screens what it shows now. */
   show(tabletId: string, screen: ScreenWithMeta) {
     this.server?.to(tabletRoom(tabletId)).emit('screen', screen);
@@ -85,6 +121,8 @@ export class ClassroomGateway implements OnGatewayConnection, OnGatewayDisconnec
     this.server?.to(tabletRoom(tabletId)).emit('unpaired');
     this.server?.in(tabletRoom(tabletId)).disconnectSockets(true);
     this.online.delete(tabletId);
+    this.info.delete(tabletId);
+    this.hands.delete(tabletId);
     this.changed();
   }
 

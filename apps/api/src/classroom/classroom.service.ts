@@ -18,8 +18,8 @@ import { MaterialStatus } from '../methodology/methodology.entities';
 import { ConversionJob, QUEUE_CONVERSION } from '../queue/queues';
 import { StorageService } from '../storage/storage.service';
 import { isAdminRole, Role } from '../users/user.entity';
-import { BroadcastDto, TabletDto } from './classroom.dto';
-import { ClassFile, ClassFileStatus, ClassTablet, ScreenWithMeta, TabletScreen } from './classroom.entities';
+import { BroadcastDto, CommandDto, TabletDto, TabletStatusDto, TimerDto } from './classroom.dto';
+import { ClassFile, ClassFileStatus, ClassTablet, ScreenWithMeta, TabletScreen, TabletTimer } from './classroom.entities';
 import { ClassroomGateway, sha256 } from './classroom.gateway';
 
 /** Native apps a tablet can launch with one tap (Android intent links; fallback — Google Play). */
@@ -47,6 +47,9 @@ interface ClassSegmentToken {
   m: string;
   f: string;
 }
+
+/** A timer that is still running (or has just finished: the tablet shows «time is up» a little longer). */
+const liveTimer = (t: TabletTimer | undefined) => (t && Date.parse(t.startedAt) + t.seconds * 1000 > Date.now() ? t : undefined);
 
 const publicTablet = (t: ClassTablet, online: boolean) => ({
   id: t.id,
@@ -131,7 +134,7 @@ export class ClassroomService {
   async list(a: Actor) {
     const scope = await this.scope(a);
     const rows = await this.tablets.find({ order: { sortOrder: 'ASC', name: 'ASC' } });
-    return rows.filter((t) => this.inScope(t, scope)).map((t) => publicTablet(t, this.gateway.isOnline(t.id)));
+    return rows.filter((t) => this.inScope(t, scope)).map((t) => ({ ...publicTablet(t, this.gateway.isOnline(t.id)), ...this.gateway.live(t.id) }));
   }
 
   async create(a: Actor, dto: TabletDto) {
@@ -217,22 +220,71 @@ export class ClassroomService {
 
   async me(token: string | undefined) {
     const t = await this.tabletByToken(token);
-    return { id: t.id, name: t.name, screen: t.screen };
+    return { id: t.id, name: t.name, screen: t.screen, now: new Date().toISOString(), hand: !!this.gateway.live(t.id).hand };
+  }
+
+  async report(token: string | undefined, dto: TabletStatusDto) {
+    const t = await this.tabletByToken(token);
+    this.gateway.report(t.id, dto);
+    return { ok: true };
+  }
+
+  async raiseHand(token: string | undefined, up: boolean) {
+    const t = await this.tabletByToken(token);
+    this.gateway.hand(t.id, up);
+    return { ok: true, up };
   }
 
   // ───────────── broadcast ─────────────
 
+  /** The chosen tablets the actor may control (all of them when the list is empty). */
+  private async targets(a: Actor, ids: string[] | undefined) {
+    const scope = await this.scope(a);
+    const all = (await this.tablets.find(ids?.length ? { where: { id: In(ids) } } : {})).filter((t) => this.inScope(t, scope));
+    if (!all.length) throw new BadRequestException('Нет планшетов для показа');
+    return all;
+  }
+
+  /** The mentor came to the child who raised a hand. */
+  async lowerHand(a: Actor, id: string) {
+    const t = await this.tabletFor(a, id);
+    this.gateway.hand(t.id, false);
+    return { ok: true };
+  }
+
+  /**
+   * Starts (or with 0 stops) the countdown. It is not a new screen: `seq` stays, so nothing switches and a tablet
+   * in WeDo keeps working. One jsonb key is written, a page flipped at the same moment is not lost.
+   */
+  async setTimer(a: Actor, dto: TimerDto) {
+    const all = await this.targets(a, dto.tabletIds);
+    const ids = all.map((t) => t.id);
+    const timer: TabletTimer | null = dto.seconds ? { startedAt: new Date().toISOString(), seconds: dto.seconds } : null;
+    if (timer) await this.ds.query(`UPDATE class_tablets SET screen = jsonb_set(screen, '{timer}', $2::jsonb) WHERE id = ANY($1)`, [ids, JSON.stringify(timer)]);
+    else await this.ds.query(`UPDATE class_tablets SET screen = screen - 'timer' WHERE id = ANY($1)`, [ids]);
+    for (const id of ids) this.gateway.timer(id, timer);
+    this.gateway.changed();
+    return { ok: true, tablets: ids.length, timer };
+  }
+
+  /** Something to do right now (sound, volume, screen off, update). Not stored: a tablet that is offline misses it. */
+  async command(a: Actor, dto: CommandDto) {
+    if (dto.command === 'volume' && dto.value === undefined) throw new BadRequestException('Укажите громкость');
+    const online = (await this.targets(a, dto.tabletIds)).filter((t) => this.gateway.isOnline(t.id));
+    for (const t of online) this.gateway.command(t.id, dto.command, dto.value);
+    return { ok: true, online: online.length };
+  }
+
   /** Shows one screen on the chosen tablets (all visible tablets when tabletIds is empty). */
   async broadcast(a: Actor, dto: BroadcastDto) {
-    const scope = await this.scope(a);
-    const all = (await this.tablets.find(dto.tabletIds?.length ? { where: { id: In(dto.tabletIds) } } : {})).filter((t) => this.inScope(t, scope));
-    if (!all.length) throw new BadRequestException('Нет планшетов для показа');
+    const all = await this.targets(a, dto.tabletIds);
     const screen = await this.resolveScreen(a, dto);
 
     const at = new Date().toISOString();
     const shown: ScreenWithMeta[] = [];
     for (const t of all) {
-      const next = { ...screen, at, seq: (t.screen?.seq ?? 0) + 1 } as ScreenWithMeta;
+      const timer = liveTimer(t.screen?.timer);
+      const next = { ...screen, at, seq: (t.screen?.seq ?? 0) + 1, ...(timer ? { timer } : {}) } as ScreenWithMeta;
       await this.tablets.update(t.id, { screen: next });
       this.gateway.show(t.id, next);
       shown.push(next);

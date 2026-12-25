@@ -1,0 +1,8 @@
+<!-- The S7 robot of the tablet page -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#0E1E45" android:strokeWidth="3.5" android:pathData="M54,37V29" />
+    <path android:fillColor="#FFC83D" android:strokeColor="#0E1E45" android:strokeWidth="2.6" android:pathData="M54,22.5a4.5,4.5 0 1,0 0.01,0z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#0E1E45" android:strokeWidth="3.6" android:pathData="M39,37h30a12,12 0 0,1 12,12v20a12,12 0 0,1 -12,12H39a12,12 0 0,1 -12,-12V49a12,12 0 0,1 12,-12z" />
+    <path android:fillColor="#0E1E45" android:pathData="M43,49a5,5 0 1,0 0.01,0zM65,49a5,5 0 1,0 0.01,0z" />
+    <path android:strokeColor="#0E1E45" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M46,67q8,6.5 16,0" />
+</vector>

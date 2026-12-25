@@ -24,7 +24,13 @@ export type TabletScreen =
       by: string;
     };
 
-export type ScreenWithMeta = TabletScreen & { at: string; seq: number };
+/** The class countdown. It lives next to the screen: a slide, WeDo or «waiting» may be on while it runs. */
+export interface TabletTimer {
+  startedAt: string;
+  seconds: number;
+}
+
+export type ScreenWithMeta = TabletScreen & { at: string; seq: number; timer?: TabletTimer };
 
 /** One tablet of the centre's classroom. It signs in once with a pairing code and keeps a device token. */
 @Entity('class_tablets')

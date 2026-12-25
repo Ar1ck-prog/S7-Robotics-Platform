@@ -79,6 +79,29 @@ public final class Policy {
         return url != null && url.regionMatches(true, 0, "http://", 0, 7) ? "https://" + url.substring(7) : url;
     }
 
+    // ---------- timer, rest, updates ----------
+
+    /** Milliseconds until the class timer is over (both times are the server clock), 0 or less when it already is. */
+    public static long timerLeftMs(long startedAt, long seconds, long serverNow) {
+        return startedAt + seconds * 1000 - serverNow;
+    }
+
+    /** Whether the screen may go off by itself: 20 quiet minutes while the tablet waits, a whole lesson on anything else. */
+    public static boolean mayRest(String screenType, boolean timerRuns, long quietMs) {
+        if (timerRuns) return false;
+        return quietMs >= ("idle".equals(screenType) ? 20 : 90) * 60_000L;
+    }
+
+    /** A quiet moment for a silent update: nobody is working and nothing was sent for 10 minutes. */
+    public static boolean mayUpdate(String screenType, boolean timerRuns, boolean screenOn, long quietMs) {
+        if (timerRuns) return false;
+        return !screenOn || "idle".equals(screenType) && quietMs >= 10 * 60_000L;
+    }
+
+    public static boolean isNewer(int installed, int offered) {
+        return offered > installed;
+    }
+
     /** How long the PIN stays closed after wrong tries: nothing for the first 4, then 1 minute after each. */
     public static long pinWaitMs(int wrongTries) {
         return wrongTries < 5 ? 0 : 60_000;

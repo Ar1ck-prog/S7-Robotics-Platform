@@ -48,3 +48,63 @@ test('app 1.0 keeps working as before: the page starts the app', async ({ page }
   await expect(page.locator('#app')).toBeVisible();
   expect(await calls(page)).toEqual(['open com.lego.education.spikenext']);
 });
+
+/* ───── 1.2 ───── */
+
+const slide: Screen = { type: 'material', source: 'upload', id: 'a', title: 'Инструкция', kind: 'document', page: 1, groupLessonId: null, by: 'Ментор', seq: 7, at: '2026-12-22T10:00:07.000Z' };
+const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+test('a slide is requested once, not again and again', async ({ page }) => {
+  let sessions = 0;
+  let images = 0;
+  await page.route('**/api/classroom/device/session', (r) => {
+    sessions++;
+    return r.fulfill({ json: { kind: 'document', pages: 2, urls: ['/api/classroom/media/p/one', '/api/classroom/media/p/two'], ttl: 60 } });
+  });
+  await page.route('**/api/classroom/media/p/*', (r) => {
+    images++;
+    return r.fulfill({ contentType: 'image/png', body: PIXEL });
+  });
+  await open(page, 'auto', slide);
+  await expect(page.locator('#pageno')).toHaveText('1 / 2');
+  await page.waitForTimeout(1500);
+  expect([sessions, images]).toEqual([1, 1]);
+  await page.locator('#next').click();
+  await expect(page.locator('#pageno')).toHaveText('2 / 2');
+  await page.waitForTimeout(500);
+  expect([sessions, images]).toEqual([1, 2]);
+});
+
+test('a broken picture is asked for again calmly', async ({ page }) => {
+  let sessions = 0;
+  await page.route('**/api/classroom/device/session', (r) => {
+    sessions++;
+    return r.fulfill({ json: { kind: 'document', pages: 1, urls: ['/api/classroom/media/p/one'], ttl: 60 } });
+  });
+  await page.route('**/api/classroom/media/p/*', (r) => r.fulfill({ status: 502, body: '' }));
+  await open(page, 'auto', slide);
+  await page.waitForTimeout(3000);
+  expect(sessions).toBeGreaterThan(1);
+  expect(sessions).toBeLessThan(5);
+});
+
+test('the countdown runs by the server clock over any screen and says when time is up', async ({ page }) => {
+  // the tablet clock is an hour behind the server
+  const now = Date.now() + 3600_000;
+  const timer = { startedAt: new Date(now - 57_000).toISOString(), seconds: 60 };
+  await page.route('**/api/classroom/device/me', (r) =>
+    r.fulfill({ json: { id: '1', name: 'Планшет 1', now: new Date(Date.now() + 3600_000).toISOString(), hand: false, screen: { type: 'idle', seq: 1, at: 'a', timer } } }),
+  );
+  await page.addInitScript(() => localStorage.setItem('s7.tablet', 'test-token'));
+  await page.route('**/socket.io/**', (r) => r.abort());
+  await page.goto('/tablet/index.html');
+  await expect(page.locator('#timerText')).toHaveText(/00:0[123]/);
+  await expect(page.locator('#done')).toBeVisible({ timeout: 6000 });
+  await expect(page.locator('#timer')).toBeHidden();
+});
+
+test('with an older server there is no hand button', async ({ page }) => {
+  await open(page, 'auto', { type: 'idle', seq: 1, at: 'a' });
+  await expect(page.locator('#idleName')).toHaveText('Планшет 1');
+  await expect(page.locator('#hand')).toBeHidden();
+});
