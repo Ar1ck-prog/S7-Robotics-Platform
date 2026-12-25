@@ -23,7 +23,8 @@ import { ClassFile, ClassFileStatus, ClassTablet, ScreenWithMeta, TabletScreen, 
 import { ClassroomGateway, sha256 } from './classroom.gateway';
 
 /** Native apps a tablet can launch with one tap (Android intent links; fallback — Google Play). */
-export const CLASS_APPS = ['spike', 'wedo'] as const;
+export const CLASS_APPS = ['spike', 'wedo', 'ev3'] as const;
+const APP_TITLES: Record<(typeof CLASS_APPS)[number], string> = { spike: 'SPIKE', wedo: 'WeDo 2.0', ev3: 'EV3 Classroom' };
 
 const PAIR_CODE_TTL_MS = 15 * 60_000;
 
@@ -324,7 +325,7 @@ export class ClassroomService {
       }
       case 'app': {
         if (!CLASS_APPS.includes(dto.app as (typeof CLASS_APPS)[number])) throw new BadRequestException('Неизвестное приложение');
-        return { type: 'app', app: dto.app!, title: dto.app === 'spike' ? 'SPIKE' : 'WeDo 2.0' };
+        return { type: 'app', app: dto.app!, title: APP_TITLES[dto.app as (typeof CLASS_APPS)[number]] };
       }
       case 'material': {
         if (!dto.id) throw new BadRequestException('Не выбран материал');

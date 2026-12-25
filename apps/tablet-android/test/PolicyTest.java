@@ -43,6 +43,10 @@ public class PolicyTest {
 
         eq(true, Policy.isAllowedApp("com.lego.education.wedo"), "wedo allowed");
         eq(true, Policy.isAllowedApp("com.lego.education.spikeprime"), "spike allowed");
+        eq(true, Policy.isAllowedApp("com.lego.education.ev3classroom"), "ev3 allowed");
+        eq("com.lego.education.ev3classroom", Policy.resolvePackage("com.lego.education.ev3classroom",
+                Arrays.asList("com.lego.education.wedo", "com.lego.education.ev3classroom")), "ev3 exact id");
+        eq(null, Policy.resolvePackage("com.lego.education.ev3classroom", Arrays.asList("com.lego.education.wedo", "com.lego.education.spikenext")), "no ev3: not another app");
         eq(false, Policy.isAllowedApp("com.android.settings"), "settings blocked");
         eq(false, Policy.isAllowedApp("com.google.android.youtube"), "youtube blocked");
         eq(false, Policy.isAllowedApp(null), "null blocked");

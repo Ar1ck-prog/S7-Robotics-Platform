@@ -28,13 +28,15 @@ final class Kiosk {
     static final String TAG = "S7Kiosk";
     static final String WEDO = "com.lego.education.wedo";
     static final String SPIKE = "com.lego.education.spikenext";
+    static final String EV3 = "com.lego.education.ev3classroom";
+    static final String[] APPS = {WEDO, SPIKE, EV3};
     private static final String[] GRANT = {
             Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT,
             Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
 
-    /** Package for the «app» screen of the classroom ('wedo' / 'spike'), installed or not. */
+    /** Package for the «app» screen of the classroom ('wedo' / 'spike' / 'ev3'), installed or not. */
     static String packageFor(String app) {
-        return "wedo".equals(app) ? WEDO : "spike".equals(app) ? SPIKE : null;
+        return "wedo".equals(app) ? WEDO : "spike".equals(app) ? SPIKE : "ev3".equals(app) ? EV3 : null;
     }
 
     static ComponentName admin(Context c) {
@@ -72,14 +74,14 @@ final class Kiosk {
         return Policy.isAllowedApp(wanted) ? Policy.resolvePackage(wanted, launchable(c)) : null;
     }
 
-    /** Device owner: allow S7 + WeDo + SPIKE in lock task, make S7 the home screen, pre-grant Bluetooth/location to the LEGO apps. */
+    /** Device owner: allow S7 and the LEGO apps in lock task, make S7 the home screen, pre-grant Bluetooth/location to the LEGO apps. */
     static void setUp(Activity a) {
         if (!isOwner(a)) return;
         DevicePolicyManager d = dpm(a);
         ComponentName adm = admin(a);
         Set<String> pk = new LinkedHashSet<>();
         pk.add(a.getPackageName());
-        for (String w : new String[]{WEDO, SPIKE}) {
+        for (String w : APPS) {
             String p = resolve(a, w);
             if (p != null) pk.add(p);
         }

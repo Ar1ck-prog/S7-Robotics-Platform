@@ -28,11 +28,12 @@ export interface TabletInfo {
   battery?: number;
   charging?: boolean;
   app?: string;
-  front?: 's7' | 'wedo' | 'spike' | 'other' | 'off';
+  front?: 's7' | 'wedo' | 'spike' | 'ev3' | 'other' | 'off';
   owner?: boolean;
   locked?: boolean;
   wedo?: boolean;
   spike?: boolean;
+  ev3?: boolean;
   bluetooth?: boolean;
   model?: string;
 }
@@ -72,7 +73,7 @@ export type ShowCommand =
   | { type: 'app'; app: ClassApp }
   | { type: 'material'; source: 'methodology' | 'upload'; id: string; groupLessonId?: string; page?: number };
 
-export type ClassApp = 'spike' | 'wedo';
+export type ClassApp = 'spike' | 'wedo' | 'ev3';
 
 /**
  * Native LEGO apps. A web page may not start an app by itself, but a tap on an Android intent link does:
@@ -81,6 +82,7 @@ export type ClassApp = 'spike' | 'wedo';
 export const CLASS_APPS: Record<ClassApp, { title: string; pkg: string; color: string }> = {
   spike: { title: 'SPIKE', pkg: 'com.lego.education.spikenext', color: '#F5C400' },
   wedo: { title: 'WeDo 2.0', pkg: 'com.lego.education.wedo', color: '#2BA8E0' },
+  ev3: { title: 'EV3 Classroom', pkg: 'com.lego.education.ev3classroom', color: '#C62828' },
 };
 
 export const appIntent = (app: ClassApp) => {

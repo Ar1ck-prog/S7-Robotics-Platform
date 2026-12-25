@@ -25,6 +25,13 @@ const push = (page: Page, s: Screen) => page.evaluate((x) => (window as unknown 
 
 const wedo = (seq: number): Screen => ({ type: 'app', app: 'wedo', title: 'WeDo 2.0', seq, at: `2026-12-22T10:00:0${seq}.000Z` });
 
+test('EV3 Classroom has its own button', async ({ page }) => {
+  await open(page, 'auto', { ...wedo(5), app: 'ev3', title: 'EV3 Classroom' });
+  await expect(page.locator('#appTitle')).toHaveText('EV3 Classroom');
+  await page.locator('#appBtn').click();
+  expect(await calls(page)).toEqual(['open com.lego.education.ev3classroom']);
+});
+
 test('app 1.1: the page never starts WeDo by itself, only by a tap', async ({ page }) => {
   await open(page, 'auto', wedo(5));
   await expect(page.locator('#app')).toBeVisible();

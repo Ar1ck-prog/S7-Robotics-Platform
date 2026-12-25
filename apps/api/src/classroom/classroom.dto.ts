@@ -21,12 +21,13 @@ export class TabletStatusDto {
   /** version of the «S7 Планшет» app */
   @IsOptional() @IsString() @MaxLength(20) app?: string;
   /** what is in front: our screen, a LEGO app, something else, or the screen is off */
-  @IsOptional() @IsIn(['s7', 'wedo', 'spike', 'other', 'off']) front?: 's7' | 'wedo' | 'spike' | 'other' | 'off';
+  @IsOptional() @IsIn(['s7', 'wedo', 'spike', 'ev3', 'other', 'off']) front?: 's7' | 'wedo' | 'spike' | 'ev3' | 'other' | 'off';
   /** kiosk mode is on now / the tablet was set up for it */
   @IsOptional() @IsBoolean() locked?: boolean;
   @IsOptional() @IsBoolean() owner?: boolean;
   @IsOptional() @IsBoolean() wedo?: boolean;
   @IsOptional() @IsBoolean() spike?: boolean;
+  @IsOptional() @IsBoolean() ev3?: boolean;
   @IsOptional() @IsBoolean() bluetooth?: boolean;
   @IsOptional() @IsString() @MaxLength(60) model?: string;
 }
