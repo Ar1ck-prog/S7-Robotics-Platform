@@ -85,7 +85,7 @@ async function setup(page: Page) {
   const lesson = { id: 'l1', startsAt: at(-10), endsAt: at(80), status: 'planned', programNumber: 9, groupId: 'g1', groupName: 'A1', courseName: 'WeDo', studentsCount: 4 };
   const material = (id: string, title: string) => ({ id, title, kind: 'document', status: 'ready', pages: 19, version: 1, isCurrent: true });
   const user = { id: 'u1', role: 'MENTOR', fullName: 'Тест', phone: '+77010000001', status: 'active', createdAt: at(0), locale: 'ru' };
-  const tablet = { id: 't1', name: 'Планшет 1', branchId: null, sortOrder: 1, paired: true, online: true, screen: { type: 'idle', at: at(0), seq: 1 } };
+  const tablet = { id: 't1', name: 'Планшет 1', branchId: null, sortOrder: 1, paired: true, online: true, screen: { type: 'idle', at: at(0), seq: 1 }, hold: { mine: true, by: 'Тест', groupId: 'g1', group: 'A1' } };
   const methodology = {
     state: 'open',
     releaseAt: at(-30),

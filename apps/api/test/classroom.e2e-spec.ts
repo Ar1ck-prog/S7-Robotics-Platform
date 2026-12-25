@@ -101,6 +101,11 @@ describe('Classroom: tablets follow the mentor (e2e)', () => {
     const list = await ctx.http().get('/api/classroom/tablets').set(c.mentorA.auth).expect(200);
     expect(list.body[0].online).toBe(true);
 
+    // nothing goes anywhere until the mentor takes tablets for the group
+    await ctx.http().post('/api/classroom/show').set(c.mentorA.auth).send({ type: 'message', text: 'Рано' }).expect(400);
+    await ctx.http().post('/api/classroom/show').set(c.mentorA.auth).send({ type: 'message', text: 'Рано', tabletIds: [tabletId] }).expect(400);
+    await ctx.http().post('/api/classroom/take').set(c.mentorA.auth).send({ tabletIds: [tabletId], groupId: c.groupA.id }).expect(200);
+
     const got = next<{ type: string; text: string; seq: number }>(tablet, 'screen');
     await ctx.http().post('/api/classroom/show').set(c.mentorA.auth).send({ type: 'message', text: 'Смотрим на ментора' }).expect(201);
     expect(await got).toMatchObject({ type: 'message', text: 'Смотрим на ментора', seq: 1 });
@@ -205,6 +210,70 @@ describe('Classroom: tablets follow the mentor (e2e)', () => {
     const parent = await asRole(ctx, Role.PARENT);
     await ctx.http().post('/api/classroom/command').set(parent.auth).send({ command: 'find' }).expect(403);
     await ctx.http().post('/api/classroom/timer').set(parent.auth).send({ seconds: 60 }).expect(403);
+  });
+
+  it('two groups at once: a mentor controls only the tablets taken for their group', async () => {
+    const add = async (name: string) => (await ctx.http().post('/api/classroom/tablets').set(c.admin.auth).send({ name }).expect(201)).body.id as string;
+    const [t2, t3] = [await add('Планшет 2'), await add('Планшет 3')];
+    const b = await asRole(ctx, Role.MENTOR);
+    const post = (who: { auth: Record<string, string> }, path: string, body: object) => ctx.http().post(`/api/classroom/${path}`).set(who.auth).send(body);
+    const tile = async (who: { auth: Record<string, string> }, id: string) =>
+      (await ctx.http().get('/api/classroom/tablets').set(who.auth).expect(200)).body.find((x: { id: string }) => x.id === id);
+
+    await post(c.mentorA, 'show', { type: 'message', text: 'Группа А' }).expect(201);
+    await post(b, 'take', { tabletIds: [t2] }).expect(200);
+    expect((await tile(b, tabletId)).hold).toMatchObject({ mine: false, groupId: c.groupA.id, group: expect.any(String), by: expect.any(String) });
+    expect((await tile(b, t2)).hold).toMatchObject({ mine: true, groupId: null, group: null });
+    expect((await tile(b, t3)).hold).toBeNull();
+
+    // without a list — only their own tablets
+    expect((await post(b, 'show', { type: 'app', app: 'spike' }).expect(201)).body.tablets).toBe(1);
+    expect((await tile(b, tabletId)).screen).toMatchObject({ type: 'message', text: 'Группа А' });
+    // a list with somebody else's tablet is refused as a whole
+    await post(b, 'show', { type: 'idle', tabletIds: [t2, tabletId] }).expect(409);
+    await post(b, 'timer', { seconds: 60, tabletIds: [tabletId] }).expect(409);
+    await post(b, 'command', { command: 'sleep', tabletIds: [tabletId] }).expect(409);
+    await ctx.http().post(`/api/classroom/tablets/${tabletId}/hand-down`).set(b.auth).expect(409);
+    await post(b, 'command', { command: 'find', tabletIds: [t3] }).expect(200); // free
+    expect((await tile(b, t2)).screen).toMatchObject({ type: 'app', app: 'spike' });
+
+    // taking is all or nothing, a busy tablet only on purpose
+    await post(b, 'take', { tabletIds: [t3, tabletId] }).expect(409);
+    expect((await tile(b, t3)).hold).toBeNull();
+    // giving back does not touch the tablets of others
+    expect((await post(b, 'release', { tabletIds: [tabletId] }).expect(200)).body.tablets).toBe(0);
+    await post(b, 'take', { tabletIds: [tabletId], takeOver: [tabletId] }).expect(200);
+    expect((await tile(c.mentorA, tabletId)).hold.mine).toBe(false);
+    expect((await tile(c.mentorA, tabletId)).screen.type).toBe('idle'); // nothing of the previous group is left
+    await post(c.mentorA, 'show', { type: 'message', text: 'Поздно' }).expect(400);
+
+    // the end of the lesson clears the screens and frees the tablets
+    await post(b, 'timer', { seconds: 600 }).expect(200);
+    expect((await post(b, 'release', {}).expect(200)).body.tablets).toBe(2);
+    for (const id of [tabletId, t2]) {
+      const t = await tile(b, id);
+      expect(t.hold).toBeNull();
+      expect(t.screen.type).toBe('idle');
+      expect(t.screen.timer).toBeUndefined();
+    }
+  });
+
+  it('forgotten tablets become free by themselves, using them keeps them', async () => {
+    const b = await asRole(ctx, Role.MENTOR);
+    const take = (who: { auth: Record<string, string> }) => ctx.http().post('/api/classroom/take').set(who.auth).send({ tabletIds: [tabletId] });
+    await take(c.mentorA).expect(200);
+    await ctx.ds.query(`UPDATE class_tablets SET held_until = now() + interval '1 minute' WHERE id = $1`, [tabletId]);
+    await ctx.http().post('/api/classroom/show').set(c.mentorA.auth).send({ type: 'message', text: 'Ещё работаем' }).expect(201);
+    const [row] = await ctx.ds.query(`SELECT held_until > now() + interval '50 minutes' AS longer FROM class_tablets WHERE id = $1`, [tabletId]);
+    expect(row.longer).toBe(true);
+    await take(b).expect(409);
+    await ctx.ds.query(`UPDATE class_tablets SET held_until = now() - interval '1 minute' WHERE id = $1`, [tabletId]);
+    await ctx.http().post('/api/classroom/show').set(c.mentorA.auth).send({ type: 'idle' }).expect(400);
+    await take(b).expect(200);
+    // both press the button at the same moment: one wins
+    await ctx.http().post('/api/classroom/release').set(b.auth).send({}).expect(200);
+    const both = await Promise.all([take(c.mentorA), take(b)]);
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
   });
 
   it('unpairing signs the tablet out at once', async () => {

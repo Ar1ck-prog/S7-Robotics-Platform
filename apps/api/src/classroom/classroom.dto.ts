@@ -1,4 +1,4 @@
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 
 export class TabletDto {
   @IsString() @MinLength(1) @MaxLength(80) name: string;
@@ -36,8 +36,21 @@ export class HandDto {
   @IsBoolean() up: boolean;
 }
 
+/** «These tablets are for my group»: until the lesson ends nobody else can switch them. */
+export class TakeTabletsDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @IsUUID('all', { each: true }) tabletIds: string[];
+  @IsOptional() @ValidateIf((_o, v) => v !== null && v !== '') @IsUUID() groupId?: string | null;
+  /** tablets of another mentor that the user has agreed to take over */
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsUUID('all', { each: true }) takeOver?: string[];
+}
+
+export class ReleaseTabletsDto {
+  /** empty — all tablets the user has taken */
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsUUID('all', { each: true }) tabletIds?: string[];
+}
+
 export class TimerDto {
-  /** empty — every tablet the user can see */
+  /** empty — every tablet the user has taken for the lesson */
   @IsOptional() @IsArray() @ArrayMaxSize(100) @IsUUID('all', { each: true }) tabletIds?: string[];
   /** 0 stops the timer */
   @IsInt() @Min(0) @Max(3 * 3600) seconds: number;
@@ -54,7 +67,7 @@ export class CommandDto {
 }
 
 export class BroadcastDto {
-  /** empty — every tablet the user can see */
+  /** empty — every tablet the user has taken for the lesson */
   @IsOptional() @IsArray() @ArrayMaxSize(100) @IsUUID('all', { each: true }) tabletIds?: string[];
   @IsIn(['idle', 'message', 'link', 'app', 'material']) type: 'idle' | 'message' | 'link' | 'app' | 'material';
   @IsOptional() @IsString() @MaxLength(300) text?: string;
