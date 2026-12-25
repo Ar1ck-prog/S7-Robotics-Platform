@@ -97,6 +97,7 @@ final class Kiosk {
             Log.w(TAG, "lock task setup", e);
         }
         keepAwake(a, d, adm);
+        Device.radiosOn(a);
         for (String p : pk) {
             if (p.equals(a.getPackageName())) continue;
             for (String perm : GRANT) {

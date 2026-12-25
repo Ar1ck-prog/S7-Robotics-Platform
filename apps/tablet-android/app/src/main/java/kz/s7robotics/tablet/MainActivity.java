@@ -2,7 +2,6 @@ package kz.s7robotics.tablet;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -17,7 +16,6 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.text.InputType;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -34,9 +32,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.window.OnBackInvokedDispatcher;
@@ -44,10 +40,11 @@ import android.window.OnBackInvokedDispatcher;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Home screen of a classroom tablet: the S7 tablet page full screen, WeDo / SPIKE started directly,
@@ -59,7 +56,7 @@ public class MainActivity extends Activity {
     static final String ORIGIN = HOME.substring(0, HOME.indexOf('/', 8));
     /** Reads the pairing token of the S7 page; asked only while our own page is open, other sites never see it. */
     private static final String READ_TOKEN = "(function(){try{return localStorage.getItem('s7.tablet')||''}catch(e){return ''}})()";
-    private static final long HOLD_MS = 3000, UNLOCK_MS = 10 * 60 * 1000, RETRY_MS = 5000, REDIRECT_MS = 10_000;
+    private static final long HOLD_MS = 3000, UNLOCK_MS = 10 * 60 * 1000, RETRY_MS = 5000, REDIRECT_MS = 10_000, PANEL_MS = 2 * 60 * 1000;
 
     /** True while S7 is in front. */
     static volatile boolean resumed;
@@ -72,6 +69,9 @@ public class MainActivity extends Activity {
     private TextView back;
     private FrameLayout root;
     private View customView;
+    private Panel panel;
+    /** «Sleep» on a tablet that may not turn its screen off by itself. */
+    private View darkness;
     private WebChromeClient.CustomViewCallback customCallback;
     private SharedPreferences prefs;
     private float downX, downY;
@@ -83,6 +83,7 @@ public class MainActivity extends Activity {
     private boolean homeReady;
     private String failed;
     private final Runnable retry = this::reloadFailed;
+    private final Runnable forgetPanel = this::closePanel;
     private final Runnable askPin = () -> { holding = false; pinDialog(); };
 
     @Override
@@ -100,8 +101,8 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.WHITE);
-        back = pill("←  Назад к уроку");
+        root.setBackgroundColor(Panel.SKY);
+        back = pill("←  Сабаққа қайту · К уроку");
         back.setOnClickListener(v -> {
             ui.removeCallbacks(retry);
             web.loadUrl(HOME);
@@ -124,6 +125,7 @@ public class MainActivity extends Activity {
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     private void buildWeb() {
         web = new WebView(this);
+        web.setBackgroundColor(Panel.SKY); // no white flash while the page loads
         root.addView(web, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -181,6 +183,33 @@ public class MainActivity extends Activity {
         } catch (RuntimeException e) {
             Log.w(LinkService.TAG, "bring to front", e);
         }
+    }
+
+    /** Main thread. Black page and no «keep screen on»: Android itself turns the screen off after its timeout. */
+    static void dark(boolean on) {
+        MainActivity a = current;
+        if (a == null || on == (a.darkness != null)) return;
+        if (on) {
+            a.closePanel();
+            a.darkness = new View(a);
+            a.darkness.setBackgroundColor(Color.BLACK);
+            a.darkness.setOnClickListener(v -> dark(false));
+            a.root.addView(a.darkness, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            if (!resumed) bringToFront(a);
+        } else {
+            a.root.removeView(a.darkness);
+            a.darkness = null;
+        }
+        WindowManager.LayoutParams p = a.getWindow().getAttributes();
+        p.screenBrightness = on ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        a.getWindow().setAttributes(p);
+        if (on) a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    /** Main thread. A page that hangs, or a site instead of it: open the lesson again. */
+    static void refresh() {
+        if (current != null) current.web.loadUrl(HOME);
     }
 
     /** Main thread. fresh: a new command of the mentor, not the screen that was there before. */
@@ -243,7 +272,9 @@ public class MainActivity extends Activity {
     }
 
     private void goBack() {
-        if (customView != null) {
+        if (panelOpen()) {
+            closePanel();
+        } else if (customView != null) {
             hideCustom();
         } else if (web.canGoBack()) {
             web.goBack();
@@ -258,6 +289,12 @@ public class MainActivity extends Activity {
     public boolean dispatchTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                LinkService.lastActive = SystemClock.elapsedRealtime();
+                if (panelOpen()) {
+                    ui.removeCallbacks(forgetPanel);
+                    ui.postDelayed(forgetPanel, PANEL_MS);
+                    break; // the panel is already here, no holding for it
+                }
                 downX = e.getX();
                 downY = e.getY();
                 if (!isHome(web.getUrl())) linkOpeningUntil = 0;
@@ -295,8 +332,10 @@ public class MainActivity extends Activity {
         Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
         if (i == null) return false;
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Device.radiosOn(this);
         try {
             startActivity(i);
+            LinkService.opened = pkg.contains("wedo") ? "wedo" : "spike";
             return true;
         } catch (RuntimeException e) {
             toast("Не удалось открыть приложение");
@@ -327,6 +366,25 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String version() {
             return BuildConfig.VERSION_NAME;
+        }
+
+        /** 1.2+: sleep, volume, update and the sounds are done by LinkService, not by the page. */
+        @JavascriptInterface
+        public boolean commands() {
+            return true;
+        }
+
+        /** For the bar at the bottom: the system one is hidden. */
+        @JavascriptInterface
+        public String battery() {
+            int[] b = Device.battery(MainActivity.this);
+            return "{\"level\":" + b[0] + ",\"charging\":" + (b[1] == 1) + "}";
+        }
+
+        /** Which LEGO apps the page may offer while there is no connection. */
+        @JavascriptInterface
+        public String installed() {
+            return (Kiosk.resolve(MainActivity.this, Kiosk.WEDO) == null ? "" : "wedo ") + (Kiosk.resolve(MainActivity.this, Kiosk.SPIKE) == null ? "" : "spike");
         }
     }
 
@@ -390,8 +448,7 @@ public class MainActivity extends Activity {
         public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError err) {
             if (!r.isForMainFrame()) return;
             failed = r.getUrl().toString();
-            v.loadDataWithBaseURL(null, "<html><body style='font-family:sans-serif;text-align:center;padding-top:30vh;color:#1B1A33'>"
-                    + "<h1>" + (isHome(failed) ? "Нет связи с сервером" : "Сайт не открывается") + "</h1><p>Қайта қосыламыз… Пробуем ещё раз…</p></body></html>", "text/html", "utf-8", null);
+            v.loadDataWithBaseURL(null, offlinePage(isHome(failed)), "text/html", "utf-8", null);
             ui.removeCallbacks(retry);
             ui.postDelayed(retry, RETRY_MS);
         }
@@ -408,6 +465,24 @@ public class MainActivity extends Activity {
             web.loadUrl(HOME);
             return true;
         }
+    }
+
+    /** Our own page for «no connection»: the lesson may go on in WeDo / SPIKE. */
+    private String offlinePage(boolean home) {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        try (InputStream in = getAssets().open("offline.html")) {
+            byte[] buf = new byte[8192];
+            for (int n = in.read(buf); n > 0; n = in.read(buf)) b.write(buf, 0, n);
+        } catch (IOException e) {
+            return "";
+        }
+        StringBuilder apps = new StringBuilder();
+        if (home && Kiosk.resolve(this, Kiosk.WEDO) != null) apps.append("<button onclick=\"S7Android.openApp('").append(Kiosk.WEDO).append("')\">WeDo 2.0</button>");
+        if (home && Kiosk.resolve(this, Kiosk.SPIKE) != null) apps.append("<button class=\"y\" onclick=\"S7Android.openApp('").append(Kiosk.SPIKE).append("')\">SPIKE</button>");
+        return new String(b.toByteArray(), StandardCharsets.UTF_8)
+                .replace("{TITLE}", home ? "Интернет жоқ<br>Нет интернета" : "Сайт ашылмады<br>Сайт не открылся")
+                .replace("{TEXT}", "Қайта қосылып жатырмыз. Подключаемся сами, ничего нажимать не нужно.")
+                .replace("{APPS}", apps);
     }
 
     private void reloadFailed() {
@@ -444,99 +519,140 @@ public class MainActivity extends Activity {
         customCallback = null;
     }
 
-    // ---------- mentor menu ----------
+    // ---------- mentor panel ----------
+
+    private boolean panelOpen() {
+        return panel != null;
+    }
+
+    private void closePanel() {
+        if (panel == null) return;
+        root.removeView(panel);
+        panel = null;
+        ui.removeCallbacks(forgetPanel);
+        immersive();
+    }
+
+    private Panel openPanel() {
+        closePanel();
+        panel = new Panel(this, this::closePanel);
+        root.addView(panel, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ui.postDelayed(forgetPanel, PANEL_MS); // the mentor walked away: children must not find it open
+        return panel;
+    }
 
     private void pinDialog() {
+        if (panelOpen()) return;
         if (prefs.getString("pin", null) == null) {
             newPin(true);
             return;
         }
-        long wait = prefs.getLong("pinClosedUntil", 0) - SystemClock.elapsedRealtime();
-        if (wait > 0 && wait <= Policy.pinWaitMs(Integer.MAX_VALUE)) {
-            toast("Много неверных попыток. Подождите минуту");
-            return;
-        }
-        EditText pin = pinField("PIN");
-        new AlertDialog.Builder(this)
-                .setTitle("Меню ментора")
-                .setView(pad(pin))
-                .setPositiveButton("OK", (d, w) -> {
-                    if (sha(pin.getText().toString()).equals(prefs.getString("pin", ""))) {
-                        prefs.edit().remove("pinWrong").remove("pinClosedUntil").apply();
-                        menu();
-                        return;
-                    }
-                    int wrong = prefs.getInt("pinWrong", 0) + 1;
-                    prefs.edit().putInt("pinWrong", wrong).putLong("pinClosedUntil", SystemClock.elapsedRealtime() + Policy.pinWaitMs(wrong)).apply();
-                    toast("Неверный PIN");
-                })
-                .setNegativeButton("Отмена", null)
-                .show();
+        openPanel().pin("Меню ментора", "Введите PIN", typed -> {
+            long wait = prefs.getLong("pinClosedUntil", 0) - SystemClock.elapsedRealtime();
+            if (wait > 0 && wait <= Policy.pinWaitMs(Integer.MAX_VALUE)) return "Много неверных попыток. Подождите минуту";
+            if (typed.isEmpty()) return "Введите PIN";
+            if (sha(typed).equals(prefs.getString("pin", ""))) {
+                prefs.edit().remove("pinWrong").remove("pinClosedUntil").apply();
+                menu();
+                return null;
+            }
+            int wrong = prefs.getInt("pinWrong", 0) + 1;
+            prefs.edit().putInt("pinWrong", wrong).putLong("pinClosedUntil", SystemClock.elapsedRealtime() + Policy.pinWaitMs(wrong)).apply();
+            return "Неверный PIN";
+        });
     }
 
-    /** The old PIN stays in force until the new one is saved. */
+    /** Typed twice; the old PIN stays in force until the new one is saved. */
     private void newPin(boolean first) {
-        EditText pin = pinField("Новый PIN, 4–8 цифр");
-        new AlertDialog.Builder(this)
-                .setTitle(first ? "Задайте PIN ментора" : "Новый PIN ментора")
-                .setView(pad(pin))
-                .setPositiveButton("OK", (d, w) -> {
-                    String p = pin.getText().toString();
-                    if (p.length() < 4 || p.length() > 8) {
-                        toast("PIN: от 4 до 8 цифр");
-                        return;
-                    }
-                    prefs.edit().putString("pin", sha(p)).apply();
-                    toast("PIN сохранён");
-                    if (first) menu();
-                })
-                .setNegativeButton("Отмена", null)
-                .show();
-    }
-
-    private EditText pinField(String hint) {
-        EditText pin = new EditText(this);
-        pin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-        pin.setHint(hint);
-        return pin;
+        openPanel().pin(first ? "Придумайте PIN ментора" : "Новый PIN", "От 4 до 8 цифр. Его не должны знать дети", typed -> {
+            if (typed.length() < 4) return "Нужно от 4 до 8 цифр";
+            openPanel().pin("Ещё раз", "Повторите тот же PIN", again -> {
+                if (!again.equals(typed)) {
+                    newPin(first);
+                    toast("PIN не совпал, начните сначала");
+                    return null;
+                }
+                prefs.edit().putString("pin", sha(typed)).apply();
+                toast("PIN сохранён");
+                menu();
+                return null;
+            });
+            return null;
+        });
     }
 
     private void menu() {
-        boolean owner = Kiosk.isOwner(this);
-        List<String> list = new ArrayList<>();
-        if (owner) {
-            list.add("Снять блокировку на 10 минут");
-            list.add("Заблокировать сейчас");
-        } else if (!Settings.canDrawOverlays(this)) {
-            list.add("Включить «Поверх других приложений» (нужно для переключения)");
+        boolean owner = Kiosk.isOwner(this), locked = Kiosk.isLocked(this);
+        String name = prefs.getString("name", "");
+        int[] b = Device.battery(this);
+        Panel p = openPanel();
+        p.menu(name.isEmpty() ? "Меню ментора" : name);
+        boolean paired = prefs.getString("token", null) != null;
+        p.chips(!paired ? "Не подключён к классу" : LinkService.online ? "На связи" : "Нет связи", !paired ? Panel.YELLOW : LinkService.online ? Panel.GREEN : Panel.RED,
+                locked ? "Заблокирован" : owner ? "Блокировка снята" : "Без блокировки", locked ? Panel.GREEN : Panel.YELLOW,
+                "Батарея " + b[0] + "%" + (b[1] == 1 ? ", заряжается" : ""), b[0] > 20 || b[1] == 1 ? Panel.SKY : Panel.RED,
+                "Версия " + BuildConfig.VERSION_NAME, Panel.SKY);
+
+        p.section("Урок");
+        p.tile(R.drawable.ic_play, "WeDo 2.0", installed(Kiosk.WEDO), Panel.BLUE, () -> open(Kiosk.WEDO));
+        p.tile(R.drawable.ic_play, "SPIKE", installed(Kiosk.SPIKE), Panel.YELLOW, () -> open(Kiosk.SPIKE));
+        p.tile(R.drawable.ic_refresh, "Обновить экран", "если урок не открылся", Panel.SKY, () -> {
+            closePanel();
+            web.loadUrl(HOME);
+        });
+        p.tile(R.drawable.ic_volume, "Громкость", Device.volume(this) + "%", Panel.SKY, () -> {
+            int v = Device.volume(this);
+            Device.setVolume(this, v < 25 ? 30 : v < 55 ? 60 : v < 90 ? 100 : 0);
+            Device.chime(this);
+            menu();
+        });
+
+        p.section("Планшет");
+        if (owner && locked) p.tile(R.drawable.ic_unlock, "Снять блокировку", "на 10 минут", Panel.SKY, () -> {
+            closePanel();
+            unlockFor();
+        });
+        if (owner && !locked) p.tile(R.drawable.ic_lock, "Заблокировать", null, Panel.GREEN, () -> {
+            closePanel();
+            lockNow();
+        });
+        p.tile(R.drawable.ic_wifi, "Wi‑Fi", null, Panel.SKY, () -> settings(new Intent(Settings.ACTION_WIFI_SETTINGS)));
+        p.tile(R.drawable.ic_bluetooth, "Bluetooth", Device.bluetoothOn(this) ? "включён" : "выключен", Device.bluetoothOn(this) ? Panel.SKY : Panel.YELLOW, this::bluetooth);
+        p.tile(R.drawable.ic_layers, "Play Маркет", "обновить SPIKE", Panel.SKY, this::openPlay);
+
+        p.section("Настройка");
+        if (!Settings.canDrawOverlays(this) && !owner) {
+            p.tile(R.drawable.ic_layers, "Поверх других", "включите: нужно для переключения", Panel.YELLOW, () -> settings(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, self())));
         }
-        if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) list.add("Не выгружать S7 (экономия батареи)");
-        list.add("Настройки приложения S7 (батарея, автозапуск)");
-        list.add("Wi‑Fi");
-        list.add("Bluetooth");
-        list.add("Play Маркет (обновить WeDo/SPIKE)");
-        list.add("Обновить страницу");
-        list.add("Сменить PIN");
-        if (owner) list.add("Отключить S7-режим полностью");
-        String[] items = list.toArray(new String[0]);
-        String state = !owner ? "Блокировка не настроена (нет device owner)" : Kiosk.isLocked(this) ? "Планшет заблокирован" : "Блокировка снята";
-        new AlertDialog.Builder(this)
-                .setTitle(state + " · " + (LinkService.online ? "на связи" : "нет связи") + " · v" + BuildConfig.VERSION_NAME)
-                .setItems(items, (d, w) -> {
-                    String it = items[w];
-                    if (it.startsWith("Снять")) unlockFor();
-                    else if (it.startsWith("Заблокировать")) lockNow();
-                    else if (it.startsWith("Включить")) settings(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, self()));
-                    else if (it.startsWith("Не выгружать")) settings(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, self()));
-                    else if (it.startsWith("Настройки")) settings(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self()));
-                    else if (it.startsWith("Wi")) settings(new Intent(Settings.ACTION_WIFI_SETTINGS));
-                    else if (it.startsWith("Bluetooth")) settings(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
-                    else if (it.startsWith("Play")) openPlay();
-                    else if (it.startsWith("Отключить")) confirmRelease();
-                    else if (it.startsWith("Обновить")) web.loadUrl(HOME);
-                    else if (it.startsWith("Сменить")) newPin(false);
-                })
-                .show();
+        if (!getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())) {
+            p.tile(R.drawable.ic_battery, "Не выгружать S7", "экономия батареи", Panel.YELLOW, () -> settings(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, self())));
+        }
+        p.tile(R.drawable.ic_update, "Обновить S7", "проверить новую версию", Panel.SKY, () -> {
+            toast("Проверяю…");
+            Updater.check(this, this::toast);
+        });
+        p.tile(R.drawable.ic_key, "Сменить PIN", null, Panel.SKY, () -> newPin(false));
+        p.tile(R.drawable.ic_tune, "Настройки S7", "батарея, автозапуск", Panel.SKY, () -> settings(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self())));
+        if (owner) p.tile(R.drawable.ic_power, "Отключить S7", "снять блокировку насовсем", Panel.SKY, this::confirmRelease);
+    }
+
+    private String installed(String app) {
+        return Kiosk.resolve(this, app) == null ? "не установлен" : "открыть";
+    }
+
+    private void open(String app) {
+        closePanel();
+        launch(app);
+    }
+
+    private void bluetooth() {
+        if (!Device.bluetoothOn(this) && Kiosk.isOwner(this)) {
+            Device.radiosOn(this);
+            toast("Включаю Bluetooth");
+            ui.postDelayed(() -> { if (panelOpen()) menu(); }, 1500);
+        } else {
+            settings(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+        }
     }
 
     private void unlockFor() {
@@ -568,6 +684,8 @@ public class MainActivity extends Activity {
     }
 
     private void openPlay() {
+        closePanel();
+        LinkService.opened = "other";
         Intent i = getPackageManager().getLaunchIntentForPackage("com.android.vending");
         if (i == null) {
             toast("Play Маркет не найден");
@@ -579,16 +697,14 @@ public class MainActivity extends Activity {
 
     /** The way back to an ordinary tablet without a factory reset: drop device owner, the lock and the home screen binding. */
     private void confirmRelease() {
-        new AlertDialog.Builder(this)
-                .setTitle("Отключить S7-режим?")
-                .setMessage("Блокировка снимется. Чтобы кнопка «Домой» открывала обычный рабочий стол, потом удалите приложение S7. Чтобы снова включить блокировку, нужно заново запустить setup-tablet.ps1 по USB.")
-                .setPositiveButton("Отключить", (d, w) -> {
+        openPanel().ask("Отключить S7-режим?",
+                "Планшет станет обычным. Чтобы кнопка «Домой» открывала рабочий стол, потом удалите приложение S7. Снова включить блокировку можно только с компьютера по USB.",
+                "Отключить", () -> {
+                    closePanel();
                     prefs.edit().remove("unlockedUntil").apply();
                     Kiosk.release(this);
                     toast("S7-режим отключён");
-                })
-                .setNegativeButton("Отмена", null)
-                .show();
+                }, this::menu);
     }
 
     private Uri self() {
@@ -596,6 +712,8 @@ public class MainActivity extends Activity {
     }
 
     private void settings(Intent i) {
+        closePanel();
+        LinkService.opened = "other";
         if (Kiosk.isLocked(this)) unlockFor(); // system settings are outside the lock task
         try {
             startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -628,18 +746,11 @@ public class MainActivity extends Activity {
         t.setTextSize(20);
         t.setPadding(dp(22), dp(12), dp(22), dp(12));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#1E9BE6"));
+        bg.setColor(Panel.BLUE);
         bg.setCornerRadius(dp(28));
         t.setBackground(bg);
         t.setElevation(dp(6));
         return t;
-    }
-
-    private View pad(View v) {
-        LinearLayout l = new LinearLayout(this);
-        l.setPadding(dp(24), dp(8), dp(24), 0);
-        l.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        return l;
     }
 
     private int dp(int v) {

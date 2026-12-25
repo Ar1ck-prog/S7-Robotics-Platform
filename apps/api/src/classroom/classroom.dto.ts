@@ -1,4 +1,4 @@
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 
 export class TabletDto {
   @IsString() @MinLength(1) @MaxLength(80) name: string;
@@ -12,6 +12,44 @@ export class UpdateTabletDto {
 
 export class PairDto {
   @IsString() @MinLength(6) @MaxLength(12) code: string;
+}
+
+/** What the «S7 Планшет» app (1.2+) tells about its tablet. Kept in memory only. */
+export class TabletStatusDto {
+  @IsOptional() @IsInt() @Min(0) @Max(100) battery?: number;
+  @IsOptional() @IsBoolean() charging?: boolean;
+  /** version of the «S7 Планшет» app */
+  @IsOptional() @IsString() @MaxLength(20) app?: string;
+  /** what is in front: our screen, a LEGO app, something else, or the screen is off */
+  @IsOptional() @IsIn(['s7', 'wedo', 'spike', 'other', 'off']) front?: 's7' | 'wedo' | 'spike' | 'other' | 'off';
+  /** kiosk mode is on now / the tablet was set up for it */
+  @IsOptional() @IsBoolean() locked?: boolean;
+  @IsOptional() @IsBoolean() owner?: boolean;
+  @IsOptional() @IsBoolean() wedo?: boolean;
+  @IsOptional() @IsBoolean() spike?: boolean;
+  @IsOptional() @IsBoolean() bluetooth?: boolean;
+  @IsOptional() @IsString() @MaxLength(60) model?: string;
+}
+
+export class HandDto {
+  @IsBoolean() up: boolean;
+}
+
+export class TimerDto {
+  /** empty — every tablet the user can see */
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsUUID('all', { each: true }) tabletIds?: string[];
+  /** 0 stops the timer */
+  @IsInt() @Min(0) @Max(3 * 3600) seconds: number;
+}
+
+export const TABLET_COMMANDS = ['find', 'refresh', 'update', 'sleep', 'wake', 'volume'] as const;
+export type TabletCommand = (typeof TABLET_COMMANDS)[number];
+
+export class CommandDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsUUID('all', { each: true }) tabletIds?: string[];
+  @IsIn(TABLET_COMMANDS) command: TabletCommand;
+  /** volume, percent */
+  @IsOptional() @IsInt() @Min(0) @Max(100) value?: number;
 }
 
 export class BroadcastDto {

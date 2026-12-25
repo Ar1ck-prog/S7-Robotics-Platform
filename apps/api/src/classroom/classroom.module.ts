@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Header,
+  HttpCode,
   Headers,
   Module,
   Param,
@@ -28,7 +29,7 @@ import { CurrentUser, Public, Roles } from '../common/decorators';
 import { UploadedFile as Upload } from '../methodology/materials.service';
 import { MethodologyModule } from '../methodology/methodology.module';
 import { Role, User } from '../users/user.entity';
-import { BroadcastDto, PairDto, TabletDto, UpdateTabletDto } from './classroom.dto';
+import { BroadcastDto, CommandDto, HandDto, PairDto, TabletDto, TabletStatusDto, TimerDto, UpdateTabletDto } from './classroom.dto';
 import { ClassFile, ClassTablet } from './classroom.entities';
 import { ClassroomGateway } from './classroom.gateway';
 import { ClassroomService } from './classroom.service';
@@ -66,6 +67,21 @@ export class ClassroomController {
 
   @Post('show') show(@Body() dto: BroadcastDto, @CurrentUser() a: Actor) {
     return this.svc.broadcast(a, dto);
+  }
+  @HttpCode(200)
+  @Post('timer')
+  timer(@Body() dto: TimerDto, @CurrentUser() a: Actor) {
+    return this.svc.setTimer(a, dto);
+  }
+  @HttpCode(200)
+  @Post('command')
+  command(@Body() dto: CommandDto, @CurrentUser() a: Actor) {
+    return this.svc.command(a, dto);
+  }
+  @HttpCode(200)
+  @Post('tablets/:id/hand-down')
+  handDown(@Param('id', uuid) id: string, @CurrentUser() a: Actor) {
+    return this.svc.lowerHand(a, id);
   }
 
   @Get('files') files(@CurrentUser() a: Actor) {
@@ -105,6 +121,20 @@ export class ClassroomDeviceController {
   @Get('me')
   me(@Headers('x-tablet-token') token: string | undefined) {
     return this.svc.me(token);
+  }
+
+  @Public()
+  @HttpCode(200)
+  @Post('status')
+  status(@Headers('x-tablet-token') token: string | undefined, @Body() dto: TabletStatusDto) {
+    return this.svc.report(token, dto);
+  }
+
+  @Public()
+  @HttpCode(200)
+  @Post('hand')
+  hand(@Headers('x-tablet-token') token: string | undefined, @Body() dto: HandDto) {
+    return this.svc.raiseHand(token, dto.up);
   }
 
   @Public()

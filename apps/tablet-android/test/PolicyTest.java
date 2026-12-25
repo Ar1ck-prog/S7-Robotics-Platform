@@ -48,6 +48,22 @@ public class PolicyTest {
         eq(false, Policy.isAllowedApp(null), "null blocked");
         switching();
         links();
+        long min = 60_000;
+        eq(300_000L, Policy.timerLeftMs(1_000_000, 600, 1_300_000), "half of a 10 minute timer");
+        eq(true, Policy.timerLeftMs(1_000_000, 60, 1_100_000) < 0, "timer is over");
+        eq(false, Policy.mayRest("idle", false, 19 * min), "waiting: not yet");
+        eq(true, Policy.mayRest("idle", false, 20 * min), "waiting: the screen goes off");
+        eq(false, Policy.mayRest("idle", true, 60 * min), "never while the timer runs");
+        eq(false, Policy.mayRest("material", false, 45 * min), "children build by one slide for a long time");
+        eq(true, Policy.mayRest("material", false, 90 * min), "a slide forgotten after the lesson");
+        eq(true, Policy.mayUpdate("idle", false, true, 10 * min), "update while waiting");
+        eq(false, Policy.mayUpdate("idle", false, true, min), "no update right after a command");
+        eq(false, Policy.mayUpdate("app", false, true, 60 * min), "no update while WeDo is open");
+        eq(true, Policy.mayUpdate("app", false, false, 0), "screen off: update");
+        eq(false, Policy.mayUpdate("idle", true, false, 60 * min), "no update while the timer runs");
+        eq(true, Policy.isNewer(3, 4), "newer");
+        eq(false, Policy.isNewer(3, 3), "same version");
+        eq(false, Policy.isNewer(3, 0), "broken version.json");
         System.out.println("PolicyTest: " + n + " checks ok");
     }
 
