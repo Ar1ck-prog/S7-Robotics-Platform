@@ -86,6 +86,8 @@ public class MainActivity extends Activity {
     private long linkOpeningUntil;
     private boolean homeReady;
     private String failed;
+    /** The page being loaded has already failed; Android may still report it as «finished». */
+    private boolean broken;
     private final Runnable retry = this::reloadFailed;
     private final Runnable forgetPanel = this::closePanel;
     private final Runnable reopen = this::reopenApp;
@@ -455,6 +457,7 @@ public class MainActivity extends Activity {
         @Override
         public void onPageStarted(WebView v, String url, Bitmap icon) {
             homeReady = false;
+            if (Policy.isWeb(url)) broken = false; // a new try; our own «no connection» page is not one
             if (!Policy.isWeb(url) || isHome(url)) return;
             if (site != null && site.allows(url)) return;
             v.stopLoading();
@@ -463,7 +466,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView v, String url) {
-            if (!isHome(url)) return;
+            if (!isHome(url) || broken) return; // after an error it must not cancel the next try
             homeReady = true;
             failed = null;
             linkOpeningUntil = 0;
@@ -482,6 +485,7 @@ public class MainActivity extends Activity {
         public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError err) {
             if (!r.isForMainFrame()) return;
             failed = r.getUrl().toString();
+            broken = true;
             v.loadDataWithBaseURL(null, offlinePage(isHome(failed)), "text/html", "utf-8", null);
             ui.removeCallbacks(retry);
             ui.postDelayed(retry, RETRY_MS);

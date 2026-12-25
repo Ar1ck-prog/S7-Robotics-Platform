@@ -8,8 +8,8 @@ android {
         minSdk 26
         // 35, not 36: with 36 Android 16 ignores the landscape orientation on tablets
         targetSdk 35
-        versionCode((project.findProperty('s7code') ?: '5') as int) // -Ps7code only to check updating on an emulator
-        versionName '1.2.2'
+        versionCode((project.findProperty('s7code') ?: '6') as int) // -Ps7code only to check updating on an emulator
+        versionName '1.2.3'
         // another address only for checks on an emulator: -Ps7home=http://10.0.2.2:5199/tablet/ with assembleDebug
         buildConfigField 'String', 'HOME', '"' + (project.findProperty('s7home') ?: 'https://s7robotics.online/tablet/') + '"'
     }
