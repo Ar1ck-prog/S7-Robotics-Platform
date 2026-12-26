@@ -320,6 +320,9 @@
     var a = current && current.type === 'app' && current.app;
     $('appHead').textContent = t(android || WEB[a] ? 'tapButton' : 'openHere');
   }
+  /* S7 for Windows (apps/tablet-windows) has no channel of its own: the page tells it about new screens and commands,
+     so that it can come out from behind WeDo / SPIKE / EV3 */
+  function tell(name, data) { try { if (native && native.event) native.event(name, JSON.stringify(data)); } catch (e) { /* ignore */ } }
   function openNative(pkg) { try { return !!(native && native.openApp(pkg)); } catch (e) { return false; } }
   function toggle(id, on) { $(id).className = $(id).className.replace(/\s*hidden/g, '') + (on ? '' : ' hidden'); }
   var shown = 'loading';
@@ -602,6 +605,7 @@
   /* «Sleep», «volume» and «update» belong to the app; an older app or a browser does what a page can */
   var foundTimer = null;
   function onCommand(c) {
+    tell('command', { command: c.command, value: c.value });
     if (c.command === 'refresh') return location.reload();
     if (c.command === 'wake') return toggle('sleep', false);
     if (c.command === 'sleep' && !nativeCommands) return toggle('sleep', true);
@@ -610,10 +614,10 @@
       toggle('found', true);
       if (!nativeCommands) beep(8);
       clearTimeout(foundTimer);
-      foundTimer = setTimeout(function () { toggle('found', false); }, 10000);
+      foundTimer = setTimeout(function () { toggle('found', false); tell('found', {}); }, 10000);
     }
   }
-  $('found').onclick = function () { toggle('found', false); };
+  $('found').onclick = function () { toggle('found', false); clearTimeout(foundTimer); tell('found', {}); };
   $('sleep').onclick = function () { toggle('sleep', false); };
 
   function sameMaterial(a, b) { return a && b && a.type === 'material' && b.type === 'material' && a.id === b.id && a.source === b.source; }
@@ -627,6 +631,7 @@
     toggle('sleep', false);
     var prev = current;
     current = s;
+    tell('screen', { type: s.type, app: s.app, url: s.type === 'link' && !youtubeId(s.url) ? s.url : undefined });
     if (s.type !== 'material') { stopMedia(); }
     if (s.type === 'idle') return show('idle');
     if (s.type === 'message') { $('msgText').textContent = s.text; $('msgText').className = 'big' + (s.text.length > 90 ? ' long' : ''); return show('message'); }
